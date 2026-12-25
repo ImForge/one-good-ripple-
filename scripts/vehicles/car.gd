@@ -169,6 +169,7 @@ func honk() -> void:
 
 
 func _on_enter() -> void:
+	_headlights.visible = DayTime.get_night(self) > 0.4
 	Sounds.play("car_door", self, get_driver_door(), -5.0, 25.0)
 	Sounds.play("engine_start", self, global_position + Vector3.UP, -7.0, 40.0)
 	_revs = 0.2

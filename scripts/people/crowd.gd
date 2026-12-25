@@ -52,7 +52,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_wait = 0.15
 	_remove_far_people()
-	var wanted := amounts[_graphics.level]
+	var wanted := roundi(amounts[_graphics.level] * DayTime.get_busyness(self))
 	if not _started:
 		# Fill the streets right away, before anyone can see them appear.
 		_started = true

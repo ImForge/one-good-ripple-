@@ -89,7 +89,7 @@ func _physics_process(delta: float) -> void:
 	for act_name: String in _promised.duplicate():
 		if start(act_name):
 			_promised.erase(act_name)
-	if acts.size() < amounts[_graphics.level]:
+	if acts.size() < ceili(amounts[_graphics.level] * DayTime.get_busyness(self)):
 		start(_choose())
 
 

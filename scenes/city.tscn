@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://scripts/life/flocks.gd" id="12"]
 [ext_resource type="Script" path="res://scripts/phone/phone.gd" id="13"]
 [ext_resource type="Script" path="res://scripts/interaction/bench_seats.gd" id="14"]
+[ext_resource type="Script" path="res://scripts/city/day_time.gd" id="15"]
 
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
@@ -105,3 +106,6 @@ script = ExtResource("13")
 
 [node name="BenchSeats" type="Node3D" parent="."]
 script = ExtResource("14")
+
+[node name="DayTime" type="Node3D" parent="."]
+script = ExtResource("15")

@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = 0.4
-		_birds_goal = _count_trees() / MANY_TREES
+		_birds_goal = _count_trees() / MANY_TREES * (1.0 - DayTime.get_night(self)) # Birds sleep.
 	var blend := 1.0 - exp(-2.0 * delta)
 	var loudness := lerpf(db_to_linear(_birds.volume_db - birds_volume), clampf(_birds_goal, 0.0, 1.0), blend)
 	_birds.volume_db = birds_volume + linear_to_db(maxf(loudness, 0.001))

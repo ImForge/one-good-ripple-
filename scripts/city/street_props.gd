@@ -25,6 +25,23 @@ static func lamp() -> ArrayMesh:
 	return kit.make_mesh()
 
 
+## A park lamp: a slim post with a glass globe.
+static func park_lamp() -> ArrayMesh:
+	var kit := MeshKit.new()
+	kit.bar("painted_metal", Vector3.ZERO, Vector3(0, 0.12, 0), 0.20, 0.18, 8, IRON)
+	kit.bar("painted_metal", Vector3(0, 0.12, 0), Vector3(0, 0.75, 0), 0.12, 0.07, 8, IRON)
+	kit.bar("painted_metal", Vector3(0, 0.75, 0), Vector3(0, 3.25, 0), 0.05, 0.04, 8, IRON, false)
+	kit.bar("painted_metal", Vector3(0, 3.25, 0), Vector3(0, 3.38, 0), 0.05, 0.13, 10, IRON)
+	var rings := []
+	for i in 9:
+		var angle := PI * i / 8.0
+		rings.append([Vector3(0, 3.57 - cos(angle) * 0.21, 0), sin(angle) * 0.19, sin(angle) * 0.19])
+	for i in 8:
+		kit.bar("lamp_glow", rings[i][0], rings[i + 1][0], maxf(rings[i][1], 0.001), maxf(rings[i + 1][1], 0.001), 12, Color(0.95, 0.93, 0.88), false)
+	kit.bar("painted_metal", Vector3(0, 3.77, 0), Vector3(0, 3.90, 0), 0.07, 0.01, 8, IRON)
+	return kit.make_mesh()
+
+
 static func hydrant() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var red := Color(0.55, 0.10, 0.08)

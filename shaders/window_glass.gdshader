@@ -4,6 +4,9 @@ render_mode cull_disabled;
 // Glass on the buildings you can enter, while nobody is near enough for the real
 // rooms to be loaded. UV is the place in the window, UV2 the window's size.
 
+global uniform float night;
+global uniform float dark_rooms;
+
 varying vec3 world_position;
 varying vec3 world_normal;
 
@@ -24,5 +27,6 @@ void fragment() {
 	ALBEDO = vec3(0.02);
 	ROUGHNESS = 0.04;
 	SPECULAR = 0.75;
-	EMISSION = inside * 0.4;
+	bool is_lit = room_random(id + 23.0) > dark_rooms;
+	EMISSION = inside * (is_lit ? mix(0.4, 0.85, night) : mix(0.4, 0.01, night));
 }

@@ -44,6 +44,7 @@ var city: Dictionary
 const GYMS: Array[int] = [3, 6, 10]
 
 var enterable: Array[EnterableBuilding] = []
+var park_lamps: Array[Transform3D] = []
 
 
 func _ready() -> void:
@@ -435,6 +436,7 @@ func _build_water_towers() -> void:
 
 func _build_street_things() -> void:
 	_scatter("Lamps", StreetProps.lamp(), city.lamps, CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 200.0)
+	_scatter("ParkLamps", StreetProps.park_lamp(), _find_lamp_spots(), CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 160.0)
 	_scatter("Hydrants", StreetProps.hydrant(), city.hydrants, CURB_HEIGHT, Vector3(0.3, 0.9, 0.3), 70.0)
 	_scatter("Bins", StreetProps.bin(), city.bins, CURB_HEIGHT, Vector3(0.6, 0.9, 0.6), 80.0)
 	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0)
@@ -605,3 +607,16 @@ func _add_many(node_name: String, mesh: Mesh, places: Array[Transform3D], colors
 	instance.position = middle
 	add_child(instance)
 	return instance
+
+
+## The map has no park lamps, but the real park does. So every few benches get one.
+func _find_lamp_spots() -> Array:
+	var spots := []
+	for i in range(0, city.benches.size(), 3):
+		var place := Transform3D(Basis(Vector3.UP, city.benches[i + 2]), Vector3(city.benches[i], CURB_HEIGHT, city.benches[i + 1]))
+		var spot := place * Vector3(1.35, 0.0, -0.25)
+		if park_lamps.any(func(lamp: Transform3D) -> bool: return lamp.origin.distance_to(spot) < 15.0):
+			continue
+		park_lamps.append(Transform3D(place.basis, spot))
+		spots.append_array([spot.x, spot.z, city.benches[i + 2]])
+	return spots

@@ -27,6 +27,11 @@ func get_leave_prompt() -> String:
 	return "Stand up"
 
 
+func get_status() -> String:
+	var day := DayTime.find(self)
+	return "%s   Hold Space: watch the day go by" % DayTime.get_clock(self) if day else ""
+
+
 func can_use(_who: Player) -> bool:
 	return is_open
 
@@ -47,6 +52,9 @@ func use(who: Player) -> void:
 func stand_up() -> void:
 	var who := player
 	player = null
+	var day := DayTime.find(self)
+	if day:
+		day.hurry = false
 	who.leave_station(global_transform * exit, global_rotation.y)
 	stood_up.emit()
 
@@ -54,6 +62,9 @@ func stand_up() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
+	var day := DayTime.find(self)
+	if day:
+		day.hurry = Input.is_action_pressed("jump")
 	_time_left -= delta
 	if _time_left <= 0.0:
 		_time_left = randf_range(6.0, 12.0)

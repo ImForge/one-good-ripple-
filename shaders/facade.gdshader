@@ -13,6 +13,8 @@ render_mode cull_disabled;
 uniform sampler2D color_map : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_map : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float meters = 1.8;
+global uniform float night;            // 0 by day, 1 at night. Set by day_time.gd.
+global uniform float dark_rooms;       // The share of rooms without a light on.
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -108,7 +110,9 @@ void fragment() {
 				inside *= 0.85;
 			}
 			// A few rooms have their lights on.
-			inside *= room_random(id + 23.0) > 0.86 || shop ? vec3(1.5, 1.25, 0.95) : vec3(0.42);
+			// By night the rest is dark.
+			bool is_lit = room_random(id + 23.0) > dark_rooms || shop;
+			inside *= is_lit ? vec3(1.5, 1.25, 0.95) * mix(1.0, 1.25, night) : vec3(mix(0.42, 0.015, night));
 		}
 		color = mix(color, vec3(0.02), glass);
 		glassy = glass;

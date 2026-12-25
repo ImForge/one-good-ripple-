@@ -13,6 +13,8 @@ uniform float metal = 0.0;
 uniform float texture_color = 1.0;     // 0 keeps only the light and dark of the picture.
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_strength = 0.0;
+uniform float night_glow = 1.0;         // Multiplies the glow at night: lamps go up, paint goes dark.
+global uniform float night;
 uniform bool use_vertex_color = true;
 uniform float floor_turn = 0.0;       // Turns floor patterns to line up with the streets.
 uniform float large_variation = 0.0;  // Hides the repeating on big areas.
@@ -51,5 +53,5 @@ void fragment() {
 	METALLIC = metal;
 	NORMAL_MAP = texture(normal_map, surface_uv).rgb;
 	NORMAL_MAP_DEPTH = bumps;
-	EMISSION = glow * glow_strength;
+	EMISSION = glow * glow_strength * mix(1.0, night_glow, night);
 }

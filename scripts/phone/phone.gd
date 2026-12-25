@@ -34,6 +34,7 @@ var _later: Array[Array] = []           ## Texts that follow something you did: 
 var _told_pump := false
 var _card: PanelContainer
 var _name: Label
+var _clock: Label
 var _bubbles: VBoxContainer
 var _scroll: ScrollContainer
 var _answers: Label
@@ -194,6 +195,10 @@ func _build() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	_card.add_child(column)
+	_clock = _make_label(13)
+	_clock.modulate.a = 0.6
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_clock)
 	_name = _make_label(20)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_name)
@@ -234,6 +239,8 @@ func _build() -> void:
 
 
 func _animate(delta: float) -> void:
+	if is_open:
+		_clock.text = DayTime.get_clock(self)
 	_slide = move_toward(_slide, 1.0 if is_open else 0.0, delta * 4.0)
 	var screen := get_viewport().get_visible_rect().size
 	var up := smoothstep(0.0, 1.0, _slide)
