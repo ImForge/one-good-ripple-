@@ -38,8 +38,8 @@ var is_indoors := false
 ## The car or helicopter you are in, or null when you are on foot.
 var vehicle: Vehicle
 
-## The gym machine you are using, or null.
-var station: GymStation
+## The machine or seat you are using, or null.
+var station: Station
 
 var _performing := ""          ## A movement like dancing, until you walk away.
 var _perform_left := 0.0
@@ -148,8 +148,8 @@ func _play_step(extra := 0.0) -> void:
 	Sounds.play(surface, self, global_position, loudness + extra, 20.0)
 
 
-## Starts training. The machine poses us until leave_station().
-func use_station(new_station: GymStation) -> void:
+## Starts training or sits down. The station poses us until leave_station().
+func use_station(new_station: Station) -> void:
 	station = new_station
 	velocity = Vector3.ZERO
 	_shape.disabled = true

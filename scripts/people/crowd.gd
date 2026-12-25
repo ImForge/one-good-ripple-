@@ -174,6 +174,17 @@ func _find_bench() -> int:
 	return -1
 
 
+## The closest bench nobody sits on, or IDENTITY if there is none.
+func find_free_bench(near: Vector3, farthest: float) -> Transform3D:
+	var best := Transform3D.IDENTITY
+	for i in _benches.size():
+		var distance := _benches[i].origin.distance_to(near)
+		if distance < farthest and i not in _taken.values():
+			farthest = distance
+			best = _benches[i]
+	return best
+
+
 func is_seen(spot: Vector3) -> bool:
 	if spot.distance_to(player.global_position) > ALWAYS_HIDDEN:
 		return false

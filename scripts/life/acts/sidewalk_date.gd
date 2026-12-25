@@ -8,6 +8,14 @@ var _flame: OmniLight3D
 
 func set_up() -> void:
 	duration = 420.0
+	_set_table()
+	_him = cast_sitting(["male_adult_09", "male_adult_10", "male_adult_20"].pick_random(), Vector3(0, 0, 0.72), Vector3.ZERO, ["sit_think"])
+	_her = cast_sitting(["female_adult_01", "female_party_02", "female_adult_17"].pick_random(), Vector3(0, 0, -0.72), Vector3.ZERO, ["sit"])
+	_him.get_model().face.target = _her
+	_her.get_model().face.target = _him
+
+
+func _set_table() -> void:
 	var kit := MeshKit.new()
 	var iron := Color(0.10, 0.13, 0.11)
 	kit.bar("painted_metal", Vector3(0, 0, 0), Vector3(0, 0.03, 0), 0.24, 0.22, 20, iron)
@@ -34,10 +42,6 @@ func set_up() -> void:
 	_flame.omni_range = 2.2
 	_flame.position = Vector3(0, 1.12, 0)
 	add_child(_flame)
-	_him = cast_sitting(["male_adult_09", "male_adult_10", "male_adult_20"].pick_random(), Vector3(0, 0, 0.72), Vector3.ZERO, ["sit_think"])
-	_her = cast_sitting(["female_adult_01", "female_party_02", "female_adult_17"].pick_random(), Vector3(0, 0, -0.72), Vector3.ZERO, ["sit"])
-	_him.get_model().face.target = _her
-	_her.get_model().face.target = _him
 
 
 func _draw_chair(kit: MeshKit, side: float, color: Color) -> void:

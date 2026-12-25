@@ -1,5 +1,5 @@
 class_name GymStation
-extends Interactable
+extends Station
 ## A machine or a spot where someone can train. It faces -Z.
 ##
 ## You: E starts, Space is one repetition, E or walking away stops. Every repetition
@@ -12,7 +12,6 @@ const TIRING := 14.0           ## After about this many you start to shake.
 var exercise := "curl"
 var exit := Vector3(0.0, 0.0, 0.9)
 var workout: Workout
-var player: Player
 var athlete: Person
 var reps := 0
 var meters := 0.0

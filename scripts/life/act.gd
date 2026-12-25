@@ -13,6 +13,8 @@ var life: StreetLife
 var player: Player
 var actors: Array[Person] = []
 var age := 0.0
+## Quests set this once you have said yes: they wait, even if you go far away.
+var must_stay := false
 ## Longer than this and it is over, as soon as nobody is looking.
 var duration := 240.0
 
@@ -44,6 +46,11 @@ func _physics_process(delta: float) -> void:
 	if _next_beat <= 0.0:
 		_next_beat = beat(_beat)
 		_beat += 1
+
+
+## Where you should go next, as {text, spot}. Empty means there is nothing to show.
+func get_goal() -> Dictionary:
+	return {}
 
 
 ## True once it is over early, like a quest that is done.

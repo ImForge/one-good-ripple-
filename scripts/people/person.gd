@@ -188,6 +188,14 @@ func say(id: String) -> float:
 	return _speak(Voices.get_act(id))
 
 
+## Words without a recorded voice, for lines nobody has spoken yet.
+func say_silently(text: String) -> float:
+	_speech.text = text
+	_speech.visible = true
+	_speech_left = 1.6 + text.length() * 0.055
+	return _speech_left
+
+
 func _physics_process(delta: float) -> void:
 	_notice_player()
 	_time_left -= delta

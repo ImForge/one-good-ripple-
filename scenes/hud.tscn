@@ -15,7 +15,8 @@ theme_override_font_sizes/font_size = 18
 text = "W A S D: walk
 Shift: run
 Space: jump
-E: open doors, say hello, borrow a car or bike
+E: open doors, say hello, sit, train, borrow a car
+P: phone   1 2 3: answer   Tab: next chat
 V: first-person view
 Mouse: look around
 Esc: free the mouse, click to return
@@ -57,3 +58,45 @@ theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
+
+[node name="News" type="Label" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -450.0
+offset_top = 28.0
+offset_right = 450.0
+offset_bottom = 66.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 24
+modulate = Color(1, 0.93, 0.76, 0)
+horizontal_alignment = 1
+
+[node name="Ripples" type="Label" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = 44.0
+offset_right = -20.0
+offset_bottom = 72.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 2
+
+[node name="Choices" type="Label" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -560.0
+offset_top = -260.0
+offset_right = -60.0
+offset_bottom = -140.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 22
+anchor_top = 1.0
+anchor_bottom = 1.0
+visible = false

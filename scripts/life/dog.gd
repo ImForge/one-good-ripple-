@@ -92,7 +92,7 @@ func _move(delta: float) -> void:
 		if way.length() > (0.25 if _speed > 0.1 else 0.55):
 			goal_speed = minf(way.length() * 2.6, FASTEST)
 			var turn := atan2(-way.x, -way.z)
-			rotation.y = lerp_angle(rotation.y, turn, 1.0 - exp(-7.0 * delta))
+			global_rotation.y = lerp_angle(global_rotation.y, turn, 1.0 - exp(-7.0 * delta))
 		global_position.y = move_toward(global_position.y, global_position.y + height, 1.5 * delta)
 	_speed = move_toward(_speed, goal_speed, 9.0 * delta)
 	global_position += -global_basis.z * _speed * delta

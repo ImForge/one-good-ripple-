@@ -28,6 +28,8 @@ const ALL := {
 	"workout_class": {rarity = Rarity.UNCOMMON, room = 3.0, rest = 240.0},
 	"pigeon_talk": {rarity = Rarity.UNCOMMON, room = 1.4, rest = 240.0},
 	"cheerful_speech": {rarity = Rarity.UNCOMMON, room = 2.4, rest = 300.0},
+	"lost_dog": {rarity = Rarity.UNCOMMON, room = 1.2, rest = 1500.0},
+	"need_a_ride": {rarity = Rarity.UNCOMMON, room = 1.0, rest = 900.0},
 	"star": {rarity = Rarity.RARE, room = 2.4, rest = 400.0},
 	"mafia": {rarity = Rarity.RARE, room = 1.8, rest = 400.0},
 	"cone_talk": {rarity = Rarity.VERY_RARE, room = 1.2, rest = 900.0},
@@ -50,6 +52,7 @@ var acts: Array[Act] = []
 ## Good things you did for others.
 var ripples := 0
 
+var _promised: Array[String] = [] ## These start as soon as there is room.
 var _walkways: Walkways
 var _graphics: Graphics
 var _player: Player
@@ -78,11 +81,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_wait = 0.7
 	for act: Act in acts.duplicate():
-		var far := act.get_player_distance() > GONE
+		var far := act.get_player_distance() > GONE and not act.must_stay
 		if far or (act.is_over() and not _is_visible(act)):
 			finish(act)
 	if _clock > _next_visit and _player.vehicle == null and not _player.is_indoors:
 		_invite_helicopter()
+	for act_name: String in _promised.duplicate():
+		if start(act_name):
+			_promised.erase(act_name)
 	if acts.size() < amounts[_graphics.level]:
 		start(_choose())
 
@@ -120,6 +126,16 @@ func finish(act: Act) -> void:
 		else:
 			person.move_on()
 	act.queue_free()
+
+
+## Makes sure a scene will happen soon, like a date you said yes to.
+func promise(act_name: String) -> void:
+	_promised.append(act_name)
+
+
+## The closest spot people can walk on.
+func get_sidewalk(spot: Vector3) -> Vector3:
+	return _walkways.get_nearest(spot)
 
 
 func make_ripple(why: String) -> void:
