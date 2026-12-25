@@ -1,0 +1,119 @@
+class_name CameraRig
+extends Node3D
+## A third-person camera that follows the player and never goes through walls.
+##
+## The rig sits at the player's head. Every frame it pushes an invisible ball
+## backwards from the head. Where the ball hits something, the camera stops.
+
+@export var target: CharacterBody3D
+@export var distance := 4.0            ## Meters behind the player, when there is room.
+@export var head_height := 1.55        ## Meters above the player's feet.
+@export var mouse_sensitivity := 0.0025 ## Radians turned per pixel of mouse movement.
+@export var return_speed := 6.0        ## How quickly it moves back out after a wall.
+@export_range(-89, 0) var lowest_angle := -70.0 ## Looking down, in degrees.
+@export_range(0, 89) var highest_angle := 50.0  ## Looking up, in degrees.
+
+## Size of the invisible ball. It must be larger than the camera's near plane,
+## or the corners of the screen could peek through a wall.
+const BALL_RADIUS := 0.2
+## Closer than this, the player's own body would fill the screen, so hide it.
+const HIDE_BODY_DISTANCE := 0.7
+
+## Seeing through the player's own eyes. Handy in small rooms.
+var first_person := false
+
+var yaw := 0.0                 ## Left/right angle, in radians.
+var pitch := deg_to_rad(-15.0) ## Up/down angle, in radians.
+
+var _current_distance := 0.0
+var _vehicle: Vehicle
+var _since_mouse := INF
+var _query := PhysicsShapeQueryParameters3D.new()
+
+@onready var _camera: Camera3D = $Camera3D
+@onready var _body_model: Node3D = target.get_node("Model")
+
+
+func _ready() -> void:
+	# The rig positions itself, so it ignores its parent's movement.
+	top_level = true
+	_current_distance = distance
+
+	var ball := SphereShape3D.new()
+	ball.radius = BALL_RADIUS
+	_query.shape = ball
+	_query.exclude = [target.get_rid()]
+	# Layer 1 is the solid world. Layer 2, the map's invisible edge, is left out.
+	_query.collision_mask = 1
+
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_since_mouse = 0.0
+		yaw = wrapf(yaw - event.relative.x * mouse_sensitivity, -PI, PI)
+		pitch = clampf(
+			pitch - event.relative.y * mouse_sensitivity,
+			deg_to_rad(lowest_angle),
+			deg_to_rad(highest_angle)
+		)
+	elif event.is_action_pressed("toggle_view"):
+		first_person = not first_person
+	elif event.is_action_pressed("ui_cancel"):
+		# Esc gives the mouse pointer back.
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed:
+		# Clicking the window takes it again.
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Moves back to see the whole car, and swings around behind it by itself.
+func follow_vehicle(vehicle: Vehicle) -> void:
+	_vehicle = vehicle
+	_query.exclude = [target.get_rid(), vehicle.get_rid()] if vehicle else [target.get_rid()]
+
+
+func _swing_behind(delta: float) -> void:
+	_since_mouse += delta
+	var speed := _vehicle.get_forward_speed()
+	if _since_mouse < 1.2 or absf(speed) < 1.5 or not _vehicle.camera_swings:
+		return
+	var front := _vehicle.get_front() * signf(speed + 3.0) # Look back only when really reversing.
+	var blend := 1.0 - exp(-2.4 * delta)
+	yaw = lerp_angle(yaw, atan2(-front.x, -front.z), blend)
+	pitch = lerpf(pitch, deg_to_rad(-12.0), blend * 0.5)
+
+
+## Runs once per drawn frame, so turning feels as smooth as your screen allows.
+func _process(delta: float) -> void:
+	# The "interpolated" position is the smoothed one that is drawn on screen.
+	var feet := target.get_global_transform_interpolated().origin
+	var height := head_height
+	if _vehicle:
+		_swing_behind(delta)
+		height = _vehicle.eye_height if first_person else _vehicle.camera_height
+	global_position = feet + Vector3.UP * height
+	global_rotation = Vector3(pitch, yaw, 0.0)
+
+	var free_distance := 0.0 if first_person else _find_free_distance()
+	if free_distance < _current_distance:
+		# A wall is in the way: move in at once, or we would see through it.
+		_current_distance = free_distance
+	else:
+		# The way is clear: ease back out gently.
+		var blend := 1.0 - exp(-return_speed * delta)
+		_current_distance = lerpf(_current_distance, free_distance, blend)
+
+	_camera.position = Vector3(0.0, 0.0, _current_distance)
+	_body_model.visible = _current_distance > HIDE_BODY_DISTANCE
+
+
+## How far back the camera can go before the ball touches something.
+func _find_free_distance() -> float:
+	_query.transform = Transform3D(Basis.IDENTITY, global_position)
+	var wanted := _vehicle.camera_distance if _vehicle else distance
+	_query.motion = global_basis.z * wanted
+	# Returns the safe part of the motion, from 0 (blocked) to 1 (all clear).
+	var result := get_world_3d().direct_space_state.cast_motion(_query)
+	return wanted * result[0]

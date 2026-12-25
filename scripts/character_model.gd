@@ -1,0 +1,130 @@
+class_name CharacterModel
+extends Node3D
+## The visible person. Picks the right movement for how we are moving.
+##
+## All men in assets/people share one skeleton and all women another. Their movements
+## live in moves_m.glb and moves_f.glb, so any movement works on anyone. The player
+## and the people on the street both use this script.
+
+## A foot touches the ground, so a footstep sound can play.
+signal stepped
+
+@export var person: PackedScene = preload("res://assets/people/player.glb")
+@export var is_woman := false
+
+const FOLDER := "res://assets/people/"
+const BLEND_TIME := 0.25
+## These play once and stop. All the others repeat.
+const PLAY_ONCE: Array[String] = ["greet", "nod", "shrug"]
+## Every walk is two steps. The feet land this far into it, measured from the files.
+const FOOT_DOWN: Array[float] = [0.28, 0.79]
+## The part of the sprint where both feet are off the ground. Jumping uses it.
+const IN_THE_AIR := 0.21
+
+## Which walk this person uses, and what they do when standing still.
+var walk_style := "walk_busy"
+var rest_style := "idle"
+var face: Face
+var hands: Hands
+
+var _player: AnimationPlayer
+var _air_time := 0.0
+var _last_moment := 0.0
+var _paces: Dictionary
+
+static var _libraries := {}
+static var _all_paces := {}
+
+
+func _ready() -> void:
+	var body: Node3D = person.instantiate()
+	# Models from other programs face +Z, but forward is -Z in Godot.
+	body.rotation.y = PI
+	add_child(body)
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		# Lit by both the sun and indoor lamps.
+		mesh.layers = 1 | EnterableBuilding.INDOOR_LAYER
+	var skeleton: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+	face = Face.new()
+	skeleton.add_child(face)
+	hands = Hands.new()
+	skeleton.add_child(hands)
+
+	var kind := "f" if is_woman else "m"
+	_player = AnimationPlayer.new()
+	body.add_child(_player)
+	_player.add_animation_library("", _get_library(kind))
+	_paces = _get_paces()[kind]
+	show_move(rest_style)
+
+
+func animate(speed: float, on_floor: bool, delta: float) -> void:
+	# Walking down stairs and curbs leaves the floor for a moment. Don't flap.
+	_air_time = 0.0 if on_floor else _air_time + delta
+	if _air_time > 0.12:
+		_hang_in_the_air()
+	elif speed < 0.15:
+		show_move(rest_style)
+	elif speed < 2.4:
+		show_move(walk_style, speed / _paces[walk_style])
+	elif speed < 4.4:
+		show_move("run", speed / _paces["run"])
+	else:
+		show_move("sprint", speed / _paces["sprint"])
+	_listen_for_steps()
+
+
+func show_move(move: String, speed := 1.0) -> void:
+	if _player.assigned_animation != move:
+		_player.play(move, BLEND_TIME)
+	_player.speed_scale = speed
+
+
+## Starts somewhere in the middle, so a crowd doesn't move in step.
+func start_anywhere(move: String) -> void:
+	show_move(move)
+	_player.seek(randf() * _player.current_animation_length, true)
+
+
+func get_length(move: String) -> float:
+	return _player.get_animation(move).length
+
+
+## A long stride, frozen in the middle and moving very slowly.
+func _hang_in_the_air() -> void:
+	if _player.assigned_animation != "sprint" or _player.speed_scale > 0.2:
+		_player.play("sprint", 0.15)
+		_player.seek(_player.current_animation_length * IN_THE_AIR)
+	_player.speed_scale = 0.1
+
+
+func _listen_for_steps() -> void:
+	var move := _player.current_animation
+	if not _paces.has(move):
+		return
+	var moment := _player.current_animation_position / _player.current_animation_length
+	for foot in FOOT_DOWN:
+		var passed := _last_moment < foot and moment >= foot
+		if moment < _last_moment: # The walk started over.
+			passed = _last_moment < foot or moment >= foot
+		if passed:
+			stepped.emit()
+	_last_moment = moment
+
+
+static func _get_paces() -> Dictionary:
+	if _all_paces.is_empty():
+		_all_paces = (load(FOLDER + "paces.json") as JSON).data
+	return _all_paces
+
+
+static func _get_library(kind: String) -> AnimationLibrary:
+	if not _libraries.has(kind):
+		var scene: Node = (load("%smoves_%s.glb" % [FOLDER, kind]) as PackedScene).instantiate()
+		var source: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+		var library := source.get_animation_library("")
+		for move in library.get_animation_list():
+			library.get_animation(move).loop_mode = Animation.LOOP_NONE if move in PLAY_ONCE else Animation.LOOP_LINEAR
+		scene.free()
+		_libraries[kind] = library
+	return _libraries[kind]

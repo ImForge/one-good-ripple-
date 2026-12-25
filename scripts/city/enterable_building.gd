@@ -1,0 +1,427 @@
+class_name EnterableBuilding
+extends Node3D
+## A building you can walk into, from the front door up to the roof.
+##
+## The outside is always there. The inside is only built when the player is close,
+## one floor per frame, and thrown away again when they leave (see interiors.gd).
+##
+## Everything is measured from the middle of the building at street level.
+## +Z points out of the front door, and "left" is the left as you face the front.
+##
+##   back ┌───────────┬─────────────┐
+##        │           │   bedroom   │
+##        │ bathroom  ├── ─────────-┤
+##        ├───────────┤             │
+##        │  stairs   │ living room │
+##        │  up/down  │ and kitchen │
+##        │           │             │
+##        │  hall      door         │
+##  front └── door ───┴── windows ──┘
+
+const WALL := 0.25            ## How thick the outside walls are.
+const PARTITION := 0.12       ## How thick the inside walls are.
+const FLOOR_Y := 0.16         ## The ground floor, just above the sidewalk.
+const SLAB := 0.25            ## How thick the floors are.
+const HALL := 3.2             ## From the front wall to the stairs.
+const STRIP := 2.5            ## Width of the hall and stairs.
+const FLIGHT := 2.8           ## Length of one flight, seen from above.
+const FLIGHT_WIDTH := 1.2
+const LANDING := 1.1
+const BATHROOM := 3.0
+const DOORWAY := Vector2(1.0, 2.1)
+const PARAPET := 0.9
+
+## Lets indoor lamps light only indoor things, and not shine through walls.
+const INDOOR_LAYER := 2
+
+var width: float
+var depth: float
+var height: float
+var floors: int
+var story: float              ## Height of one floor.
+var color: Color
+var seed_value: int
+var blank: Dictionary
+var house_number: int
+var front_door: Door
+var is_loaded := false
+
+# Handy positions, worked out once in setup().
+var left: float
+var right: float
+var front: float
+var back: float
+var strip_right: float
+var stair_front: float
+var stair_back: float
+var bath_back: float
+
+var _interior: Node3D
+var _glass: MeshInstance3D
+var _loading := false
+
+static var _far_glass: ShaderMaterial
+static var _near_glass: StandardMaterial3D
+
+
+func setup(building: Dictionary) -> void:
+	var entrance: Dictionary = building.entrance
+	position = Vector3(entrance.x, 0.0, entrance.z)
+	rotation.y = entrance.angle
+	width = entrance.width
+	depth = entrance.depth
+	blank = entrance.blank
+	height = building.height
+	floors = maxi(2, roundi((height - FLOOR_Y) / 3.35))
+	story = (height - FLOOR_Y) / floors
+	color = Color(building.color[0], building.color[1], building.color[2])
+	seed_value = int(building.bin)
+	house_number = 10 + seed_value % 180
+
+	left = -width / 2.0 + WALL
+	right = -left
+	front = depth / 2.0 - WALL
+	back = -front
+	strip_right = left + STRIP
+	stair_front = front - HALL
+	stair_back = stair_front - FLIGHT - LANDING
+	bath_back = stair_back - BATHROOM
+	if bath_back < back + 0.6:
+		bath_back = back
+
+	_build_outside()
+
+
+func floor_y(level: int) -> float:
+	return FLOOR_Y + level * story
+
+
+## How far a point is from the building, seen from above. 0 means inside.
+func distance_to(point: Vector3) -> float:
+	var local := global_transform.affine_inverse() * point
+	var outside := Vector2(absf(local.x) - width / 2.0, absf(local.z) - depth / 2.0).max(Vector2.ZERO)
+	return outside.length()
+
+
+## True inside the walls and under the roof.
+func contains(point: Vector3) -> bool:
+	return distance_to(point) <= 0.0 and point.y < global_position.y + height - 0.5
+
+
+# ---------- Loading and unloading ----------
+
+func load_interior() -> void:
+	if is_loaded or _loading:
+		return
+	_loading = true
+	var interior := Node3D.new()
+	interior.name = "Inside"
+	add_child(interior)
+	_interior = interior
+	for level in floors:
+		InteriorBuilder.build_floor(self, interior, level)
+		# Wait for the next frame, so building five floors never causes a stutter.
+		await get_tree().process_frame
+		if _interior != interior:
+			return # The player left again while we were busy.
+	_loading = false
+	is_loaded = true
+	_glass.material_override = _get_near_glass()
+
+
+func unload_interior() -> void:
+	if _interior == null:
+		return
+	_interior.queue_free()
+	_interior = null
+	_loading = false
+	is_loaded = false
+	_glass.material_override = _get_far_glass()
+	if front_door.is_open:
+		front_door.set_open(false)
+
+
+## Turns on the lamps on the floors around this height, and turns off the rest.
+## Lamps shine through floors here, so five lit floors would be both slow and wrong.
+func light_floors_near(y: float) -> void:
+	if _interior == null:
+		return
+	for floor_node in _interior.get_children():
+		var middle := floor_y(floor_node.get_meta("level")) + story / 2.0
+		var near := absf(middle - (y + 1.0)) < story * 1.2
+		for lamp in floor_node.find_children("Lamp*", "OmniLight3D", false, false):
+			(lamp as OmniLight3D).visible = near
+
+
+# ---------- Windows and doors ----------
+
+## The holes in one outside wall, as rectangles. x runs from the wall's left end as
+## seen from outside, and y is the height above the street.
+func get_holes(side: String) -> Array[Rect2]:
+	var holes: Array[Rect2] = []
+	for level in floors:
+		var y := floor_y(level)
+		match side:
+			"front":
+				if level == 0:
+					holes.append(Rect2(1.5 - 0.55, y, 1.1, 2.35))
+				else:
+					holes.append(Rect2(1.5 - 0.45, y + 0.75, 0.9, 1.6))
+				_add_window_row(holes, STRIP + WALL + 0.35, width - WALL - 0.3, y)
+			"back":
+				_add_window_row(holes, WALL + 0.3, width - WALL - STRIP - 0.35, y)
+				if bath_back == back:
+					holes.append(Rect2(width - 1.5 - 0.3, y + 1.35, 0.6, 0.85))
+			"right":
+				if not blank.right:
+					var walls := get_room_walls()
+					var z := front - 1.6
+					while z > back + 1.2:
+						if walls.all(func(wall: float) -> bool: return absf(wall - z) > 0.9):
+							holes.append(Rect2(depth / 2.0 - z - 0.5, y + 0.75, 1.0, 1.6))
+						z -= 2.7
+	return holes
+
+
+func _add_window_row(holes: Array[Rect2], from: float, to: float, y: float) -> void:
+	var count := maxi(1, floori((to - from) / 2.0))
+	var spacing := (to - from) / count
+	for i in count:
+		holes.append(Rect2(from + spacing * (i + 0.5) - 0.55, y + 0.75, 1.1, 1.6))
+
+
+## Where the walls between the rooms stand, from back to front.
+func get_room_walls() -> Array[float]:
+	var walls: Array[float] = [_keep_clear(back + clampf((front - back) * 0.36, 3.2, 5.0))]
+	if front - walls[0] > 11.5:
+		walls.append(_keep_clear(front - 8.6))
+	return walls
+
+
+## Moves a wall that would otherwise end in the middle of the bathroom door.
+func _keep_clear(z: float) -> float:
+	var door := stair_back - 1.3
+	if absf(z - door) < 0.75:
+		return door + 0.75
+	return z
+
+
+## One wall's position: [left end, direction to the right, direction outward, length].
+func get_side(side: String) -> Array:
+	var x := width / 2.0
+	var z := depth / 2.0
+	match side:
+		"front": return [Vector3(-x, 0, z), Vector3.RIGHT, Vector3.BACK, width]
+		"right": return [Vector3(x, 0, z), Vector3.FORWARD, Vector3.RIGHT, depth]
+		"back": return [Vector3(x, 0, -z), Vector3.LEFT, Vector3.FORWARD, width]
+		_: return [Vector3(-x, 0, -z), Vector3.BACK, Vector3.LEFT, depth]
+
+
+## Cuts "area" into rectangles that leave the holes open.
+static func cut(area: Rect2, holes: Array[Rect2]) -> Array[Rect2]:
+	var inside: Array[Rect2] = []
+	var heights: Array[float] = [area.position.y, area.end.y]
+	for hole in holes:
+		var part := area.intersection(hole)
+		if part.has_area():
+			inside.append(part)
+			heights.append(part.position.y)
+			heights.append(part.end.y)
+	heights.sort()
+	var pieces: Array[Rect2] = []
+	for i in heights.size() - 1:
+		var low := heights[i]
+		var high := heights[i + 1]
+		if high - low < 0.001:
+			continue
+		var middle := (low + high) / 2.0
+		var row: Array[Rect2] = inside.filter(func(h: Rect2) -> bool: return h.position.y < middle and h.end.y > middle)
+		row.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
+		var x := area.position.x
+		for hole in row:
+			if hole.position.x - x > 0.001:
+				pieces.append(Rect2(x, low, hole.position.x - x, high - low))
+			x = maxf(x, hole.end.x)
+		if area.end.x - x > 0.001:
+			pieces.append(Rect2(x, low, area.end.x - x, high - low))
+	return pieces
+
+
+# ---------- Outside ----------
+
+func _build_outside() -> void:
+	var kit := MeshKit.new()
+	var glass := SurfaceTool.new()
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var trim := Color(0.80, 0.77, 0.70) if seed_value % 3 else Color(0.20, 0.20, 0.21)
+	var ledge := Color(0.72, 0.68, 0.60)
+
+	kit.collide = true
+	for side: String in ["front", "right", "back", "left"]:
+		var info := get_side(side)
+		var origin: Vector3 = info[0]
+		var along: Vector3 = info[1]
+		var out: Vector3 = info[2]
+		var length: float = info[3]
+		var holes := get_holes(side)
+		for piece in cut(Rect2(0, 0, length, height + PARAPET), holes):
+			var center := origin + along * piece.get_center().x + Vector3.UP * piece.get_center().y
+			kit.quad("brick", center, along * piece.size.x / 2.0, Vector3.UP * piece.size.y / 2.0, color)
+		# The parapet's inner face and top.
+		var top := origin + along * length / 2.0 + Vector3.UP * (height + PARAPET / 2.0) - out * WALL
+		kit.quad("brick", top, -along * length / 2.0, Vector3.UP * PARAPET / 2.0, color.darkened(0.15))
+		kit.quad("stone", origin + along * length / 2.0 + Vector3.UP * (height + PARAPET) - out * WALL / 2.0,
+			along * length / 2.0, -out * WALL / 2.0, ledge)
+		for i in holes.size():
+			_add_opening(kit, glass, side, i, holes[i], origin, along, out, trim, ledge)
+
+	_build_roof(kit)
+	add_child(kit.make_node("Outside"))
+	add_child(kit.make_body("OutsideBody"))
+	_build_front_details(trim, ledge)
+
+	_glass = MeshInstance3D.new()
+	_glass.name = "Glass"
+	_glass.mesh = glass.commit()
+	_glass.material_override = _get_far_glass()
+	_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_glass)
+
+
+## The edges of a hole in the wall and, for windows, the frame and glass.
+func _add_opening(kit: MeshKit, glass: SurfaceTool, side: String, index: int, hole: Rect2, origin: Vector3, along: Vector3, out: Vector3, trim: Color, ledge: Color) -> void:
+	var middle := origin + along * hole.get_center().x + Vector3.UP * hole.get_center().y
+	var half_wide := along * hole.size.x / 2.0
+	var half_tall := Vector3.UP * hole.size.y / 2.0
+	var inward := -out * WALL / 2.0
+	kit.quad("brick", middle - half_wide + inward, inward, half_tall, color)
+	kit.quad("brick", middle + half_wide + inward, -inward, half_tall, color)
+	kit.quad("stone", middle + half_tall + inward, half_wide, inward * -1.0, ledge)
+	kit.quad("stone", middle - half_tall + inward, half_wide, inward, ledge)
+
+	var is_door := side == "front" and index == 0
+	var turn := Basis(along, Vector3.UP, out)
+	kit.collide = false
+	kit.box("stone", middle + half_tall + Vector3.UP * 0.11 + out * 0.03, Vector3(hole.size.x + 0.3, 0.22, 0.12), ledge, turn)
+	if not is_door:
+		kit.box("stone", middle - half_tall - Vector3.UP * 0.05 + out * 0.06, Vector3(hole.size.x + 0.24, 0.10, 0.20), ledge, turn)
+		var pane := middle - out * 0.12
+		for x: float in [-1.0, 1.0]:
+			kit.box("plain", pane + half_wide * x * 0.96, Vector3(0.06, hole.size.y, 0.07), trim, turn)
+		for y: float in [-0.97, 0.0, 0.97]:
+			kit.box("plain", pane + half_tall * y, Vector3(hole.size.x, 0.055, 0.07), trim, turn)
+		glass.set_normal(out)
+		glass.set_uv2(hole.size)
+		glass.set_color(Color8(seed_value % 251, (index * 37 + side.length() * 11) % 251, 0))
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]:
+			glass.set_uv(corner * 0.5 + Vector2(0.5, 0.5))
+			glass.add_vertex(pane + half_wide * corner.x + half_tall * corner.y)
+	# Windows are solid to walk into, even though you see through them.
+	kit.collide = true
+	if not is_door:
+		for vertex: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]:
+			kit.solid.append(middle - out * 0.12 + half_wide * vertex.x + half_tall * vertex.y)
+
+
+## The floor areas around the stairwell, as seen from above.
+func get_slab_areas() -> Array[Rect2]:
+	return [
+		Rect2(left, stair_front, right - left, front - stair_front),
+		Rect2(strip_right, stair_back, right - strip_right, stair_front - stair_back),
+		Rect2(left, back, right - left, stair_back - back),
+	]
+
+
+func _build_roof(kit: MeshKit) -> void:
+	for area in get_slab_areas():
+		var middle := Vector3(area.get_center().x, height, area.get_center().y)
+		kit.quad("roof", middle, Vector3.RIGHT * area.size.x / 2.0, Vector3.FORWARD * area.size.y / 2.0)
+
+	# The little house on the roof where the stairs come out.
+	var x0 := left
+	var x1 := strip_right + 0.15
+	var z0 := stair_back - 0.15
+	var z1 := stair_front + 1.45
+	var tall := 2.5
+	var shade := color.darkened(0.1)
+	var door_x := strip_right - 0.75
+	kit.block("brick", Vector3(x0 + 0.075, height, (z0 + z1) / 2.0), Vector3(0.15, tall, z1 - z0), shade)
+	kit.block("brick", Vector3(x1 - 0.075, height, (z0 + z1) / 2.0), Vector3(0.15, tall, z1 - z0), shade)
+	kit.block("brick", Vector3((x0 + x1) / 2.0, height, z0 + 0.075), Vector3(x1 - x0, tall, 0.15), shade)
+	for piece in cut(Rect2(x0, height, x1 - x0, tall), [Rect2(door_x - 0.5, height, 1.0, 2.1)] as Array[Rect2]):
+		kit.box("brick", Vector3(piece.get_center().x, piece.get_center().y, z1 - 0.075), Vector3(piece.size.x, piece.size.y, 0.15), shade)
+	kit.block("roof", Vector3((x0 + x1) / 2.0, height + tall, (z0 + z1) / 2.0), Vector3(x1 - x0 + 0.3, 0.15, z1 - z0 + 0.3))
+
+	# A railing where the stairwell is open.
+	kit.box("painted_metal", Vector3(left + FLIGHT_WIDTH / 2.0, height + 0.5, stair_front + 0.05), Vector3(FLIGHT_WIDTH, 1.0, 0.04), Color(0.15, 0.15, 0.16))
+
+	var roof_door := Door.new()
+	roof_door.name = "RoofDoor"
+	roof_door.setup("roof door", Vector3(1.0, 2.1, 0.05), Color(0.30, 0.33, 0.33), true)
+	roof_door.position = Vector3(door_x - 0.5, height, z1 - 0.075)
+	add_child(roof_door)
+
+	# Things that live on roofs.
+	if width > 7.0:
+		kit.block("painted_metal", Vector3(right - 1.2, height, back + 2.2), Vector3(1.1, 0.95, 1.1), Color(0.62, 0.63, 0.62))
+		kit.bar("painted_metal", Vector3(right - 1.2, height + 0.95, back + 2.2), Vector3(right - 1.2, height + 1.0, back + 2.2), 0.42, 0.42, 14, Color(0.18, 0.18, 0.18))
+	kit.bar("painted_metal", Vector3(right - 0.5, height, 0.0), Vector3(right - 0.5, height + 0.8, 0.0), 0.07, 0.07, 8, Color(0.5, 0.5, 0.5))
+
+
+func _build_front_details(trim: Color, ledge: Color) -> void:
+	var kit := MeshKit.new()
+	var z := depth / 2.0
+	# The cornice: the heavy ledge along the top of old New York fronts.
+	var top := height + PARAPET - 0.15
+	kit.box("plain", Vector3(0, top, z + 0.22), Vector3(width, 0.16, 0.44), trim)
+	kit.box("plain", Vector3(0, top - 0.20, z + 0.12), Vector3(width, 0.26, 0.24), trim.darkened(0.12))
+	var brackets := floori(width / 0.9)
+	for i in brackets + 1:
+		var x := lerpf(-width / 2.0 + 0.15, width / 2.0 - 0.15, float(i) / brackets)
+		kit.box("plain", Vector3(x, top - 0.36, z + 0.16), Vector3(0.14, 0.50, 0.32), trim.darkened(0.05))
+	kit.box("stone", Vector3(0, floor_y(1) - 0.12, z + 0.05), Vector3(width, 0.18, 0.10), ledge)
+
+	# A canopy and lamps, so you can tell from the street which doors open.
+	var door_x := -width / 2.0 + 1.5
+	var canopy := Color(0.10, 0.24, 0.18)
+	kit.box("cloth", Vector3(door_x, 2.85, z + 0.65), Vector3(1.7, 0.05, 1.3), canopy, Basis(Vector3.RIGHT, 0.12))
+	kit.box("cloth", Vector3(door_x, 2.68, z + 1.29), Vector3(1.7, 0.24, 0.03), canopy)
+	for side: float in [-1.0, 1.0]:
+		var lamp := Vector3(door_x + side * 0.72, 2.05, z + 0.10)
+		kit.box("painted_metal", lamp, Vector3(0.10, 0.30, 0.10), Color(0.1, 0.1, 0.1))
+		kit.box("lamp_glow", lamp + Vector3(0, 0, 0.06), Vector3(0.07, 0.22, 0.03))
+	add_child(kit.make_node("FrontDetails"))
+
+	var number := Label3D.new()
+	number.text = str(house_number)
+	number.font_size = 96
+	number.pixel_size = 0.0021
+	number.outline_size = 0
+	number.position = Vector3(door_x, 2.68, z + 1.315)
+	number.visibility_range_end = 45.0
+	add_child(number)
+
+	front_door = Door.new()
+	front_door.name = "FrontDoor"
+	var paint: Color = [Color(0.10, 0.20, 0.16), Color(0.32, 0.07, 0.06), Color(0.08, 0.12, 0.24), Color(0.12, 0.12, 0.13)][seed_value % 4]
+	front_door.setup("front door", Vector3(1.1, 2.35, 0.06), paint, false, true)
+	front_door.position = Vector3(door_x - 0.55, FLOOR_Y, z - 0.12)
+	add_child(front_door)
+
+
+static func _get_far_glass() -> ShaderMaterial:
+	if _far_glass == null:
+		_far_glass = ShaderMaterial.new()
+		_far_glass.shader = load("res://shaders/window_glass.gdshader")
+	return _far_glass
+
+
+static func _get_near_glass() -> StandardMaterial3D:
+	if _near_glass == null:
+		_near_glass = StandardMaterial3D.new()
+		_near_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_near_glass.albedo_color = Color(0.55, 0.65, 0.68, 0.16)
+		_near_glass.roughness = 0.03
+		_near_glass.metallic_specular = 0.8
+		_near_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _near_glass

@@ -1,0 +1,29 @@
+{
+	"loops": {
+		"fountain": { "raw": "fountain", "channels": 1, "peak": -6 },
+		"city": { "raw": "city", "channels": 2, "peak": -6 },
+		"birds": { "raw": "birds", "channels": 2, "peak": -6 },
+		"murmur": { "raw": "murmur", "channels": 1, "peak": -6 },
+		"engine": { "raw": "engine", "channels": 1, "peak": -4 },
+		"helicopter": { "raw": "helicopter", "channels": 1, "peak": -3 },
+		"skid": { "raw": "skid", "channels": 1, "peak": -6, "from": 2.28, "fade": 0.15 },
+		"boombox": { "raw": "boombox", "channels": 1, "peak": -5, "ready": true }
+	},
+	"cuts": {
+		"step_pavement": { "raw": "steps", "length": 0.30, "at": [1.67, 2.78, 3.83, 4.92, 6.03] },
+		"step_wood": { "raw": "steps_wood", "length": 0.30, "at": [1.29, 2.00, 2.70, 3.40, 4.09, 4.79, 5.46] },
+		"step_water": { "raw": "wade", "length": 0.85, "at": [0.67, 1.31, 2.32, 3.64] },
+		"splash": { "raw": "splash", "length": 1.80, "at": [0.0] },
+		"door_open": { "raw": "door_open", "length": 1.02, "at": [0.18] },
+		"door_close": { "raw": "door_close", "length": 1.00, "at": [0.0] },
+		"hit_ball": { "raw": "ball", "length": 0.45, "at": [0.0] },
+		"hit_box": { "raw": "box", "length": 0.45, "at": [0.18] },
+		"hit_body": { "raw": "bump", "length": 0.24, "at": [0.23] },
+		"horn": { "raw": "horn", "length": 0.40, "at": [0.04] },
+		"bike_bell": { "raw": "bike_bell", "length": 1.40, "at": [0.0] },
+		"car_door": { "raw": "car_door", "length": 0.60, "at": [0.0] },
+		"crash": { "raw": "crash", "length": 0.70, "at": [0.40] },
+		"engine_start": { "raw": "engine_start", "length": 1.95, "at": [0.0] },
+		"shutter": { "raw": "shutter", "length": 0.30, "at": [0.29, 0.95, 1.83] }
+	}
+}

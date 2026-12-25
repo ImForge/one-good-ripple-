@@ -1,0 +1,324 @@
+{
+	"will": {
+		"greetings": [
+			{
+				"file": "will_01",
+				"text": "Yo, what's good?"
+			},
+			{
+				"file": "will_02",
+				"text": "Hey, how's it going?"
+			},
+			{
+				"file": "will_03",
+				"text": "Nice day to be outside, right?"
+			},
+			{
+				"file": "will_04",
+				"text": "Best slice in the city is around the corner."
+			},
+			{
+				"file": "will_05",
+				"text": "I could sit by that fountain all day."
+			},
+			{
+				"file": "will_06",
+				"text": "Can't talk long, I'm late. But hi!"
+			},
+			{
+				"file": "will_07",
+				"text": "You're new around here, huh? Welcome."
+			}
+		],
+		"complaints": [
+			{
+				"file": "will_08",
+				"text": "Whoa! Easy, man!"
+			},
+			{
+				"file": "will_09",
+				"text": "Hey, watch it!"
+			},
+			{
+				"file": "will_10",
+				"text": "Dude, seriously?"
+			}
+		]
+	},
+	"chris": {
+		"greetings": [
+			{
+				"file": "chris_01",
+				"text": "Morning, neighbor!"
+			},
+			{
+				"file": "chris_02",
+				"text": "Hey there. You need directions?"
+			},
+			{
+				"file": "chris_03",
+				"text": "Did you see the game last night?"
+			},
+			{
+				"file": "chris_04",
+				"text": "Somebody helped me carry a couch today. A total stranger!"
+			},
+			{
+				"file": "chris_05",
+				"text": "I love this neighborhood."
+			},
+			{
+				"file": "chris_06",
+				"text": "If you're hungry, try the deli."
+			},
+			{
+				"file": "chris_07",
+				"text": "Take it easy out there."
+			}
+		],
+		"complaints": [
+			{
+				"file": "chris_08",
+				"text": "Hey! I'm walking here!"
+			},
+			{
+				"file": "chris_09",
+				"text": "Slow down, pal."
+			},
+			{
+				"file": "chris_10",
+				"text": "Ow! Come on!"
+			}
+		]
+	},
+	"eric": {
+		"greetings": [
+			{
+				"file": "eric_01",
+				"text": "Good afternoon."
+			},
+			{
+				"file": "eric_02",
+				"text": "Hello there. Everything all right?"
+			},
+			{
+				"file": "eric_03",
+				"text": "Long shift today. Fresh air helps."
+			},
+			{
+				"file": "eric_04",
+				"text": "Drink some water, okay? It's warm out."
+			},
+			{
+				"file": "eric_05",
+				"text": "It's good to see people smiling."
+			},
+			{
+				"file": "eric_06",
+				"text": "Look after each other out here."
+			},
+			{
+				"file": "eric_07",
+				"text": "Have a good one."
+			}
+		],
+		"complaints": [
+			{
+				"file": "eric_08",
+				"text": "Careful, please!"
+			},
+			{
+				"file": "eric_09",
+				"text": "No running into people, okay?"
+			},
+			{
+				"file": "eric_10",
+				"text": "Ouch! That hurt."
+			}
+		]
+	},
+	"grampa": {
+		"greetings": [
+			{
+				"file": "grampa_01",
+				"text": "Well, hello there, kid."
+			},
+			{
+				"file": "grampa_02",
+				"text": "Forty years I've lived on this block."
+			},
+			{
+				"file": "grampa_03",
+				"text": "You play chess? I'll beat you."
+			},
+			{
+				"file": "grampa_04",
+				"text": "Coffee used to cost a quarter, you know."
+			},
+			{
+				"file": "grampa_05",
+				"text": "These pigeons know me by name."
+			},
+			{
+				"file": "grampa_06",
+				"text": "You've got a kind face. Keep it."
+			},
+			{
+				"file": "grampa_07",
+				"text": "My knees say it's going to rain."
+			}
+		],
+		"complaints": [
+			{
+				"file": "grampa_08",
+				"text": "Watch where you're going!"
+			},
+			{
+				"file": "grampa_09",
+				"text": "Kids these days!"
+			},
+			{
+				"file": "grampa_10",
+				"text": "Oof! My back!"
+			}
+		]
+	},
+	"jessica": {
+		"greetings": [
+			{
+				"file": "jessica_01",
+				"text": "Hi! Oh my gosh, I love your energy."
+			},
+			{
+				"file": "jessica_02",
+				"text": "Hey hey!"
+			},
+			{
+				"file": "jessica_03",
+				"text": "Have you seen a tiny brown dog? No? Okay!"
+			},
+			{
+				"file": "jessica_04",
+				"text": "I'm meeting a friend under the Arch."
+			},
+			{
+				"file": "jessica_05",
+				"text": "Isn't the park so pretty today?"
+			},
+			{
+				"file": "jessica_06",
+				"text": "Okay, that bakery smells amazing."
+			},
+			{
+				"file": "jessica_07",
+				"text": "Bye! Have the best day!"
+			}
+		],
+		"complaints": [
+			{
+				"file": "jessica_08",
+				"text": "Oh! Hey, careful!"
+			},
+			{
+				"file": "jessica_09",
+				"text": "Um, excuse you?"
+			},
+			{
+				"file": "jessica_10",
+				"text": "Rude!"
+			}
+		]
+	},
+	"emma": {
+		"greetings": [
+			{
+				"file": "emma_01",
+				"text": "Hey, how are you?"
+			},
+			{
+				"file": "emma_02",
+				"text": "Hi! Do I know you from somewhere?"
+			},
+			{
+				"file": "emma_03",
+				"text": "I just moved here. Everyone's so nice."
+			},
+			{
+				"file": "emma_04",
+				"text": "I have an exam tomorrow. Wish me luck!"
+			},
+			{
+				"file": "emma_05",
+				"text": "Someone paid for my coffee this morning."
+			},
+			{
+				"file": "emma_06",
+				"text": "The light here is perfect for photos."
+			},
+			{
+				"file": "emma_07",
+				"text": "See you around!"
+			}
+		],
+		"complaints": [
+			{
+				"file": "emma_08",
+				"text": "Whoa, watch out!"
+			},
+			{
+				"file": "emma_09",
+				"text": "Hey! What's the rush?"
+			},
+			{
+				"file": "emma_10",
+				"text": "Ow, my shoulder!"
+			}
+		]
+	},
+	"elise": {
+		"greetings": [
+			{
+				"file": "elise_01",
+				"text": "Hello, dear."
+			},
+			{
+				"file": "elise_02",
+				"text": "Have you eaten today?"
+			},
+			{
+				"file": "elise_03",
+				"text": "My grandson is about your age."
+			},
+			{
+				"file": "elise_04",
+				"text": "I come here every day to feed the birds."
+			},
+			{
+				"file": "elise_05",
+				"text": "You remind me of someone lovely."
+			},
+			{
+				"file": "elise_06",
+				"text": "A little kindness goes a long way."
+			},
+			{
+				"file": "elise_07",
+				"text": "Take care, sweetheart."
+			}
+		],
+		"complaints": [
+			{
+				"file": "elise_08",
+				"text": "Goodness! Slow down!"
+			},
+			{
+				"file": "elise_09",
+				"text": "Mind your manners, please."
+			},
+			{
+				"file": "elise_10",
+				"text": "Oh! My poor feet."
+			}
+		]
+	}
+}

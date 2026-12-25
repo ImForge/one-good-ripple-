@@ -1,0 +1,6 @@
+.godot/
+*.translation
+export_presets.cfg
+.DS_Store
+__pycache__/
+tools/people/node_modules/

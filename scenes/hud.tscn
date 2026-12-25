@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1"]
+
+[node name="Hud" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="Controls" type="Label" parent="."]
+offset_left = 20.0
+offset_top = 16.0
+offset_right = 420.0
+offset_bottom = 160.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_font_sizes/font_size = 18
+text = "W A S D: walk
+Shift: run
+Space: jump
+E: open doors, say hello, borrow a car or bike
+V: first-person view
+Mouse: look around
+Esc: free the mouse, click to return
+F1: hide or show this help
+F3: show speed
+F4: graphics quality
+M: sound on or off
+
+Car and bike: W gas, S brake, A D steer
+Space: handbrake   H: horn   L: lights
+Helicopter: W A S D fly, Space up, Shift down"
+
+[node name="Stats" type="Label" parent="."]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = 16.0
+offset_right = -20.0
+offset_bottom = 48.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 2
+
+[node name="Prompt" type="Label" parent="."]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -150.0
+offset_right = 200.0
+offset_bottom = -110.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1

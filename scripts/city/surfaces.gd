@@ -1,0 +1,80 @@
+class_name Surfaces
+extends Object
+## Every material in the city, by name. Each one is made once and then shared.
+
+const SURFACE_SHADER := preload("res://shaders/surface.gdshader")
+const TEXTURES := "res://assets/textures/"
+
+## name: settings for shaders/surface.gdshader. "texture" picks the image pair.
+const SETTINGS := {
+	# Outside
+	"road": {"texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
+	"pavement": {"texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
+	"path": {"texture": "pavers", "meters": 2.2, "large_variation": 0.35},
+	"grass": {"texture": "grass", "meters": 3.0, "large_variation": 0.6},
+	"lot": {"texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
+	"roof": {"texture": "roof", "meters": 4.0, "large_variation": 0.5},
+	"road_paint": {"texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6},
+	"brick": {"texture": "brick", "meters": 1.8, "tint": Color(1.45, 1.45, 1.45), "texture_color": 0.30},
+	"stone": {"texture": "stone", "meters": 3.2},
+	# Inside
+	"wood": {"texture": "wood", "meters": 1.6},
+	"plaster": {"texture": "plaster", "meters": 3.0},
+	"tile": {"texture": "tile", "meters": 1.6},
+	# Plain colors, for props and furniture. The color comes from each shape.
+	"plain": {"dullness": 0.75},
+	"cloth": {"texture": "plaster", "meters": 0.4, "bumps": 2.0},
+	"painted_metal": {"dullness": 0.4},
+	"metal": {"dullness": 0.3, "metal": 0.9},
+	"screen": {"dullness": 0.2, "glow": Color(0.35, 0.45, 0.5), "glow_strength": 0.5},
+	"lamp_glow": {"glow": Color(1.0, 0.86, 0.66), "glow_strength": 1.6},
+	# Car parts. "car_paint" takes each car's own color; the others ignore it.
+	"car_paint": {"dullness": 0.22, "metal": 0.25},
+	"car_glass": {"tint": Color(0.05, 0.06, 0.07), "dullness": 0.05, "use_vertex_color": false},
+	"car_dark": {"tint": Color(0.07, 0.07, 0.075), "dullness": 0.8, "use_vertex_color": false},
+	"car_chrome": {"tint": Color(0.75, 0.75, 0.77), "dullness": 0.25, "metal": 0.9, "use_vertex_color": false},
+	"headlight": {"tint": Color(0.62, 0.66, 0.70), "dullness": 0.06, "metal": 0.55, "use_vertex_color": false},
+	"mirror": {"tint": Color(0.92, 0.94, 0.96), "dullness": 0.02, "metal": 1.0, "use_vertex_color": false},
+	"green_glow": {"glow": Color(0.05, 1.0, 0.25), "glow_strength": 2.0, "tint": Color(0.03, 0.5, 0.12), "use_vertex_color": false},
+	"strobe": {"glow": Color(1.0, 1.0, 1.0), "glow_strength": 6.0, "use_vertex_color": false},
+	"brake_glow": {"glow": Color(1.0, 0.05, 0.03), "glow_strength": 3.0, "tint": Color(0.6, 0.03, 0.03)},
+	"car_red": {"tint": Color(0.5, 0.03, 0.03), "dullness": 0.2, "use_vertex_color": false},
+}
+
+static var _made := {}
+
+
+static func find(key: String) -> Material:
+	if not _made.has(key):
+		_made[key] = _make(key)
+	return _made[key]
+
+
+static func _make(key: String) -> Material:
+	if key == "clear_glass":
+		return _make_glass()
+	var settings: Dictionary = SETTINGS[key]
+	var material := ShaderMaterial.new()
+	material.shader = SURFACE_SHADER
+	for setting: String in settings:
+		if setting == "texture":
+			set_textures(material, settings.texture)
+		else:
+			material.set_shader_parameter(setting, settings[setting])
+	return material
+
+
+static func set_textures(material: ShaderMaterial, texture: String) -> void:
+	material.set_shader_parameter("color_map", load(TEXTURES + texture + "_color.png"))
+	material.set_shader_parameter("normal_map", load(TEXTURES + texture + "_normal.png"))
+
+
+## Glass you can see through, for cars and helicopters you can sit in.
+static func _make_glass() -> StandardMaterial3D:
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.55, 0.65, 0.68, 0.16)
+	glass.roughness = 0.04
+	glass.metallic_specular = 0.8
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return glass

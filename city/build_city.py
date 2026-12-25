@@ -1,0 +1,520 @@
+"""Step 2: turn the downloaded map into city.json, which the game reads.
+
+Run after download_map.py:
+    pip install shapely
+    python build_city.py
+
+The map uses longitude and latitude. The game uses meters:
+    x = meters east of the map center
+    z = meters SOUTH of the center (in Godot, "forward" is -Z, so north is -Z)
+Inside this script, points are (east, north). They are flipped when saved.
+"""
+
+import json
+import math
+import random
+from collections import defaultdict
+from pathlib import Path
+
+import shapely
+from shapely.geometry import LineString, Point, Polygon, box, shape
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
+from shapely.strtree import STRtree
+
+from download_map import (
+    CENTER_LAT, CENTER_LON, HALF_SIZE, METERS_PER_DEGREE_LAT, METERS_PER_DEGREE_LON,
+)
+
+HERE = Path(__file__).parent
+FEET = 0.3048
+DEFAULT_HEIGHT = 12.0   # meters, for a building with no recorded height
+ARCH_BIN = "1088400"    # the city's ID number for the Washington Square Arch
+SQUARE = box(-HALF_SIZE, -HALF_SIZE, HALF_SIZE, HALF_SIZE)
+
+BRICKS = [
+    (0.55, 0.27, 0.21), (0.62, 0.34, 0.26), (0.48, 0.25, 0.21), (0.43, 0.29, 0.24),
+    (0.70, 0.49, 0.37), (0.74, 0.66, 0.55), (0.58, 0.43, 0.34), (0.80, 0.76, 0.69),
+]
+STONES = [(0.77, 0.71, 0.61), (0.69, 0.65, 0.59), (0.62, 0.40, 0.31), (0.72, 0.60, 0.47)]
+
+
+# ---------- Reading ----------
+
+def load(name):
+    """Returns [(shape in meters, its details), ...] for one layer."""
+    def to_meters(points):
+        points[:, 0] = (points[:, 0] - CENTER_LON) * METERS_PER_DEGREE_LON
+        points[:, 1] = (points[:, 1] - CENTER_LAT) * METERS_PER_DEGREE_LAT
+        return points
+
+    data = json.loads((HERE / "source" / f"{name}.geojson").read_text())
+    return [
+        (shapely.make_valid(shapely.transform(shape(f["geometry"]), to_meters)), f["properties"])
+        for f in data["features"]
+    ]
+
+
+def merged(name):
+    """One layer as a single tidy shape, cut to the edges of the map."""
+    together = unary_union([g for g, _ in load(name)]).simplify(0.05)
+    return shapely.set_precision(together.intersection(SQUARE), 0.01)
+
+
+def polygons(geometry):
+    return [p for p in getattr(geometry, "geoms", [geometry]) if p.geom_type == "Polygon" and p.area > 0]
+
+
+# ---------- Writing ----------
+
+def flat(points):
+    """[(east, north), ...] becomes [x, z, x, z, ...]."""
+    return [round(v, 2) + 0.0 for p in points for v in (p[0], -p[1])]
+
+
+def triangles(geometry):
+    """Cuts a flat shape into triangles, because graphics cards only draw those."""
+    result = []
+    for polygon in polygons(geometry):
+        for t in shapely.constrained_delaunay_triangles(polygon).geoms:
+            # Clockwise from above is the side Godot treats as the front.
+            result += flat(orient(t, -1).exterior.coords[:3])
+    return result
+
+
+# ---------- The parts of the city ----------
+
+def make_ground():
+    """Splits the square into pieces that never overlap, so nothing flickers."""
+    road = merged("roadbed")
+    walk = shapely.set_precision(merged("sidewalk").difference(road), 0.01)
+    park_shapes = [(g, p) for g, p in load("park")]
+    park = shapely.set_precision(
+        unary_union([g for g, _ in park_shapes]).simplify(0.05).intersection(SQUARE).difference(road), 0.01)
+    main_park = next(g for g, p in park_shapes if p["park_name"] == "Washington Square Park")
+
+    # The fountain is the round hole in the paths near the middle of the park.
+    holes = [Polygon(r) for poly in polygons(walk) for r in poly.interiors]
+    fountain = min(
+        (h for h in holes if 200 < h.area < 900 and h.area / h.minimum_rotated_rectangle.area < 0.82),
+        key=lambda h: h.centroid.distance(main_park.centroid))
+
+    path = walk.intersection(main_park).union(fountain)
+    pavement = walk.difference(path)
+    grass = park.difference(walk).difference(fountain)
+    lot = SQUARE.difference(unary_union([road, path, pavement, grass]))
+    layers = {"road": road, "pavement": pavement, "path": path, "grass": grass, "lot": lot}
+    layers = {k: shapely.set_precision(v, 0.01) for k, v in layers.items()}
+
+    # A curb runs wherever the road ends, except at the edge of the map.
+    inside = SQUARE.buffer(-0.05)
+    curbs = []
+    for polygon in polygons(road):
+        polygon = orient(polygon)
+        for ring in [polygon.exterior, *polygon.interiors]:
+            points = list(ring.coords)
+            for a, b in zip(points, points[1:]):
+                if inside.contains(Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)):
+                    curbs += flat([a, b])
+    radius = math.sqrt(fountain.area / math.pi)
+    center = fountain.centroid
+    return layers, curbs, {"x": round(center.x, 2), "z": round(-center.y, 2), "radius": round(radius, 2)}
+
+
+def find_entrance(polygon, height, blank_sides, road, pavement):
+    """Decides whether a building can have a real inside, and where its door goes.
+
+    Only simple, box-shaped buildings of a sensible size qualify. Returns the box's
+    middle, size, direction and which sides are windowless, or None.
+    """
+    frame = polygon.minimum_rotated_rectangle
+    if polygon.interiors or polygon.area / frame.area < 0.95 or not 9 <= height <= 27:
+        return None
+    if not SQUARE.buffer(-8).contains(frame):
+        return None
+    corners = list(orient(frame).exterior.coords)[:4]
+    best = None
+    for i in range(4):
+        a, b = corners[i], corners[(i + 1) % 4]
+        width = math.dist(a, b)
+        depth = polygon.minimum_rotated_rectangle.area / width
+        if not (6.2 <= width <= 16 and 10.5 <= depth <= 26):
+            continue
+        right = ((b[0] - a[0]) / width, (b[1] - a[1]) / width)
+        out = (right[1], -right[0])
+        # The entrance hall is on the left when you face the building.
+        door = (a[0] + right[0] * 1.5, a[1] + right[1] * 1.5)
+        steps = [Point(door[0] + out[0] * d, door[1] + out[1] * d) for d in (0.6, 1.2, 1.8)]
+        if all(pavement.contains(p) for p in steps):
+            distance = road.distance(steps[0])
+            if distance < 9 and (best is None or distance < best[0]):
+                best = (distance, i, width, depth, out)
+    if best is None:
+        return None
+    _, i, width, depth, out = best
+    middle = frame.centroid
+    sides = [blank_sides(corners[(i + k) % 4], corners[(i + k + 1) % 4]) for k in range(4)]
+    if sides[0]:
+        return None
+    return {
+        "x": round(middle.x, 3), "z": round(-middle.y, 3),
+        "width": round(width, 3), "depth": round(depth, 3),
+        # The turn that makes +Z point out of the front door.
+        "angle": round(math.atan2(out[0], -out[1]), 4),
+        "blank": {"right": sides[1], "back": sides[2], "left": sides[3]},
+    }
+
+
+def make_buildings(road, pavement):
+    raw = []
+    arch = None
+    for geometry, info in load("buildings"):
+        height = float(info.get("height_roof") or 0) * FEET or DEFAULT_HEIGHT
+        if info["bin"] == ARCH_BIN:
+            arch = (geometry, height)
+            continue
+        for polygon in polygons(geometry.simplify(0.1)):
+            if polygon.area > 4:
+                raw.append((orient(polygon), height, info))
+
+    tree = STRtree([p for p, _, _ in raw])
+    buildings = []
+    towers = []
+    for index, (polygon, height, info) in enumerate(raw):
+        # The same building always gets the same look.
+        rng = random.Random(f"{info['bin']}-{round(polygon.area)}")
+        color = rng.choice(STONES if height > 32 else BRICKS)
+        shade = rng.uniform(0.9, 1.08)
+
+        rings = []
+        for ring in [polygon.exterior, *polygon.interiors]:
+            points = list(ring.coords)
+            # For each wall: 0 has windows, 1 has none, 2 has windows and faces a street.
+            blank = []
+            for a, b in zip(points, points[1:]):
+                # Step 0.4 m out from the middle of the wall. If that lands in the
+                # neighbor, the two buildings touch, so this wall has no windows.
+                length = math.dist(a, b)
+                if length < 0.01:
+                    blank.append(1)
+                    continue
+                out = Point(
+                    (a[0] + b[0]) / 2 + (b[1] - a[1]) / length * 0.4,
+                    (a[1] + b[1]) / 2 - (b[0] - a[0]) / length * 0.4)
+                hits = tree.query(out, predicate="intersects")
+                if any(i != index for i in hits):
+                    blank.append(1)
+                else:
+                    blank.append(2 if length > 3 and road.distance(out) < 9 else 0)
+            rings.append({"points": flat(points), "walls": blank})
+
+        def blank_side(a, b, index=index):
+            """True if most of this side is up against another building."""
+            length = math.dist(a, b)
+            out = ((b[1] - a[1]) / length * 0.5, -(b[0] - a[0]) / length * 0.5)
+            touching = 0
+            for t in (0.1, 0.3, 0.5, 0.7, 0.9):
+                spot = Point(a[0] + (b[0] - a[0]) * t + out[0], a[1] + (b[1] - a[1]) * t + out[1])
+                touching += any(k != index for k in tree.query(spot, predicate="intersects"))
+            return touching >= 2
+
+        entrance = find_entrance(polygon, height, blank_side, road, pavement)
+        buildings.append({
+            "entrance": entrance,
+            "bin": info["bin"],
+            "height": round(height, 2),
+            "color": [round(min(1.0, c * shade), 3) for c in color],
+            "seed": round(rng.random(), 3),
+            "rings": rings,
+            "roof": triangles(polygon),
+        })
+
+        # Wooden water towers stand on many of New York's taller roofs.
+        if not entrance and height > 20 and polygon.area > 180 and rng.random() < 0.7:
+            spot = shapely.maximum_inscribed_circle(polygon)
+            if spot.length > 3.5:
+                towers += [*flat([spot.coords[0]]), round(height, 2)]
+    return buildings, towers, arch
+
+
+def make_arch(footprint, height):
+    """The Washington Square Arch: its real spot, size and direction, simply shaped."""
+    corners = list(footprint.minimum_rotated_rectangle.exterior.coords)
+    sides = sorted([(math.dist(corners[i], corners[i + 1]), i) for i in range(4)])
+    width, i = sides[-1]
+    depth = sides[0][0]
+    along = [(corners[i + 1][k] - corners[i][k]) / width for k in (0, 1)]
+    across = (along[1], -along[0])
+    middle = footprint.minimum_rotated_rectangle.centroid
+
+    def slab(face, thickness):
+        """Gives a flat face (width, height) some thickness. Returns x, y, z triples."""
+        def place(u, v, side):
+            d = side * thickness / 2
+            return [round(middle.x + along[0] * u + across[0] * d, 3), round(v, 3),
+                    round(-(middle.y + along[1] * u + across[1] * d), 3)]
+        out = []
+        for polygon in polygons(face):
+            for t in shapely.constrained_delaunay_triangles(polygon).geoms:
+                a, b, c = orient(t, -1).exterior.coords[:3]
+                for p in (a, b, c):
+                    out += place(*p, 1)
+                for p in (a, c, b):
+                    out += place(*p, -1)
+            polygon = orient(polygon)
+            for ring in [polygon.exterior, *polygon.interiors]:
+                points = list(ring.coords)
+                for a, b in zip(points, points[1:]):
+                    for p, side in ((a, 1), (a, -1), (b, -1), (a, 1), (b, -1), (b, 1)):
+                        out += place(*p, side)
+        return out
+
+    half = width / 2
+    gap = width * 0.25  # half the width of the opening
+    spring = height * 0.45
+    opening = unary_union([box(-gap, -1, gap, spring), Point(0, spring).buffer(gap, 24)])
+    body = box(-half * 0.94, 0, half * 0.94, height).difference(opening)
+    stone = slab(body, depth * 0.88)
+    for low, high in ((0.72, 0.755), (0.965, 1.0)):  # two ledges near the top
+        stone += slab(box(-half, height * low, half, height * high), depth)
+    for sign in (-1, 1):  # a wider foot under each leg
+        stone += slab(box(*sorted((sign * gap, sign * half))[:1], 0, max(sign * gap, sign * half), 1.6), depth)
+    return stone
+
+
+def make_trees(road, buildings_shape):
+    trees = []
+    for point, info in load("trees"):
+        alive = info.get("tpstructure") == "Full" and info.get("tpcondition") != "Dead"
+        if alive and SQUARE.contains(point) and not road.contains(point) and not buildings_shape.contains(point):
+            trunk_cm = min(float(info.get("dbh") or 6) * 2.54, 120)
+            trees += [*flat([(point.x, point.y)]), round(max(trunk_cm, 8), 1)]
+    return trees
+
+
+def sign_name(name):
+    words = " ".join(name.split()).title()
+    for old, new in {"Mac Dougal": "MacDougal", "La Guardia": "LaGuardia", " Aly": " Alley",
+                     "Ave Of The": "Ave of the"}.items():
+        words = words.replace(old, new)
+    return words
+
+
+def make_signs(road, pavement):
+    """Finds where two named streets meet and puts one signpost on a corner."""
+    meets = defaultdict(dict)
+    for line, info in load("streets"):
+        if info["rw_type"] != "1":
+            continue
+        for part in getattr(line, "geoms", [line]):
+            points = list(part.coords)
+            for end, other in ((points[0], points[1]), (points[-1], points[-2])):
+                angle = math.atan2(other[1] - end[1], other[0] - end[0])
+                meets[round(end[0]), round(end[1])][sign_name(info["full_street_name"])] = angle
+    signs = []
+    for (x, y), streets in sorted(meets.items()):
+        if len(streets) < 2 or not SQUARE.buffer(-6).contains(Point(x, y)):
+            continue
+        spots = []
+        for step in range(24):
+            turn = math.tau * step / 24
+            for distance in range(4, 26):
+                spot = Point(x + math.cos(turn) * distance, y + math.sin(turn) * distance)
+                if pavement.contains(spot) and road.distance(spot) > 0.5:
+                    spots.append((distance, step, spot))
+                    break
+        if spots:
+            spot = min(spots)[2]
+            signs.append({
+                "x": round(spot.x, 2), "z": round(-spot.y, 2),
+                "names": [{"text": n, "angle": round(a, 3)} for n, a in list(streets.items())[:2]],
+            })
+    return signs
+
+
+def street_ends():
+    """{(x, y) of a crossing: [(street name, angle leaving the crossing, road width), ...]}"""
+    ends = defaultdict(list)
+    for line, info in load("streets"):
+        if info["rw_type"] != "1":
+            continue
+        width = float(info.get("streetwidth") or 30) * FEET
+        for part in getattr(line, "geoms", [line]):
+            points = list(part.coords)
+            for end, other in ((points[0], points[1]), (points[-1], points[-2])):
+                angle = math.atan2(other[1] - end[1], other[0] - end[0])
+                ends[round(end[0]), round(end[1])].append((info["full_street_name"], angle, width))
+    return ends
+
+
+def make_crosswalks(road):
+    """White stripes where each street meets a crossing. Returns them with their area."""
+    stripes = []
+    lanes = []
+    for (x, y), streets in street_ends().items():
+        if len({name for name, _, _ in streets}) < 2:
+            continue
+        for name, angle, width in streets:
+            crossing = max(w for n, _, w in streets if n != name)
+            if width < 7 or crossing < 7:
+                continue  # Alleys have no crosswalks.
+            along = (math.cos(angle), math.sin(angle))
+            side = (-along[1], along[0])
+            near, far = crossing / 2 + 1.3, crossing / 2 + 4.3
+            before = len(stripes)
+            count = int(width / 2 / 1.2) + 1
+            for k in range(-count, count + 1):
+                corners = [(x + along[0] * d + side[0] * (k * 1.2 + w), y + along[1] * d + side[1] * (k * 1.2 + w))
+                           for d, w in ((near, -0.3), (far, -0.3), (far, 0.3), (near, 0.3))]
+                stripe = Polygon(corners)
+                if road.buffer(-0.35).contains(stripe) and SQUARE.contains(stripe):
+                    stripes.append(stripe)
+            if len(stripes) > before + 1:
+                # The strip people walk on reaches onto the sidewalk on both sides.
+                half = width / 2 + 3.5
+                lanes.append(Polygon([(x + along[0] * d + side[0] * w, y + along[1] * d + side[1] * w)
+                                      for d, w in ((near, -half), (far, -half), (far, half), (near, half))]))
+    return unary_union(stripes), unary_union(lanes)
+
+
+def make_walkways(pavement, path, road, lanes, solid, trees, things, fountain):
+    """Where people can walk: sidewalks, park paths and crossings, minus everything in the way."""
+    ground = unary_union([pavement, path]).buffer(0.05)
+    ground = unary_union([ground, lanes.intersection(unary_union([road, ground]))])
+    in_the_way = [solid, Point(fountain["x"], -fountain["z"]).buffer(fountain["radius"] + 0.2, quad_segs=6)]
+    in_the_way += [Point(trees[i], -trees[i + 1]).buffer(0.35, quad_segs=1) for i in range(0, len(trees), 3)]
+    for name, size in (("lamps", 0.2), ("hydrants", 0.25), ("bins", 0.4), ("benches", 0.5), ("bike_racks", 1.5)):
+        spots = things[name]
+        in_the_way += [Point(spots[i], -spots[i + 1]).buffer(size, quad_segs=1) for i in range(0, len(spots), 3)]
+    # Shrunk by a person's width, so anyone inside this area fits everywhere.
+    area = ground.difference(unary_union(in_the_way)).intersection(SQUARE.buffer(-4))
+    area = area.buffer(-0.4, quad_segs=1).simplify(0.08)
+    # Leave out islands that connect to nothing.
+    return unary_union([p for p in polygons(area) if p.area > 400])
+
+
+def make_street_things(road, pavement, path, grass, crosswalks, solid, trees):
+    """Places lamps, hydrants, bins, benches and parked cars by simple rules."""
+    rng = random.Random(1892)
+    bike_rng = random.Random(1903)  # Its own, so adding bikes doesn't change the cars.
+    crossings = [Point(p) for p, s in street_ends().items() if len({n for n, _, _ in s}) > 1]
+    tree_spots = STRtree([Point(trees[i], -trees[i + 1]) for i in range(0, len(trees), 3)])
+    inside = SQUARE.buffer(-3)
+    things = {"lamps": [], "hydrants": [], "bins": [], "cars": [], "benches": [], "bike_racks": [], "motorcycles": []}
+
+    def clear(spot, distance):
+        nearest = tree_spots.geometries[tree_spots.nearest(spot)]
+        return nearest.distance(spot) > distance and solid.distance(spot) > 0.5
+
+    wide = road.buffer(-3.2).buffer(3.2)  # Leaves out the alleys.
+    for polygon in polygons(road):
+        for ring in [polygon.exterior, *polygon.interiors]:
+            line = LineString(ring.coords)
+            position = 3.0
+            count = 0
+            while position < line.length - 3:
+                here, ahead = line.interpolate(position - 0.5), line.interpolate(position + 0.5)
+                spot = line.interpolate(position)
+                position += 1.0
+                if not inside.contains(spot) or here.distance(ahead) < 0.98:
+                    continue
+                direction = math.atan2(ahead.y - here.y, ahead.x - here.x)
+                normal = (-math.sin(direction), math.cos(direction))
+                if road.contains(Point(spot.x + normal[0], spot.y + normal[1])):
+                    normal = (-normal[0], -normal[1])  # Now it points at the sidewalk.
+                curb = Point(spot.x + normal[0] * 0.6, spot.y + normal[1] * 0.6)
+                facing = round(math.atan2(-normal[0], normal[1]), 3)  # Toward the road.
+                from_crossing = min(c.distance(spot) for c in crossings)
+
+                count += 1
+                if pavement.contains(curb):
+                    kind = None
+                    if count % 26 == 0:
+                        kind = "lamps"
+                    elif count % 97 == 40:
+                        kind = "hydrants"
+                    elif count % 88 == 70 and clear(curb, 2.6):
+                        kind = "bike_racks"
+                    elif 12 < from_crossing < 14 and count % 3 == 0:
+                        kind = "bins"
+                    if kind and clear(curb, 1.2):
+                        things[kind] += [*flat([(curb.x, curb.y)]), facing]
+
+                # A parked car needs a straight stretch of a wide road.
+                if count % 6 == 0 and from_crossing > 17 and rng.random() < 0.6:
+                    middle = Point(spot.x - normal[0] * 1.25, spot.y - normal[1] * 1.25)
+                    a, b = line.interpolate(position - 3.6), line.interpolate(position + 1.6)
+                    lane = Point(spot.x - normal[0] * 5.5, spot.y - normal[1] * 5.5)
+                    if (a.distance(b) > 5.18 and wide.contains(middle.buffer(1.0)) and road.contains(lane)
+                            and crosswalks.distance(middle) > 3.5):
+                        turn = round(direction + (math.pi if rng.random() < 0.5 else 0), 3)
+                        things["cars"] += [*flat([(middle.x, middle.y)]), turn, rng.randrange(1000)]
+                # Motorcycles stand in the gaps that cars leave, with their back to the curb.
+                elif count % 6 == 0 and from_crossing > 14 and bike_rng.random() < 0.22:
+                    middle = Point(spot.x - normal[0] * 1.35, spot.y - normal[1] * 1.35)
+                    cars = things["cars"]
+                    is_free = all(Point(cars[i], -cars[i + 1]).distance(middle) > 3.4 for i in range(0, len(cars), 4))
+                    if is_free and wide.contains(middle.buffer(1.0)) and crosswalks.distance(middle) > 2.5:
+                        things["motorcycles"] += [*flat([(middle.x, middle.y)]), facing]
+
+    # Benches line the park's paths, facing in.
+    for polygon in polygons(path):
+        for ring in [polygon.exterior, *polygon.interiors]:
+            line = LineString(ring.coords)
+            position = 4.0
+            while position < line.length - 4:
+                a, b = line.interpolate(position - 0.9), line.interpolate(position + 0.9)
+                spot = line.interpolate(position)
+                position += 7.5
+                if a.distance(b) < 1.77:
+                    continue
+                direction = math.atan2(b.y - a.y, b.x - a.x)
+                normal = (-math.sin(direction), math.cos(direction))
+                if path.contains(Point(spot.x + normal[0], spot.y + normal[1])):
+                    normal = (-normal[0], -normal[1])
+                behind = Point(spot.x + normal[0] * 0.5, spot.y + normal[1] * 0.5)
+                if grass.contains(behind) and clear(behind, 1.4):
+                    things["benches"] += [*flat([(behind.x, behind.y)]), round(math.atan2(-normal[0], normal[1]), 3)]
+    return things
+
+
+def main():
+    layers, curbs, fountain = make_ground()
+    buildings, towers, (arch_shape, arch_height) = make_buildings(layers["road"], layers["pavement"])
+    solid = unary_union([g for g, _ in load("buildings")])
+    signs = make_signs(layers["road"], layers["pavement"])
+    trees = make_trees(layers["road"], solid)
+    crosswalks, lanes = make_crosswalks(layers["road"])
+    things = make_street_things(
+        layers["road"], layers["pavement"], layers["path"], layers["grass"], crosswalks, solid, trees)
+    walkways = make_walkways(layers["pavement"], layers["path"], layers["road"], lanes, solid, trees, things, fountain)
+    city = {
+        "half_size": HALF_SIZE,
+        "ground": {name: triangles(g) for name, g in layers.items()},
+        "curbs": curbs,
+        "buildings": buildings,
+        "water_towers": towers,
+        "arch": make_arch(arch_shape, arch_height),
+        "fountain": fountain,
+        "trees": trees,
+        "signs": signs,
+        "crosswalks": triangles(crosswalks),
+        "walkways": triangles(walkways),
+        **things,
+    }
+    (HERE / "city.json").write_text(json.dumps(city, separators=(",", ":")))
+
+    covered = sum(g.area for g in layers.values())
+    print(f"ground covers {covered:.1f} of {SQUARE.area:.1f} square meters")
+    print({name: round(g.area) for name, g in layers.items()})
+    print(f"{len(buildings)} buildings, tallest {max(b['height'] for b in buildings)} m")
+    print(f"{len(city['trees']) // 3} trees, {len(signs)} street signs, {len(towers) // 3} water towers")
+    print(f"{sum(1 for b in buildings if b['entrance'])} buildings with a real inside")
+    print({k: len(v) // (4 if k == "cars" else 3) for k, v in things.items()})
+    print(f"people can walk on {walkways.area:.0f} square meters in {len(list(polygons(walkways)))} connected parts")
+    print(f"fountain {fountain}, arch {arch_height:.1f} m tall at {arch_shape.centroid}")
+    print(f"city.json is {(HERE / 'city.json').stat().st_size / 1e6:.2f} MB")
+
+
+if __name__ == "__main__":
+    main()

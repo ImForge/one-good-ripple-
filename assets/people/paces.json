@@ -1,0 +1,20 @@
+{
+	"m": {
+		"walk": 1.012,
+		"walk_relaxed": 0.693,
+		"walk_cool": 1.048,
+		"walk_busy": 1.495,
+		"walk_slow": 0.821,
+		"run": 2.88,
+		"sprint": 5.839
+	},
+	"f": {
+		"walk": 1.214,
+		"walk_relaxed": 0.926,
+		"walk_cool": 0.88,
+		"walk_busy": 1.53,
+		"walk_slow": 0.887,
+		"run": 2.765,
+		"sprint": 5.379
+	}
+}

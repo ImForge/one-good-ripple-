@@ -1,0 +1,95 @@
+class_name ParkedCars
+extends Interactable
+## Every parked car in the neighborhood. People here share: the keys are inside, and
+## anyone may borrow one.
+##
+## 600 real cars would be far too slow. So parked cars are only drawn, all at once,
+## and the one you get into is swapped for a real Car at the same spot.
+
+const LOOK_AGAIN := 6 ## Checks which car is nearest ten times a second.
+
+## One parked car.
+class Spot:
+	var place: Transform3D
+	var paint: Color
+	var is_taxi: bool
+	var type: String
+	var drawn_by: Array[MultiMesh] = [] ## Up close, and from far away.
+	var number: int
+	var shape: CollisionShape3D
+
+var spots: Array[Spot] = []
+
+var _nearest: Spot
+var _wait := 0
+
+
+func make_solid() -> void:
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.6, 1.3, 1.8)
+	var body := StaticBody3D.new()
+	body.name = "CarsBody"
+	for spot in spots:
+		spot.shape = CollisionShape3D.new()
+		spot.shape.shape = box
+		spot.shape.transform = spot.place.translated_local(Vector3.UP * 0.75)
+		body.add_child(spot.shape)
+	add_child(body)
+
+
+func _physics_process(_delta: float) -> void:
+	_wait -= 1
+	if _wait > 0 or Engine.is_editor_hint():
+		return
+	_wait = LOOK_AGAIN
+	var player := get_tree().get_first_node_in_group("player") as Player
+	_nearest = find_nearest(player.global_position, 4.0) if player and not player.vehicle else null
+
+
+func find_nearest(where: Vector3, farthest := INF) -> Spot:
+	var best: Spot = null
+	var best_distance := farthest
+	for spot in spots:
+		var distance := _get_door(spot).distance_to(where)
+		if distance < best_distance:
+			best_distance = distance
+			best = spot
+	return best
+
+
+func get_focus() -> Vector3:
+	return _get_door(_nearest) + Vector3.UP * 0.9 if _nearest else Vector3.INF
+
+
+func get_prompt() -> String:
+	return "Borrow this %s" % ("taxi" if _nearest.is_taxi else _nearest.type.replace("suv", "SUV"))
+
+
+func can_use(_player: Player) -> bool:
+	return _nearest != null
+
+
+func use(player: Player) -> void:
+	take(_nearest).enter(player)
+
+
+## Swaps a parked car for a real one.
+func take(spot: Spot) -> Car:
+	spots.erase(spot)
+	if _nearest == spot:
+		_nearest = null
+	for drawing in spot.drawn_by:
+		drawing.set_instance_transform(spot.number, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	spot.shape.queue_free()
+	var car := Car.new()
+	car.setup(spot.paint, spot.type, spot.is_taxi)
+	# Parked cars are drawn facing +X, and real ones face +Z.
+	car.transform = spot.place * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3.UP * 0.05)
+	get_tree().current_scene.add_child(car) if get_tree().current_scene else add_child(car)
+	car.reset_physics_interpolation()
+	return car
+
+
+## The driver's side is on the left. Either side of the car will do for getting in.
+func _get_door(spot: Spot) -> Vector3:
+	return spot.place * Vector3(-0.1, 0.0, -0.75)

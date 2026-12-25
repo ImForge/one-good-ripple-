@@ -1,0 +1,114 @@
+{
+	"will": {
+		"voice_id": "bIHbv24MWmeRgasZH58o",
+		"who": "a relaxed young man",
+		"lines": [
+			{ "text": "Yo, what's good?", "from": 0, "to": 1.22, "kind": "greeting" },
+			{ "text": "Hey, how's it going?", "from": 2.25, "to": 3.48, "kind": "greeting" },
+			{ "text": "Nice day to be outside, right?", "from": 4.48, "to": 6.05, "kind": "greeting" },
+			{ "text": "Best slice in the city is around the corner.", "from": 7.06, "to": 9.2, "kind": "greeting" },
+			{ "text": "I could sit by that fountain all day.", "from": 10.17, "to": 12.47, "kind": "greeting" },
+			{ "text": "Can't talk long, I'm late. But hi!", "from": 13.43, "to": 15.57, "kind": "greeting" },
+			{ "text": "You're new around here, huh? Welcome.", "from": 16.54, "to": 18.6, "kind": "greeting" },
+			{ "text": "Whoa! Easy, man!", "from": 19.29, "to": 20.87, "kind": "complaint" },
+			{ "text": "Hey, watch it!", "from": 21.69, "to": 22.9, "kind": "complaint" },
+			{ "text": "Dude, seriously?", "from": 23.53, "to": 24.9, "kind": "complaint" }
+		]
+	},
+	"chris": {
+		"voice_id": "iP95p4xoKVk53GoZ742B",
+		"who": "a friendly man",
+		"lines": [
+			{ "text": "Morning, neighbor!", "from": 0, "to": 0.83, "kind": "greeting" },
+			{ "text": "Hey there. You need directions?", "from": 2.79, "to": 4.48, "kind": "greeting" },
+			{ "text": "Did you see the game last night?", "from": 5.77, "to": 7.06, "kind": "greeting" },
+			{ "text": "Somebody helped me carry a couch today. A total stranger!", "from": 8.27, "to": 11.59, "kind": "greeting" },
+			{ "text": "I love this neighborhood.", "from": 12.68, "to": 14.08, "kind": "greeting" },
+			{ "text": "If you're hungry, try the deli.", "from": 15.17, "to": 16.62, "kind": "greeting" },
+			{ "text": "Take it easy out there.", "from": 17.77, "to": 18.84, "kind": "greeting" },
+			{ "text": "Hey! I'm walking here!", "from": 19.89, "to": 21.49, "kind": "complaint" },
+			{ "text": "Slow down, pal.", "from": 22.51, "to": 23.86, "kind": "complaint" },
+			{ "text": "Ow! Come on!", "from": 24.97, "to": 26.83, "kind": "complaint" }
+		]
+	},
+	"eric": {
+		"voice_id": "cjVigY5qzO86Huf0OWal",
+		"who": "a calm older man",
+		"lines": [
+			{ "text": "Good afternoon.", "from": 0, "to": 0.76, "kind": "greeting" },
+			{ "text": "Hello there. Everything all right?", "from": 2.34, "to": 4.14, "kind": "greeting" },
+			{ "text": "Long shift today. Fresh air helps.", "from": 5.07, "to": 8.02, "kind": "greeting" },
+			{ "text": "Drink some water, okay? It's warm out.", "from": 8.96, "to": 11.1, "kind": "greeting" },
+			{ "text": "It's good to see people smiling.", "from": 12.19, "to": 13.71, "kind": "greeting" },
+			{ "text": "Look after each other out here.", "from": 14.74, "to": 16.08, "kind": "greeting" },
+			{ "text": "Have a good one.", "from": 17.16, "to": 17.78, "kind": "greeting" },
+			{ "text": "Careful, please!", "from": 18.95, "to": 20.12, "kind": "complaint" },
+			{ "text": "No running into people, okay?", "from": 21.15, "to": 22.86, "kind": "complaint" },
+			{ "text": "Ouch! That hurt.", "from": 23.9, "to": 25.97, "kind": "complaint" }
+		]
+	},
+	"grampa": {
+		"voice_id": "MKlLqCItoCkvdhrxgtLv",
+		"who": "a grandfather",
+		"lines": [
+			{ "text": "Well, hello there, kid.", "from": 0, "to": 1.52, "kind": "greeting" },
+			{ "text": "Forty years I've lived on this block.", "from": 3.25, "to": 5.52, "kind": "greeting" },
+			{ "text": "You play chess? I'll beat you.", "from": 6.79, "to": 8.63, "kind": "greeting" },
+			{ "text": "Coffee used to cost a quarter, you know.", "from": 9.67, "to": 11.74, "kind": "greeting" },
+			{ "text": "These pigeons know me by name.", "from": 12.81, "to": 14.72, "kind": "greeting" },
+			{ "text": "You've got a kind face. Keep it.", "from": 15.75, "to": 17.99, "kind": "greeting" },
+			{ "text": "My knees say it's going to rain.", "from": 19.09, "to": 21.06, "kind": "greeting" },
+			{ "text": "Watch where you're going!", "from": 22.02, "to": 23.17, "kind": "complaint" },
+			{ "text": "Kids these days!", "from": 23.98, "to": 25.24, "kind": "complaint" },
+			{ "text": "Oof! My back!", "from": 26.27, "to": 28.11, "kind": "complaint" }
+		]
+	},
+	"jessica": {
+		"voice_id": "cgSgspJ2msm6clMCkdW9",
+		"who": "a cheerful young woman",
+		"lines": [
+			{ "text": "Hi! Oh my gosh, I love your energy.", "from": 0, "to": 3.12, "kind": "greeting" },
+			{ "text": "Hey hey!", "from": 4.24, "to": 4.9, "kind": "greeting" },
+			{ "text": "Have you seen a tiny brown dog? No? Okay!", "from": 6.05, "to": 9.27, "kind": "greeting" },
+			{ "text": "I'm meeting a friend under the Arch.", "from": 10.41, "to": 12.11, "kind": "greeting" },
+			{ "text": "Isn't the park so pretty today?", "from": 13.25, "to": 15.27, "kind": "greeting" },
+			{ "text": "Okay, that bakery smells amazing.", "from": 16.37, "to": 19.4, "kind": "greeting" },
+			{ "text": "Bye! Have the best day!", "from": 20.46, "to": 22.36, "kind": "greeting" },
+			{ "text": "Oh! Hey, careful!", "from": 23.4, "to": 25.12, "kind": "complaint" },
+			{ "text": "Um, excuse you?", "from": 26.25, "to": 27.72, "kind": "complaint" },
+			{ "text": "Rude!", "from": 28.82, "to": 29.81, "kind": "complaint" }
+		]
+	},
+	"emma": {
+		"voice_id": "Mac2FKpSgaGIsaNRXt8A",
+		"who": "a young woman",
+		"lines": [
+			{ "text": "Hey, how are you?", "from": 0, "to": 1.33, "kind": "greeting" },
+			{ "text": "Hi! Do I know you from somewhere?", "from": 3.06, "to": 5.41, "kind": "greeting" },
+			{ "text": "I just moved here. Everyone's so nice.", "from": 7.0, "to": 9.89, "kind": "greeting" },
+			{ "text": "I have an exam tomorrow. Wish me luck!", "from": 11.48, "to": 13.99, "kind": "greeting" },
+			{ "text": "Someone paid for my coffee this morning.", "from": 15.49, "to": 17.57, "kind": "greeting" },
+			{ "text": "The light here is perfect for photos.", "from": 19.12, "to": 21.64, "kind": "greeting" },
+			{ "text": "See you around!", "from": 23.04, "to": 23.85, "kind": "greeting" },
+			{ "text": "Whoa, watch out!", "from": 24.99, "to": 26.38, "kind": "complaint" },
+			{ "text": "Hey! What's the rush?", "from": 27.45, "to": 29.27, "kind": "complaint" },
+			{ "text": "Ow, my shoulder!", "from": 30.3, "to": 32.68, "kind": "complaint" }
+		]
+	},
+	"elise": {
+		"voice_id": "8fwYhwfiWkLjR4FKLHSQ",
+		"who": "a grandmother",
+		"lines": [
+			{ "text": "Hello, dear.", "from": 0, "to": 0.82, "kind": "greeting" },
+			{ "text": "Have you eaten today?", "from": 2.53, "to": 3.69, "kind": "greeting" },
+			{ "text": "My grandson is about your age.", "from": 5.11, "to": 7.11, "kind": "greeting" },
+			{ "text": "I come here every day to feed the birds.", "from": 8.3, "to": 10.82, "kind": "greeting" },
+			{ "text": "You remind me of someone lovely.", "from": 12.02, "to": 14.16, "kind": "greeting" },
+			{ "text": "A little kindness goes a long way.", "from": 15.42, "to": 17.71, "kind": "greeting" },
+			{ "text": "Take care, sweetheart.", "from": 18.93, "to": 20.08, "kind": "greeting" },
+			{ "text": "Goodness! Slow down!", "from": 20.87, "to": 22.72, "kind": "complaint" },
+			{ "text": "Mind your manners, please.", "from": 23.6, "to": 25.34, "kind": "complaint" },
+			{ "text": "Oh! My poor feet.", "from": 26.09, "to": 28.45, "kind": "complaint" }
+		]
+	}
+}

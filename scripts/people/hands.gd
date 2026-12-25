@@ -1,0 +1,101 @@
+class_name Hands
+extends SkeletonModifier3D
+## Makes hands and feet reach for things: a steering wheel, a pedal, a cup.
+##
+## It runs after the movement, and only bends the arm or leg that holds something.
+## Shoulder, elbow and hand make a triangle whose three sides we know, and school
+## geometry (the law of cosines) gives the angle in the elbow.
+
+const LIMBS := {
+	left_hand = ["Bip01 L UpperArm", "Bip01 L Forearm", "Bip01 L Hand"],
+	right_hand = ["Bip01 R UpperArm", "Bip01 R Forearm", "Bip01 R Hand"],
+	left_foot = ["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot"],
+	right_foot = ["Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot"],
+}
+
+const FINGER_BEND := deg_to_rad(52.0)
+const THUMB_BEND := deg_to_rad(22.0)
+
+## Leans the upper body forward, in radians. The head stays up.
+var bend := 0.0
+
+var _holds := {}
+
+
+## "where" is measured from "thing", so the hand follows when the thing moves.
+func hold(limb: String, thing: Node3D, where: Vector3, strength := 1.0) -> void:
+	_holds[limb] = [thing, where, strength, limb.ends_with("hand")]
+
+
+func let_go(limb := "") -> void:
+	if limb.is_empty():
+		_holds.clear()
+	else:
+		_holds.erase(limb)
+
+
+func _process_modification_with_delta(_delta: float) -> void:
+	var skeleton := get_skeleton()
+	if bend != 0.0:
+		_turn(skeleton, "Bip01 Spine", bend * 0.6)
+		_turn(skeleton, "Bip01 Spine2", bend * 0.4)
+		_turn(skeleton, "Bip01 Neck", -bend * 0.8)
+	for limb: String in _holds:
+		var thing: Node3D = _holds[limb][0]
+		if not is_instance_valid(thing) or not thing.is_inside_tree():
+			continue
+		var goal := skeleton.global_transform.affine_inverse() * (thing.global_transform * (_holds[limb][1] as Vector3))
+		_reach(skeleton, LIMBS[limb], goal, _holds[limb][2])
+		if _holds[limb][3]:
+			_make_fist(skeleton, "L" if limb == "left_hand" else "R", _holds[limb][2])
+
+
+func _reach(skeleton: Skeleton3D, names: Array, goal: Vector3, strength: float) -> void:
+	var upper := skeleton.find_bone(names[0])
+	var lower := skeleton.find_bone(names[1])
+	var end := skeleton.find_bone(names[2])
+	var root := skeleton.get_bone_global_pose(upper).origin
+	var joint := skeleton.get_bone_global_pose(lower).origin
+	var tip := skeleton.get_bone_global_pose(end).origin
+	goal = tip.lerp(goal, strength)
+	var a := root.distance_to(joint)
+	var b := joint.distance_to(tip)
+	var reach := goal - root
+	var c := clampf(reach.length(), absf(a - b) + 0.01, a + b - 0.005)
+	reach = reach.normalized()
+	# The elbow or knee keeps pointing the way it already did.
+	var side := (joint - root) - reach * (joint - root).dot(reach)
+	if side.length() < 0.01:
+		side = Vector3.DOWN - reach * Vector3.DOWN.dot(reach)
+	var along := (a * a + c * c - b * b) / (2.0 * c)
+	var new_joint := root + reach * along + side.normalized() * sqrt(maxf(a * a - along * along, 0.0))
+	_aim(skeleton, upper, joint - root, new_joint - root)
+	var bent := skeleton.get_bone_global_pose(end).origin - new_joint
+	_aim(skeleton, lower, bent, root + reach * c - new_joint)
+
+
+func _aim(skeleton: Skeleton3D, bone: int, from: Vector3, to: Vector3) -> void:
+	var pose := skeleton.get_bone_global_pose(bone)
+	pose.basis = Basis(Quaternion(from.normalized(), to.normalized())) * pose.basis
+	skeleton.set_bone_global_pose(bone, pose)
+
+
+## People face +Z in their own skeleton, so turning around X bends them forward.
+func _turn(skeleton: Skeleton3D, bone_name: String, angle: float) -> void:
+	var bone := skeleton.find_bone(bone_name)
+	var pose := skeleton.get_bone_global_pose(bone)
+	var spot := pose.origin
+	pose.basis = Basis(Vector3.RIGHT, angle) * pose.basis
+	pose.origin = spot
+	skeleton.set_bone_global_pose(bone, pose)
+
+
+## Closes the fingers around whatever the hand holds. Finger0 is the thumb.
+func _make_fist(skeleton: Skeleton3D, side: String, strength: float) -> void:
+	for finger in 5:
+		for part: String in ["", "1", "2"]:
+			var bone := skeleton.find_bone("Bip01 %s Finger%d%s" % [side, finger, part])
+			if bone >= 0:
+				var angle := THUMB_BEND if finger == 0 else FINGER_BEND
+				var bent := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, angle)
+				skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(bent, strength))
