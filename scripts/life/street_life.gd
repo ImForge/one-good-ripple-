@@ -134,7 +134,9 @@ func finish(act: Act) -> void:
 
 ## Makes sure a scene will happen soon, like a date you said yes to.
 func promise(act_name: String) -> void:
-	_promised.append(act_name)
+	var is_here := acts.any(func(act: Act) -> bool: return act.get_meta("act") == act_name)
+	if not is_here and act_name not in _promised:
+		_promised.append(act_name)
 
 
 ## The closest spot people can walk on.
