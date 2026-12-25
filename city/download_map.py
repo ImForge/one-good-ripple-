@@ -24,7 +24,7 @@ LAYERS = {
     "roadbed": ("i36f-5ih7", "the_geom", "feat_code,sub_code"),
     "sidewalk": ("52n9-sdep", "the_geom", "feat_code,sub_code"),
     "park": ("y6ja-fw4f", "the_geom", "feat_code,sub_code,park_name,landuse"),
-    "streets": ("inkn-q76z", "the_geom", "full_street_name,streetwidth,rw_type"),
+    "streets": ("inkn-q76z", "the_geom", "full_street_name,streetwidth,rw_type,trafdir,posted_speed,number_travel_lanes"),
     "trees": ("hn5i-inap", "location", "dbh,genusspecies,tpstructure,tpcondition"),
 }
 

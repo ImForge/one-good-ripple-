@@ -17,6 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import shapely
+import shapely.affinity
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -478,17 +479,150 @@ def make_street_things(road, pavement, path, grass, crosswalks, solid, trees):
     return things
 
 
+CAR_HALF_WIDTH = 0.92
+
+
+def make_lanes(road, pavement, things):
+    """Where cars drive, one lane per direction, with the city's real one-way streets.
+
+    Lanes run down the middle of the free space between the parked cars. They stop
+    before each crossing. Between lanes, traffic.gd draws the turn itself.
+    """
+    cars = things["cars"]
+    ends = street_ends()
+    numbers = {}
+    lanes = []
+    parked = STRtree([shapely.affinity.rotate(box(x - 2.35, y - 0.95, x + 2.35, y + 0.95), turn, use_radians=True)
+                      for x, y, turn in ((cars[i], -cars[i + 1], cars[i + 2]) for i in range(0, len(cars), 4))])
+    free_road = road.buffer(-0.1)
+    shapely.prepare(free_road)
+
+    def node(point):
+        key = round(point[0]), round(point[1])
+        return numbers.setdefault(key, len(numbers))
+
+    def gap_at(point, side):
+        """How far to each side of the center line there is nothing."""
+        free = []
+        for k in range(-24, 25):
+            spot = Point(point.x + side[0] * k * 0.25, point.y + side[1] * k * 0.25)
+            if free_road.contains(spot) and not len(parked.query(spot.buffer(0.15), "intersects")):
+                free.append(k * 0.25)
+        # The connected stretch of free road closest to the middle.
+        runs = []
+        for value in free:
+            if runs and value - runs[-1][-1] < 0.3:
+                runs[-1].append(value)
+            else:
+                runs.append([value])
+        runs = [r for r in runs if r[-1] - r[0] > 2.0]
+        if not runs:
+            return None
+        best = min(runs, key=lambda r: abs((r[0] + r[-1]) / 2))
+        return best[0], best[-1]
+
+    for line, info in load("streets"):
+        width = float(info.get("streetwidth") or 0) * FEET
+        if info["rw_type"] != "1" or width < 7:
+            continue
+        for part in getattr(line, "geoms", [line]):
+            points = list(part.coords)
+            if info["trafdir"] == "TF":
+                points.reverse()
+            ways = [points, points[::-1]] if info["trafdir"] == "TW" else [points]
+            for way in ways:
+                whole = LineString(way)
+                trims = []
+                for end in (way[0], way[-1]):
+                    others = [w for n, _, w in ends[round(end[0]), round(end[1])] if n != info["full_street_name"]]
+                    trims.append(max(others) / 2 + 5.8 if others else 0.0)
+                inside = SQUARE.buffer(-4).intersection(whole)
+                if inside.is_empty or inside.geom_type != "LineString":
+                    continue
+                first, last = (whole.project(Point(inside.coords[i])) for i in (0, -1))
+                is_cut = first > 0.5, last < whole.length - 0.5
+                start = max(first, trims[0])
+                stop = min(last, whole.length - trims[1])
+                if stop - start < 8:
+                    continue
+                count = max(2, int((stop - start) / 4))
+                spots, offsets = [], []
+                for i in range(count + 1):
+                    d = start + (stop - start) * i / count
+                    here, ahead = whole.interpolate(d), whole.interpolate(min(d + 0.5, whole.length))
+                    if ahead.equals(here):
+                        ahead, back = here, whole.interpolate(d - 0.5)
+                        way_x, way_y = here.x - back.x, here.y - back.y
+                    else:
+                        way_x, way_y = ahead.x - here.x, ahead.y - here.y
+                    size = math.hypot(way_x, way_y)
+                    side = way_y / size, -way_x / size  # To the right.
+                    gap = gap_at(here, side)
+                    offset = None
+                    if gap:
+                        low, high = gap
+                        if len(ways) == 2:
+                            low = max(low, 0.0)
+                        elif high - low > 6.5:
+                            low = (low + high) / 2 if len(lanes) % 2 else low
+                            high = high if len(lanes) % 2 else low + 3.4
+                        offset = (low + high) / 2
+                    spots.append((here, side))
+                    offsets.append(offset)
+                known = [o for o in offsets if o is not None]
+                if not known:
+                    continue
+                usual = sorted(known)[len(known) // 2]
+                offsets = [usual if o is None else o for o in offsets]
+                # A moving average, so nobody swerves around every single car.
+                smooth = [sum(offsets[max(0, i - 4):i + 5]) / len(offsets[max(0, i - 4):i + 5]) for i in range(len(offsets))]
+                path = [(p.x + s[0] * o, p.y + s[1] * o) for (p, s), o in zip(spots, smooth)]
+                # The pole of the traffic light stands on the sidewalk to the right.
+                (x1, y1), (x2, y2) = path[-2], path[-1]
+                size = math.hypot(x2 - x1, y2 - y1)
+                right = (y2 - y1) / size, -(x2 - x1) / size
+                pole = None
+                for k in range(8, 48):
+                    spot = Point(x2 + right[0] * k * 0.25, y2 + right[1] * k * 0.25)
+                    if pavement.contains(spot) and road.distance(spot) > 0.45:
+                        pole = flat([(spot.x, spot.y)])
+                        break
+                lanes.append({
+                    "pole": pole, "from": -1 if is_cut[0] else node(way[0]), "to": -1 if is_cut[1] else node(way[-1]),
+                    "street": sign_name(info["full_street_name"]), "points": flat(path),
+                })
+    crossings = [None] * len(numbers)
+    for (x, y), number in numbers.items():
+        names = {n for n, _, w in ends[x, y] if w >= 7}
+        crossings[number] = {"x": x, "z": -y, "lights": len(names) > 1}
+    # Nobody may park where a passing car would scrape along them.
+    paths = unary_union([LineString([(x, -z) for x, z in zip(l["points"][::2], l["points"][1::2])]) for l in lanes])
+    for kind, step, size in (("cars", 4, (2.35, 0.95)), ("motorcycles", 3, (0.45, 1.05))):
+        kept = []
+        for i in range(0, len(things[kind]), step):
+            x, z, turn = things[kind][i:i + 3]
+            outline = shapely.affinity.rotate(box(x - size[0], -z - size[1], x + size[0], -z + size[1]), turn, use_radians=True)
+            if outline.distance(paths) > CAR_HALF_WIDTH + 0.22:
+                kept += things[kind][i:i + step]
+        print(f"{kind}: kept {len(kept) // step} of {len(things[kind]) // step} next to the lanes")
+        things[kind] = kept
+    return lanes, crossings
+
+
 def main():
     layers, curbs, fountain = make_ground()
     buildings, towers, (arch_shape, arch_height) = make_buildings(layers["road"], layers["pavement"])
     solid = unary_union([g for g, _ in load("buildings")])
     signs = make_signs(layers["road"], layers["pavement"])
     trees = make_trees(layers["road"], solid)
-    crosswalks, lanes = make_crosswalks(layers["road"])
+    crosswalks, crossing_lanes = make_crosswalks(layers["road"])
     things = make_street_things(
         layers["road"], layers["pavement"], layers["path"], layers["grass"], crosswalks, solid, trees)
-    walkways = make_walkways(layers["pavement"], layers["path"], layers["road"], lanes, solid, trees, things, fountain)
+    walkways = make_walkways(layers["pavement"], layers["path"], layers["road"], crossing_lanes, solid, trees, things, fountain)
+    lanes, crossings = make_lanes(layers["road"], layers["pavement"], things)
     city = {
+        "lanes": lanes,
+        "crossings": crossings,
         "half_size": HALF_SIZE,
         "ground": {name: triangles(g) for name, g in layers.items()},
         "curbs": curbs,

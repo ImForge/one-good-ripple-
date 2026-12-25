@@ -37,6 +37,7 @@ const SETTINGS := {
 	"headlight": {"tint": Color(0.62, 0.66, 0.70), "dullness": 0.06, "metal": 0.55, "use_vertex_color": false},
 	"mirror": {"tint": Color(0.92, 0.94, 0.96), "dullness": 0.02, "metal": 1.0, "use_vertex_color": false},
 	"pink_glow": {"glow": Color(1.0, 0.16, 0.42), "glow_strength": 2.4, "tint": Color(0.6, 0.08, 0.2), "use_vertex_color": false},
+	"amber_glow": {"glow": Color(1.0, 0.52, 0.04), "glow_strength": 2.6, "tint": Color(0.6, 0.3, 0.03), "use_vertex_color": false},
 	"green_glow": {"glow": Color(0.05, 1.0, 0.25), "glow_strength": 2.0, "tint": Color(0.03, 0.5, 0.12), "use_vertex_color": false},
 	"strobe": {"glow": Color(1.0, 1.0, 1.0), "glow_strength": 6.0, "use_vertex_color": false},
 	"brake_glow": {"glow": Color(1.0, 0.05, 0.03), "glow_strength": 3.0, "tint": Color(0.6, 0.03, 0.03)},

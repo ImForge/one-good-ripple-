@@ -18,7 +18,7 @@ var _space: PhysicsDirectSpaceState3D
 
 func _ready() -> void:
 	var scene := CITY.instantiate()
-	for busy: String in ["Crowd", "LooseThings", "StreetLife", "Flocks"]: # Not needed here, and much faster without.
+	for busy: String in ["Crowd", "LooseThings", "StreetLife", "Flocks", "Traffic"]: # Not needed here, and much faster without.
 		scene.get_node(busy).free()
 	add_child(scene)
 	_player = scene.get_node("Player")
