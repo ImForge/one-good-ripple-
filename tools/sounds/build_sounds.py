@@ -103,7 +103,11 @@ def main():
     lines = {name: {kind + "s": [{"file": f"{name}_{number:02d}", "text": line["text"]}
                                  for number, line in enumerate(voice["lines"], 1) if line["kind"] == kind]
                     for kind in ("greeting", "complaint")}
-             for name, voice in voices.items()}
+             for name, voice in voices.items() if not name.endswith("_acts")}
+    # Lines for one special moment are found by their own name instead.
+    lines["acts"] = {line["id"]: {"file": f"{name}_{number:02d}", "text": line["text"]}
+                     for name, voice in voices.items()
+                     for number, line in enumerate(voice["lines"], 1) if "id" in line}
     (OUT / "voices" / "lines.json").write_text(json.dumps(lines, indent="\t") + "\n", encoding="utf-8")
     print(len(list(OUT.rglob("*.ogg"))), "sounds")
 

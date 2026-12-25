@@ -19,6 +19,11 @@ static func pick(voice: String, kind: String) -> Dictionary:
 	return (_bags[key] as Array).pop_back()
 
 
+## A line for one special moment, like "parking_ticket".
+static func get_act(id: String) -> Dictionary:
+	return get_lines().acts[id]
+
+
 static func get_sound(line: Dictionary) -> AudioStream:
 	return load(FOLDER + line.file + ".ogg")
 

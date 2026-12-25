@@ -38,6 +38,10 @@ const PEOPLE = [
 	'Adults/Male_Adult_12', 'Adults/Male_Adult_13', 'Adults/Male_Adult_14', 'Adults/Male_Adult_18',
 	'Adults/Male_Adult_20', 'Professions/Business_Male_05', 'Professions/Delivery_Male_01',
 	'Professions/Gardener_Male_01', 'Professions/Medical_Male_01',
+	// The ones with a special part to play, see scripts/life.
+	'Adults/Female_Party_01', 'Adults/Female_Party_02', 'Professions/Business_Male_01', 'Professions/Business_Male_02',
+	'Professions/Business_Male_03', 'Professions/Sports_Female_02',
+	'Professions/Sports_Male_02', 'Professions/Sports_Male_03', 'Professions/Sports_Male_04', 'Professions/Pilot_Male_01', 'Professions/Chef_Female_01',
 ];
 
 // name in the game: the file's name, without "m_" or "f_". Walks move forward in
@@ -52,7 +56,13 @@ const MOVES = {
 	greet: 'wave_01', annoyed: 'gestic_talk_angry_02', shrug: 'gestic_shrug_01',
 	cheer: 'cheer_01', clap: 'claphands_01', dance: 'dancing_cool', dance_wild: 'dancing_aggressive',
 	sit: 'sit_chair_idle_neutral_01', sit_look: 'sit_chair_idle_look_around', sit_talk: 'sit_chair_gestic_shrug_01',
+	text: 'cell_phone_textmessage', music: 'headphones_idle', drink: 'drink_drinking', drink_idle: 'drink_idle',
+	read: 'newspaper_hand_idle', nervous: 'gestic_talk_nervous_01', present: 'gestic_presentation_right_01',
+	silly: 'dancing_silly', stretch: 'idle_stretch_arms_01', jog: 'run_slow_01', crouch: 'crouch_idle', think: 'gestic_thoughtful_01',
+	sit_table: 'sit_table_idle_neutral_01', sit_think: 'sit_chair_gestic_thoughtful', laugh_loud: 'gestic_laugh_loud',
 };
+const ANIMALS = { Dog_Beagle_01: 'beagle', Dog_GermanShepard_01: 'shepherd_dog', Bird_Sparrow_01: 'sparrow' };
+
 const LONGEST = 12.0; // Seconds. Some files wait around for a whole minute.
 // The game moves the face itself (scripts/people/face.gd), so movements leave it alone.
 const FACE = /Eye|Jaw|Lip|Tongue|Mouth|Masseter|Caninus|Cheek|Eyebrow|MNose|Nub$|Footsteps|Helper/;
@@ -62,7 +72,7 @@ const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.WARN));
 const system = { win32: 'Windows_NT', darwin: 'Darwin', linux: 'Linux' }[process.platform];
 const converter = path.join(path.dirname(createRequire(import.meta.url).resolve('fbx2gltf/package.json')),
 	'bin', system, process.platform === 'win32' ? 'FBX2glTF.exe' : 'FBX2glTF');
-// "npm run build -- moves" or "-- people" makes only that part again.
+// "npm run build -- moves", "-- people" or "-- animals" makes only that part again.
 const only = process.argv[2];
 const temporary = await mkdtemp(path.join(os.tmpdir(), 'ogr-people-'));
 
@@ -182,7 +192,12 @@ function simplify(times, values, size, step) {
 async function findMove(file) {
 	for (const folder of ['static', 'xy', 'xyz']) {
 		const place = `Assets/Animations/all_animations_max_motextr_${folder}/${file}.max.fbx`;
-		if ((await fetch(SOURCE + place, { method: 'HEAD' })).ok) return place;
+		for (let attempt = 0; attempt < 4; attempt++) {
+			const response = await fetch(SOURCE + place, { method: 'HEAD' }).catch(() => null);
+			if (response?.ok) return place;
+			if (response?.status === 404) break;
+			await new Promise((done) => setTimeout(done, 1000));
+		}
 	}
 	throw new Error(`there is no movement called ${file}`);
 }
@@ -204,7 +219,7 @@ async function buildMoves(kind, body) {
 	}));
 	for (const [name, source] of sources) {
 		const animation = library.createAnimation(name);
-		const walks = /^(walk|run|sprint)/.test(name);
+		const walks = /^(walk|run|sprint|jog)/.test(name);
 		const original = source.getRoot().listAnimations()[0];
 		for (const channel of original.listChannels()) {
 			const bone = channel.getTargetNode().getName();
@@ -242,18 +257,39 @@ async function buildMoves(kind, body) {
 	return paces;
 }
 
+// Animals have one picture each, and no movements. scripts/life moves them.
+async function buildAnimal(folder, texture) {
+	const name = folder.replace(/_01$/, '').toLowerCase();
+	const animal = await readFbx(`Assets/Animals/${folder}/Export/${folder}.fbx`, name);
+	const colors = readTga(await download(`Assets/Animals/${folder}/Textures/${texture}_color.tga`));
+	const image = await colors.removeAlpha().resize(512, 512, { fit: 'fill' }).jpeg({ quality: 88 }).toBuffer();
+	const picture = animal.createTexture('color').setImage(image).setMimeType('image/jpeg');
+	for (const material of animal.getRoot().listMaterials()) {
+		material.setBaseColorTexture(picture).setBaseColorFactor([1, 1, 1, 1]).setRoughnessFactor(0.9).setMetallicFactor(0).setAlphaMode('OPAQUE');
+	}
+	for (const animation of animal.getRoot().listAnimations()) animation.dispose();
+	await animal.transform(prune({ keepLeaves: true }), unpartition());
+	await io.write(path.join(OUTPUT, `${name}.glb`), animal);
+	console.log(name);
+}
+
 if (system === 'Linux' || system === 'Darwin') await chmod(converter, 0o755);
 await mkdir(OUTPUT, { recursive: true });
 try {
-	const jobs = only === 'moves' ? [] : [[PLAYER, 'player'], ...PEOPLE.map((folder) => [folder, folder.split('/').pop().toLowerCase()])];
+	if (!only || only === 'animals') await Promise.all(Object.entries(ANIMALS).map((animal) => buildAnimal(...animal)));
+	const jobs = only === 'moves' || only === 'animals' ? [] : [[PLAYER, 'player'], ...PEOPLE.map((folder) => [folder, folder.split('/').pop().toLowerCase()])];
+	// "npm run build -- sports_male_04" makes just that person.
+	const chosen = jobs.filter(([, name]) => name === only);
+	if (chosen.length) jobs.splice(0, jobs.length, ...chosen);
 	const worker = async () => { for (let job; (job = jobs.shift());) await buildPerson(...job); };
 	await Promise.all(Array.from({ length: 5 }, worker));
-	if (only !== 'people') {
+	if (!only || only === 'moves') {
 		const [m, f] = await Promise.all([buildMoves('m', PLAYER), buildMoves('f', 'Adults/Female_Adult_08')]);
 		// How fast each walk really goes, in meters per second. It keeps feet from sliding.
 		await writeFile(path.join(OUTPUT, 'paces.json'), `${JSON.stringify({ m, f }, null, '\t')}\n`);
 	}
 	await writeFile(path.join(OUTPUT, 'LICENSE.txt'), await download('LICENSE.md'));
 } finally {
-	await rm(temporary, { recursive: true, force: true });
+	// A leftover temporary file is no problem, and must not hide a real error.
+	await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
 }

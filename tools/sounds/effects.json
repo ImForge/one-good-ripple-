@@ -24,6 +24,11 @@
 		"car_door": { "raw": "car_door", "length": 0.60, "at": [0.0] },
 		"crash": { "raw": "crash", "length": 0.70, "at": [0.40] },
 		"engine_start": { "raw": "engine_start", "length": 1.95, "at": [0.0] },
+		"bark": { "raw": "dog", "length": 0.42, "at": [0.0, 0.64, 1.79, 3.06] },
+		"wings": { "raw": "wings", "length": 1.10, "at": [0.18] },
+		"weights": { "raw": "weights", "length": 0.60, "at": [0.0] },
+		"cheer": { "raw": "cheer", "length": 3.40, "at": [0.10] },
+		"phone": { "raw": "phone", "length": 1.44, "at": [0.0] },
 		"shutter": { "raw": "shutter", "length": 0.30, "at": [0.29, 0.95, 1.83] }
 	}
 }

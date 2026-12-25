@@ -27,6 +27,17 @@ var rest_style := "idle"
 var face: Face
 var hands: Hands
 
+## Some movements look silly with empty hands. This appears along with them.
+const THINGS := {
+	"phone": "phone", "text": "phone", "photo": "phone",
+	"drink": "cup", "drink_idle": "cup", "read": "newspaper", "music": "headphones",
+}
+
+## For people who hold something else already.
+var no_things := false
+
+var _things := {}
+var _skeleton: Skeleton3D
 var _player: AnimationPlayer
 var _air_time := 0.0
 var _last_moment := 0.0
@@ -45,6 +56,7 @@ func _ready() -> void:
 		# Lit by both the sun and indoor lamps.
 		mesh.layers = 1 | EnterableBuilding.INDOOR_LAYER
 	var skeleton: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+	_skeleton = skeleton
 	face = Face.new()
 	skeleton.add_child(face)
 	hands = Hands.new()
@@ -77,7 +89,30 @@ func animate(speed: float, on_floor: bool, delta: float) -> void:
 func show_move(move: String, speed := 1.0) -> void:
 	if _player.assigned_animation != move:
 		_player.play(move, BLEND_TIME)
+		_show_thing(THINGS.get(move, ""))
 	_player.speed_scale = speed
+
+
+## Puts something in a hand or on the head. It then moves along with that bone.
+func give(thing: Node3D, bone := "Bip01 R Hand") -> Node3D:
+	var holder := BoneAttachment3D.new()
+	holder.bone_name = bone
+	_skeleton.add_child(holder)
+	holder.add_child(thing)
+	return thing
+
+
+## Where a hand is now, in the world. "side" is L or R.
+func get_hand(side: String) -> Vector3:
+	var bone := _skeleton.find_bone("Bip01 %s Hand" % side)
+	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(bone) * Vector3(0.09, 0.03, 0.0))
+
+
+func _show_thing(wanted: String) -> void:
+	for thing: String in _things:
+		(_things[thing] as Node3D).visible = thing == wanted
+	if wanted and not no_things and not _things.has(wanted):
+		_things[wanted] = give(HandThings.make(wanted), "Bip01 Head" if wanted == "headphones" else "Bip01 R Hand")
 
 
 ## Starts somewhere in the middle, so a crowd doesn't move in step.
@@ -94,6 +129,7 @@ func get_length(move: String) -> float:
 func _hang_in_the_air() -> void:
 	if _player.assigned_animation != "sprint" or _player.speed_scale > 0.2:
 		_player.play("sprint", 0.15)
+		_show_thing("")
 		_player.seek(_player.current_animation_length * IN_THE_AIR)
 	_player.speed_scale = 0.1
 

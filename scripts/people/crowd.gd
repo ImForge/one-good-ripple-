@@ -81,7 +81,7 @@ func _add_someone(at_start: bool) -> bool:
 		player.global_position, 6.0 if at_start else APPEAR_CLOSEST, farthest)
 	if not spot.is_finite():
 		return at_start
-	if not at_start and _is_seen(spot):
+	if not at_start and is_seen(spot):
 		return false
 	if bench >= 0:
 		var person := _make_person()
@@ -104,6 +104,23 @@ func _make_person() -> Person:
 	return person
 
 
+## Someone with a part to play in a scene. The scene decides when they leave.
+func make_actor(file: String, act: Act) -> Person:
+	var person := Person.new()
+	person.act = act
+	person.set_meta("look", -1)
+	person.setup(self, _walkways, Looks.find(file))
+	add_child(person)
+	people.append(person)
+	return person
+
+
+func remove(person: Person) -> void:
+	people.erase(person)
+	_taken.erase(person)
+	person.queue_free()
+
+
 ## Two people who stopped to chat. One mostly talks and the other mostly listens.
 func _add_friends(spot: Vector3) -> void:
 	var angle := randf() * TAU
@@ -123,7 +140,8 @@ func _choose_look() -> int:
 	var used := PackedInt32Array()
 	used.resize(Looks.ALL.size())
 	for person in people:
-		used[person.get_meta("look")] += 1
+		if person.get_meta("look") >= 0:
+			used[person.get_meta("look")] += 1
 	var best := 0
 	var best_score := INF
 	for i in used.size():
@@ -139,7 +157,7 @@ func _let_someone_greet() -> void:
 	_next_greeting = 0.5 # Nobody near? Look again soon.
 	for person in people:
 		var offset := person.position - player.global_position
-		if person.state != Person.State.WALKING or person.is_speaking() or offset.length() > 4.5:
+		if person.act or person.state != Person.State.WALKING or person.is_speaking() or offset.length() > 4.5:
 			continue
 		if offset.normalized().dot(player.get_view_direction()) > 0.3:
 			person.call_out()
@@ -156,7 +174,7 @@ func _find_bench() -> int:
 	return -1
 
 
-func _is_seen(spot: Vector3) -> bool:
+func is_seen(spot: Vector3) -> bool:
 	if spot.distance_to(player.global_position) > ALWAYS_HIDDEN:
 		return false
 	return get_viewport().get_camera_3d().is_position_in_frustum(spot + Vector3.UP)
@@ -165,7 +183,7 @@ func _is_seen(spot: Vector3) -> bool:
 func _remove_far_people() -> void:
 	for i in range(people.size() - 1, -1, -1):
 		var person := people[i]
-		if person.position.distance_to(player.global_position) > LEAVE_DISTANCE:
+		if person.act == null and person.position.distance_to(player.global_position) > LEAVE_DISTANCE:
 			people.remove_at(i)
 			_taken.erase(person)
 			person.queue_free()

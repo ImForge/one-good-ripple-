@@ -65,6 +65,13 @@ func _ready() -> void:
 	wish_facing = global_rotation.y
 
 
+## For a computer pilot who arrives by air.
+func start_in_the_air() -> void:
+	engine_on = true
+	_spin = 1.0
+	can_sleep = false
+
+
 func is_flying() -> bool:
 	return get_height() > 0.35
 

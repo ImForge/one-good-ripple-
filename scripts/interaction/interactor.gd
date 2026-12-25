@@ -21,7 +21,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("interact") and target != null:
+	if event.is_action_pressed("interact") and is_instance_valid(target):
 		target.use(_player)
 
 

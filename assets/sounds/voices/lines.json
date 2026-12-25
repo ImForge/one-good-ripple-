@@ -320,5 +320,99 @@
 				"text": "Oh! My poor feet."
 			}
 		]
+	},
+	"acts": {
+		"parking_ticket": {
+			"file": "will_acts_01",
+			"text": "Are you a parking ticket? Because you've got fine written all over you."
+		},
+		"clap_with_me": {
+			"file": "will_acts_02",
+			"text": "Come on, clap with me! Louder!"
+		},
+		"last_one": {
+			"file": "will_acts_03",
+			"text": "Last one, I swear. I said that yesterday too."
+		},
+		"like_food": {
+			"file": "will_acts_04",
+			"text": "So. Do you like, uh, food?"
+		},
+		"pigeon_style": {
+			"file": "jessica_acts_01",
+			"text": "Chat, look at this pigeon. He's got more style than all of you."
+		},
+		"one_follower": {
+			"file": "jessica_acts_02",
+			"text": "We are one follower away from a hundred!"
+		},
+		"one_more_wing": {
+			"file": "jessica_acts_03",
+			"text": "Hold still. One more wing, and you're a masterpiece."
+		},
+		"one_coffee": {
+			"file": "jessica_acts_04",
+			"text": "That is the worst line I have ever heard. Fine, one coffee."
+		},
+		"no_photos": {
+			"file": "emma_acts_01",
+			"text": "No photos, darling. Okay, one. Okay, ten."
+		},
+		"bath_mats": {
+			"file": "emma_acts_02",
+			"text": "This coat? It used to be eleven bath mats."
+		},
+		"candle": {
+			"file": "emma_acts_03",
+			"text": "Do you always bring a candle to the sidewalk?"
+		},
+		"seen_my_dog": {
+			"file": "emma_acts_04",
+			"text": "Please, have you seen my dog? His name is Biscuit."
+		},
+		"found_him": {
+			"file": "emma_acts_05",
+			"text": "Biscuit! You found him! Thank you, thank you!"
+		},
+		"step_back": {
+			"file": "chris_acts_01",
+			"text": "Step back, please. Give the lady some air."
+		},
+		"package": {
+			"file": "chris_acts_02",
+			"text": "Package coming through! Don't ask what's in it."
+		},
+		"two_more": {
+			"file": "chris_acts_03",
+			"text": "That's it. Two more. You got this!"
+		},
+		"bring_her_back": {
+			"file": "chris_acts_04",
+			"text": "She's all yours. Just bring her back with some fuel."
+		},
+		"cannoli": {
+			"file": "eric_acts_01",
+			"text": "You didn't see nothing. Here, have a cannoli."
+		},
+		"tiramisu": {
+			"file": "eric_acts_02",
+			"text": "The package arrives at midnight. It's tiramisu."
+		},
+		"dessert": {
+			"file": "eric_acts_03",
+			"text": "Nobody leaves this family without dessert."
+		},
+		"gerald": {
+			"file": "grampa_acts_01",
+			"text": "Listen to me, Gerald. You can't keep stealing bagels."
+		},
+		"best_listener": {
+			"file": "grampa_acts_02",
+			"text": "He never interrupts me. Best listener in Manhattan."
+		},
+		"doing_better": {
+			"file": "grampa_acts_03",
+			"text": "You there! You're doing better than you think!"
+		}
 	}
 }

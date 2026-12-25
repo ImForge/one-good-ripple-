@@ -13,6 +13,9 @@
 
 [ext_resource type="Script" path="res://scripts/sound/street_sounds.gd" id="10"]
 
+[ext_resource type="Script" path="res://scripts/life/street_life.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/life/flocks.gd" id="12"]
+
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
 
@@ -88,3 +91,9 @@ start_direction = 32.5
 script = ExtResource("10")
 
 [node name="Hud" parent="." instance=ExtResource("3")]
+
+[node name="StreetLife" type="Node3D" parent="."]
+script = ExtResource("11")
+
+[node name="Flocks" type="Node3D" parent="."]
+script = ExtResource("12")

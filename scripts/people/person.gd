@@ -17,6 +17,9 @@ var state := State.WALKING
 var walk_speed := 1.35
 var velocity := Vector3.ZERO
 
+## The scene from scripts/life this person plays a part in, or null.
+var act: Act
+
 var _walkways: Walkways
 var _crowd: Crowd
 var _model: CharacterModel
@@ -37,6 +40,10 @@ var _look_in := 0
 var _home_facing := 0.0
 var _moves: Array = []
 var _startled := 0.0
+var _goal := Vector3.INF      ## Set when someone asked them to go somewhere.
+var _on_arrival: Callable
+var _look_at: Node3D          ## Someone standing keeps facing this.
+var _leaves_in := INF         ## Someone watching something leaves again.
 
 
 func setup(crowd: Crowd, walkways: Walkways, look: Dictionary) -> void:
@@ -76,7 +83,10 @@ func setup(crowd: Crowd, walkways: Walkways, look: Dictionary) -> void:
 	_speech.font_size = 34
 	_speech.outline_size = 10
 	_speech.pixel_size = 0.004
-	_speech.position.y = 2.12
+	_speech.width = 520.0 # Long lines wrap instead of filling the whole screen.
+	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speech.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_speech.position.y = 2.02
 	_speech.visible = false
 	add_child(_speech)
 
@@ -128,6 +138,50 @@ func start_standing(where: Vector3, facing: float, moves: Array) -> void:
 	reset_physics_interpolation()
 
 
+## Walks straight to a place nearby, and then does something.
+func go_to(where: Vector3, then := Callable()) -> void:
+	_goal = where
+	_on_arrival = then
+	_choose_destination()
+
+
+## Stops walking by, comes closer and watches for a while. Then life goes on.
+func watch(where: Vector3, what: Node3D, moves: Array, seconds: float) -> void:
+	go_to(where, func() -> void:
+		var offset := what.global_position - position if is_instance_valid(what) else Vector3.FORWARD
+		start_standing(position, atan2(-offset.x, -offset.z), moves)
+		_look_at = what
+		_leaves_in = seconds)
+
+
+## Keeps facing something that moves, like a star walking by.
+func keep_facing(what: Node3D) -> void:
+	_look_at = what
+
+
+## Back to everyday life.
+func move_on() -> void:
+	act = null
+	_look_at = null
+	_leaves_in = INF
+	_goal = Vector3.INF
+	_choose_destination()
+
+
+func set_moves(moves: Array) -> void:
+	_moves = moves
+	_time_left = 0.0
+
+
+func get_model() -> CharacterModel:
+	return _model
+
+
+## Says one special line, like "parking_ticket". Returns how long it takes.
+func say(id: String) -> float:
+	return _speak(Voices.get_act(id))
+
+
 func _physics_process(delta: float) -> void:
 	_notice_player()
 	_time_left -= delta
@@ -141,7 +195,14 @@ func _physics_process(delta: float) -> void:
 			if _time_left <= 0.0:
 				_choose_destination()
 		State.STANDING:
+			if is_instance_valid(_look_at):
+				var offset := _look_at.global_position - position
+				_home_facing = atan2(-offset.x, -offset.z)
 			_turn_to(_home_facing, delta)
+			_leaves_in -= delta
+			if _leaves_in <= 0.0:
+				move_on()
+				return
 			if _time_left <= 0.0:
 				_time_left = randf_range(4.0, 9.0)
 				_model.show_move(_moves.pick_random())
@@ -165,7 +226,7 @@ func _physics_process(delta: float) -> void:
 
 func _choose_destination() -> void:
 	state = State.WALKING
-	var goal := _walkways.find_spot(position, 30.0, 140.0)
+	var goal := _goal if _goal.is_finite() else _walkways.find_spot(position, 30.0, 140.0)
 	_path = _walkways.find_path(position, goal) if goal.is_finite() else PackedVector3Array()
 	_next = 1
 	if _path.size() < 2:
@@ -175,8 +236,13 @@ func _choose_destination() -> void:
 func _rest() -> void:
 	state = State.RESTING
 	velocity = Vector3.ZERO
+	if _goal.is_finite():
+		_goal = Vector3.INF
+		if _on_arrival.is_valid():
+			_on_arrival.call()
+			return
 	_time_left = randf_range(4.0, 14.0)
-	_model.rest_style = ["idle", "look_around", "wait", "phone"].pick_random()
+	_model.rest_style = ["idle", "look_around", "wait", "phone", "text", "text", "drink", "music"].pick_random()
 	_model.show_move(_model.rest_style)
 
 
@@ -254,7 +320,7 @@ func _turn_to(angle: float, delta: float) -> void:
 ## People look at you when you come close, the way people do.
 func _notice_player() -> void:
 	_startled -= get_physics_process_delta_time()
-	var close := position.distance_to(_crowd.player.global_position) < 4.5 or _startled > 0.0
+	var close := (act == null and position.distance_to(_crowd.player.global_position) < 4.5) or _startled > 0.0
 	_model.face.target = _crowd.player if close or state == State.TALKING else null
 
 
@@ -325,7 +391,10 @@ func is_speaking() -> bool:
 
 ## Says a random line of this kind, and returns how many seconds it takes.
 func _say(kind: String) -> float:
-	var line := Voices.pick(_voice, kind)
+	return _speak(Voices.pick(_voice, kind))
+
+
+func _speak(line: Dictionary) -> float:
 	_speaker.stream = Voices.get_sound(line)
 	_speaker.play()
 	_speech.text = line.text

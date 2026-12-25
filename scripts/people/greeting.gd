@@ -11,12 +11,17 @@ func _ready() -> void:
 
 
 func get_prompt() -> String:
-	return "Say hello"
+	# Someone in the middle of something may have more to offer than a hello.
+	var special := person.act.get_prompt(person) if person.act else ""
+	return special if special else "Say hello"
 
 
 func can_use(_player: Player) -> bool:
-	return person.can_talk()
+	return person.can_talk() and not (person.act and person.is_speaking())
 
 
-func use(_player: Player) -> void:
-	person.talk()
+func use(player: Player) -> void:
+	if person.act and person.act.get_prompt(person):
+		person.act.use(person, player)
+	else:
+		person.talk()

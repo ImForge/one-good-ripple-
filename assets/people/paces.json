@@ -6,7 +6,8 @@
 		"walk_busy": 1.495,
 		"walk_slow": 0.821,
 		"run": 2.88,
-		"sprint": 5.839
+		"sprint": 5.839,
+		"jog": 2.411
 	},
 	"f": {
 		"walk": 1.214,
@@ -15,6 +16,7 @@
 		"walk_busy": 1.53,
 		"walk_slow": 0.887,
 		"run": 2.765,
-		"sprint": 5.379
+		"sprint": 5.379,
+		"jog": 2.269
 	}
 }

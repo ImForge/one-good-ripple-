@@ -20,6 +20,8 @@ var seat := Vector3.ZERO
 ## [a moving part, a spot on it].
 var grips := {}
 var label := "car"
+## True while someone else is using it, so you can't just take it.
+var is_taken := false
 var camera_distance := 6.5
 var camera_height := 1.7
 var eye_height := 1.2

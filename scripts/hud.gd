@@ -32,7 +32,8 @@ func _process(_delta: float) -> void:
 	if _stats.visible:
 		_stats.text = "%d frames per second" % Engine.get_frames_per_second()
 	var player := get_tree().get_first_node_in_group("player")
-	var target: Interactable = player.get_node("Interactor").target if player else null
+	# Untyped, because the thing may have just disappeared from the world.
+	var target: Variant = player.get_node("Interactor").target if player else null
 	_prompt.visible = is_instance_valid(target)
 	if _prompt.visible:
 		_prompt.text = "E   %s" % target.get_prompt()

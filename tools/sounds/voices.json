@@ -110,5 +110,64 @@
 			{ "text": "Mind your manners, please.", "from": 23.6, "to": 25.34, "kind": "complaint" },
 			{ "text": "Oh! My poor feet.", "from": 26.09, "to": 28.45, "kind": "complaint" }
 		]
+	},
+	"will_acts": {
+		"voice_id": "bIHbv24MWmeRgasZH58o",
+		"who": "will, playing a part in scripts/life",
+		"lines": [
+			{ "id": "parking_ticket", "text": "Are you a parking ticket? Because you've got fine written all over you.", "from": 0, "to": 4.32, "kind": "act" },
+			{ "id": "clap_with_me", "text": "Come on, clap with me! Louder!", "from": 5.26, "to": 7.68, "kind": "act" },
+			{ "id": "last_one", "text": "Last one, I swear. I said that yesterday too.", "from": 8.68, "to": 12.83, "kind": "act" },
+			{ "id": "like_food", "text": "So. Do you like, uh, food?", "from": 13.62, "to": 16.87, "kind": "act" }
+		]
+	},
+	"jessica_acts": {
+		"voice_id": "cgSgspJ2msm6clMCkdW9",
+		"who": "jessica, playing a part in scripts/life",
+		"lines": [
+			{ "id": "pigeon_style", "text": "Chat, look at this pigeon. He's got more style than all of you.", "from": 0, "to": 3.84, "kind": "act" },
+			{ "id": "one_follower", "text": "We are one follower away from a hundred!", "from": 4.84, "to": 7.47, "kind": "act" },
+			{ "id": "one_more_wing", "text": "Hold still. One more wing, and you're a masterpiece.", "from": 8.56, "to": 12.05, "kind": "act" },
+			{ "id": "one_coffee", "text": "That is the worst line I have ever heard. Fine, one coffee.", "from": 13.18, "to": 18.62, "kind": "act" }
+		]
+	},
+	"emma_acts": {
+		"voice_id": "Mac2FKpSgaGIsaNRXt8A",
+		"who": "emma, playing a part in scripts/life",
+		"lines": [
+			{ "id": "no_photos", "text": "No photos, darling. Okay, one. Okay, ten.", "from": 0, "to": 4.8, "kind": "act" },
+			{ "id": "bath_mats", "text": "This coat? It used to be eleven bath mats.", "from": 5.78, "to": 8.9, "kind": "act" },
+			{ "id": "candle", "text": "Do you always bring a candle to the sidewalk?", "from": 9.57, "to": 12.31, "kind": "act" },
+			{ "id": "seen_my_dog", "text": "Please, have you seen my dog? His name is Biscuit.", "from": 13.26, "to": 16.45, "kind": "act" },
+			{ "id": "found_him", "text": "Biscuit! You found him! Thank you, thank you!", "from": 17.3, "to": 20.95, "kind": "act" }
+		]
+	},
+	"chris_acts": {
+		"voice_id": "iP95p4xoKVk53GoZ742B",
+		"who": "chris, playing a part in scripts/life",
+		"lines": [
+			{ "id": "step_back", "text": "Step back, please. Give the lady some air.", "from": 0, "to": 2.36, "kind": "act" },
+			{ "id": "package", "text": "Package coming through! Don't ask what's in it.", "from": 4.21, "to": 7.05, "kind": "act" },
+			{ "id": "two_more", "text": "That's it. Two more. You got this!", "from": 8.13, "to": 11.63, "kind": "act" },
+			{ "id": "bring_her_back", "text": "She's all yours. Just bring her back with some fuel.", "from": 12.67, "to": 15.51, "kind": "act" }
+		]
+	},
+	"eric_acts": {
+		"voice_id": "cjVigY5qzO86Huf0OWal",
+		"who": "eric, playing a part in scripts/life",
+		"lines": [
+			{ "id": "cannoli", "text": "You didn't see nothing. Here, have a cannoli.", "from": 0, "to": 2.94, "kind": "act" },
+			{ "id": "tiramisu", "text": "The package arrives at midnight. It's tiramisu.", "from": 4.32, "to": 7.33, "kind": "act" },
+			{ "id": "dessert", "text": "Nobody leaves this family without dessert.", "from": 8.44, "to": 11.1, "kind": "act" }
+		]
+	},
+	"grampa_acts": {
+		"voice_id": "MKlLqCItoCkvdhrxgtLv",
+		"who": "grampa, playing a part in scripts/life",
+		"lines": [
+			{ "id": "gerald", "text": "Listen to me, Gerald. You can't keep stealing bagels.", "from": 0, "to": 3.79, "kind": "act" },
+			{ "id": "best_listener", "text": "He never interrupts me. Best listener in Manhattan.", "from": 5.21, "to": 8.82, "kind": "act" },
+			{ "id": "doing_better", "text": "You there! You're doing better than you think!", "from": 9.76, "to": 12.69, "kind": "act" }
+		]
 	}
 }

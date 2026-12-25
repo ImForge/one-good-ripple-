@@ -38,6 +38,9 @@ var is_indoors := false
 ## The car or helicopter you are in, or null when you are on foot.
 var vehicle: Vehicle
 
+var _performing := ""          ## A movement like dancing, until you walk away.
+var _perform_left := 0.0
+
 var _time_since_ground := 0.0
 var _time_since_jump_press := INF
 var _start_transform: Transform3D
@@ -74,10 +77,28 @@ func _physics_process(delta: float) -> void:
 	if was_in_air and is_on_floor() and fall_speed > 2.0:
 		_play_step(2.0)
 
-	_model.animate(get_ground_speed(), is_on_floor(), delta)
+	_perform_left -= delta
+	if _perform_left > 0.0 and is_on_floor() and get_ground_speed() < 0.3:
+		_model.show_move(_performing)
+	else:
+		_perform_left = 0.0
+		_model.animate(get_ground_speed(), is_on_floor(), delta)
 
 	if global_position.y < FALL_LIMIT:
 		respawn()
+
+
+## Dances, waves or claps, facing this way, until it is over or you walk away.
+func perform(move: String, seconds: float, look_at := Vector3.INF) -> void:
+	_performing = move
+	_perform_left = seconds
+	if look_at.is_finite():
+		var offset := look_at - global_position
+		_model.rotation.y = atan2(-offset.x, -offset.z)
+
+
+func get_model() -> CharacterModel:
+	return _model
 
 
 ## Horizontal speed only, so jumping and falling don't count.

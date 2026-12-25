@@ -12,13 +12,14 @@ const VERSIONS := {
 	"step_pavement": 5, "step_wood": 7, "step_water": 4, "splash": 1,
 	"door_open": 1, "door_close": 1, "hit_ball": 1, "hit_box": 1, "hit_body": 1,
 	"horn": 1, "bike_bell": 1, "car_door": 1, "crash": 1, "engine_start": 1, "shutter": 3,
+	"bark": 4, "wings": 1, "weights": 1, "cheer": 1, "phone": 1,
 }
 
 static var _loaded := {}
 
 
 ## "where" is in the world. "reach" is how many meters away you can still hear it.
-static func play(what: String, from: Node3D, where: Vector3, volume := 0.0, reach := 25.0) -> void:
+static func play(what: String, from: Node3D, where: Vector3, volume := 0.0, reach := 25.0, pitch := 1.0) -> void:
 	if not from.is_inside_tree():
 		return
 	var speaker := AudioStreamPlayer3D.new()
@@ -26,6 +27,7 @@ static func play(what: String, from: Node3D, where: Vector3, volume := 0.0, reac
 	speaker.bus = &"Effects"
 	speaker.volume_db = volume
 	speaker.max_db = volume
+	speaker.pitch_scale = pitch
 	speaker.unit_size = 4.0
 	speaker.max_distance = reach
 	speaker.finished.connect(speaker.queue_free)
