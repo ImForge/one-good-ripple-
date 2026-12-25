@@ -20,6 +20,7 @@ static func make(what: String) -> MeshInstance3D:
 			"fedora": _draw_hat(kit, 0.055, Color(0.09, 0.09, 0.10), Color(0.35, 0.05, 0.06))
 			"sun_hat": _draw_hat(kit, 0.17, Color(0.98, 0.45, 0.70), Color(0.98, 0.85, 0.2))
 			"cannoli": _draw_cannoli(kit)
+			"dumbbell": _draw_dumbbell(kit)
 			"earpiece": kit.box("plain", Vector3(0.045, 0.0, 0.082), Vector3(0.03, 0.012, 0.012), Color(0.05, 0.05, 0.05))
 		_meshes[what] = kit.make_mesh()
 	var thing := MeshInstance3D.new()
@@ -94,6 +95,17 @@ static func _draw_hat(kit: MeshKit, brim: float, color: Color, band: Color) -> v
 	kit.bar("cloth", base + up * 0.004, base + up * 0.075, 0.106, 0.098, 20, color)
 	kit.bar("cloth", base + up * 0.075, base + up * 0.100, 0.098, 0.070, 20, color)
 	kit.bar("cloth", base + up * 0.006, base + up * 0.034, 0.1085, 0.1065, 20, band)
+
+
+static func _draw_dumbbell(kit: MeshKit) -> void:
+	var middle := Vector3(0.095, 0.035, 0.0)
+	kit.bar("car_chrome", middle - Vector3.BACK * 0.07, middle + Vector3.BACK * 0.07, 0.014, 0.014, 10)
+	for side: float in [-1.0, 1.0]:
+		var out := Vector3.BACK * side
+		kit.bar("car_dark", middle + out * 0.065, middle + out * 0.095, 0.050, 0.062, 6)
+		kit.bar("car_dark", middle + out * 0.095, middle + out * 0.135, 0.062, 0.062, 6)
+		kit.bar("car_dark", middle + out * 0.135, middle + out * 0.150, 0.062, 0.046, 6)
+		kit.bar("painted_metal", middle + out * 0.150, middle + out * 0.151, 0.030, 0.030, 12, Color(0.85, 0.65, 0.15))
 
 
 static func _draw_cannoli(kit: MeshKit) -> void:

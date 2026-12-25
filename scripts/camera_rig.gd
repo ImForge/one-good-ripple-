@@ -28,6 +28,7 @@ var pitch := deg_to_rad(-15.0) ## Up/down angle, in radians.
 var _current_distance := 0.0
 var _vehicle: Vehicle
 var _since_mouse := INF
+var _body_is_hidden := false
 var _query := PhysicsShapeQueryParameters3D.new()
 
 @onready var _camera: Camera3D = $Camera3D
@@ -42,6 +43,7 @@ func _ready() -> void:
 	var ball := SphereShape3D.new()
 	ball.radius = BALL_RADIUS
 	_query.shape = ball
+	_camera.cull_mask &= ~Mirror.ONLY_MIRRORS
 	_query.exclude = [target.get_rid()]
 	# Layer 1 is the solid world. Layer 2, the map's invisible edge, is left out.
 	_query.collision_mask = 1
@@ -106,7 +108,10 @@ func _process(delta: float) -> void:
 		_current_distance = lerpf(_current_distance, free_distance, blend)
 
 	_camera.position = Vector3(0.0, 0.0, _current_distance)
-	_body_model.visible = _current_distance > HIDE_BODY_DISTANCE
+	var hide := _current_distance <= HIDE_BODY_DISTANCE
+	if hide != _body_is_hidden:
+		_body_is_hidden = hide
+		(_body_model as CharacterModel).show_only_in_mirrors(hide)
 
 
 ## How far back the camera can go before the ball touches something.

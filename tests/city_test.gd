@@ -28,7 +28,7 @@ var _space: PhysicsDirectSpaceState3D
 func _ready() -> void:
 	var scene := CITY.instantiate()
 	# This test is about the map. People and loose boxes would stand in the way.
-	for busy in ["Crowd", "LooseThings"]:
+	for busy in ["Crowd", "LooseThings", "StreetLife", "Flocks"]:
 		scene.get_node(busy).free()
 	add_child(scene)
 	_player = scene.get_node("Player")

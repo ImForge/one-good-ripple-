@@ -15,8 +15,8 @@ var _rig: CameraRig
 
 func _ready() -> void:
 	_city = CITY.instantiate()
-	_city.get_node("Crowd").free()
-	_city.get_node("LooseThings").free()
+	for busy: String in ["Crowd", "LooseThings", "StreetLife", "Flocks"]:
+		_city.get_node(busy).free()
 	add_child(_city)
 	_player = _city.get_node("Player")
 	_rig = _player.get_node("CameraRig")

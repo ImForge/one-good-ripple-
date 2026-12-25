@@ -18,7 +18,7 @@ var _space: PhysicsDirectSpaceState3D
 
 func _ready() -> void:
 	var scene := CITY.instantiate()
-	for busy: String in ["Crowd", "LooseThings"]: # Not needed here, and much faster without.
+	for busy: String in ["Crowd", "LooseThings", "StreetLife", "Flocks"]: # Not needed here, and much faster without.
 		scene.get_node(busy).free()
 	add_child(scene)
 	_player = scene.get_node("Player")
@@ -100,7 +100,8 @@ func _visit() -> String:
 
 
 func _visit_apartment(level: int, hall_x: float, hall_z: float) -> String:
-	if not await _open("apartment door", Vector2(_home.right, hall_z)):
+	var is_gym := _home.has_gym and level == 0
+	if not await _open("gym door" if is_gym else "apartment door", Vector2(_home.right, hall_z)):
 		return "no prompt at the apartment door"
 	var inside_x := _home.strip_right + 0.75
 	if not await _go_to(Vector2(inside_x, hall_z)):
@@ -108,7 +109,7 @@ func _visit_apartment(level: int, hall_x: float, hall_z: float) -> String:
 	if _home.floor_y(level) + 0.05 < _player.position.y:
 		return "the apartment floor is uneven"
 	# Through every doorway to the back room.
-	var walls := _home.get_room_walls()
+	var walls := _home.get_room_walls(level)
 	for i in range(walls.size() - 1, -1, -1):
 		if not await _go_to(Vector2(inside_x, walls[i] + 0.6)) or not await _go_to(Vector2(inside_x, walls[i] - 0.7)):
 			return "stuck in the doorway of room %d at %s" % [i, _local()]

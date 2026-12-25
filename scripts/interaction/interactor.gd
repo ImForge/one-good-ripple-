@@ -13,6 +13,8 @@ func _physics_process(_delta: float) -> void:
 	if _player.vehicle:
 		var handle := _player.vehicle.get_handle()
 		target = handle if handle.can_use(_player) else null
+	elif _player.station:
+		target = _player.station
 	else:
 		target = _find_target()
 	# Look at who you could talk to.

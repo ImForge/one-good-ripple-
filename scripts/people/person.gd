@@ -5,7 +5,7 @@ extends AnimatableBody3D
 ##
 ## crowd.gd decides who exists. This script decides what each one does.
 
-enum State { WALKING, RESTING, SITTING, STANDING, TALKING, BUMPED }
+enum State { WALKING, RESTING, SITTING, STANDING, TALKING, BUMPED, TRAINING }
 
 const PERSONAL_SPACE := 1.5
 const TURN_SPEED := 7.0
@@ -166,6 +166,12 @@ func move_on() -> void:
 	_leaves_in = INF
 	_goal = Vector3.INF
 	_choose_destination()
+
+
+## A gym machine takes over their body.
+func start_training() -> void:
+	state = State.TRAINING
+	velocity = Vector3.ZERO
 
 
 func set_moves(moves: Array) -> void:
@@ -349,7 +355,7 @@ func _stop_talking() -> void:
 
 ## Someone ran into them. "push" is how fast and which way.
 func bump(push: Vector3) -> void:
-	if state == State.BUMPED or state == State.SITTING:
+	if state in [State.BUMPED, State.SITTING, State.TRAINING]:
 		return
 	_was_standing = state == State.STANDING or (state == State.TALKING and _before_talking == State.STANDING)
 	state = State.BUMPED

@@ -42,6 +42,8 @@ var story: float              ## Height of one floor.
 var color: Color
 var seed_value: int
 var blank: Dictionary
+## A gym takes the whole ground floor instead of an apartment.
+var has_gym := false
 var house_number: int
 var front_door: Door
 var is_loaded := false
@@ -174,7 +176,7 @@ func get_holes(side: String) -> Array[Rect2]:
 					holes.append(Rect2(width - 1.5 - 0.3, y + 1.35, 0.6, 0.85))
 			"right":
 				if not blank.right:
-					var walls := get_room_walls()
+					var walls := get_room_walls(level)
 					var z := front - 1.6
 					while z > back + 1.2:
 						if walls.all(func(wall: float) -> bool: return absf(wall - z) > 0.9):
@@ -191,7 +193,9 @@ func _add_window_row(holes: Array[Rect2], from: float, to: float, y: float) -> v
 
 
 ## Where the walls between the rooms stand, from back to front.
-func get_room_walls() -> Array[float]:
+func get_room_walls(level: int) -> Array[float]:
+	if has_gym and level == 0:
+		return []
 	var walls: Array[float] = [_keep_clear(back + clampf((front - back) * 0.36, 3.2, 5.0))]
 	if front - walls[0] > 11.5:
 		walls.append(_keep_clear(front - 8.6))
@@ -391,6 +395,8 @@ func _build_front_details(trim: Color, ledge: Color) -> void:
 		kit.box("painted_metal", lamp, Vector3(0.10, 0.30, 0.10), Color(0.1, 0.1, 0.1))
 		kit.box("lamp_glow", lamp + Vector3(0, 0, 0.06), Vector3(0.07, 0.22, 0.03))
 	add_child(kit.make_node("FrontDetails"))
+	if has_gym:
+		add_child(GymBuilder.make_sign(self))
 
 	var number := Label3D.new()
 	number.text = str(house_number)

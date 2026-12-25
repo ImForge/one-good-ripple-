@@ -32,7 +32,10 @@ static func build_floor(home: EnterableBuilding, parent: Node3D, level: int) -> 
 	_add_inner_walls(home, kit, level, hall_color, room_color)
 	_add_stairs(home, kit, level)
 	_add_doors(home, root, level, rng)
-	_furnish(home, root, kit, level, rng)
+	if home.has_gym and level == 0:
+		GymBuilder.furnish(home, root, kit)
+	else:
+		_furnish(home, root, kit, level, rng)
 
 	var mesh := kit.make_node("Rooms")
 	mesh.layers = EnterableBuilding.INDOOR_LAYER
@@ -48,9 +51,10 @@ static func _add_floor_and_ceiling(home: EnterableBuilding, kit: MeshKit, level:
 	# The hall, the bathroom and the apartment each have their own floor.
 	_add_floor(kit, "tile", y, home.left, edge, home.stair_front, home.front)
 	_add_floor(kit, "tile", y, home.left, edge, home.bath_back, home.stair_back)
-	_add_floor(kit, "wood", y, edge, home.right, home.back, home.front)
+	var boards := "rubber" if home.has_gym and level == 0 else "wood"
+	_add_floor(kit, boards, y, edge, home.right, home.back, home.front)
 	if home.bath_back > home.back:
-		_add_floor(kit, "wood", y, home.left, edge, home.back, home.bath_back)
+		_add_floor(kit, boards, y, home.left, edge, home.back, home.bath_back)
 	if level == 0:
 		# There is no cellar: close the bottom of the stairwell.
 		_add_floor(kit, "tile", y, home.left, edge, home.stair_back, home.stair_front)
@@ -121,7 +125,7 @@ static func _add_inner_walls(home: EnterableBuilding, kit: MeshKit, level: int, 
 		kit.block("plaster", Vector3(strip_middle + thick / 2.0, y, home.bath_back - thick / 2.0), Vector3(EnterableBuilding.STRIP + thick, tall, thick), room_color)
 
 	# Between the rooms. The doorways line up, as in an old railroad apartment.
-	for wall in home.get_room_walls():
+	for wall in home.get_room_walls(level):
 		var x0 := home.left if wall < home.bath_back else home.strip_right + thick
 		var gap := Rect2(home.strip_right + thick + 0.2, y, door.x, door.y)
 		for piece in EnterableBuilding.cut(Rect2(x0, y, home.right - x0, tall), [gap] as Array[Rect2]):
@@ -193,7 +197,7 @@ static func _add_doors(home: EnterableBuilding, root: Node3D, level: int, rng: R
 	var y := home.floor_y(level)
 	var x := home.strip_right + EnterableBuilding.PARTITION / 2.0
 	var paint := Color(0.36, 0.24, 0.16) if rng.randf() < 0.5 else Color(0.20, 0.26, 0.30)
-	for place: Array in [["apartment door", home.stair_front + 0.8, paint], ["bathroom door", home.stair_back - 1.8, Color(0.85, 0.84, 0.80)]]:
+	for place: Array in [["gym door" if home.has_gym and level == 0 else "apartment door", home.stair_front + 0.8, paint], ["bathroom door", home.stair_back - 1.8, Color(0.85, 0.84, 0.80)]]:
 		var door := Door.new()
 		door.setup(place[0], Vector3(1.0, 2.08, 0.045), place[2])
 		door.position = Vector3(x, y, place[1])
@@ -217,44 +221,40 @@ static func _add_doors(home: EnterableBuilding, root: Node3D, level: int, rng: R
 
 static func _furnish(home: EnterableBuilding, root: Node3D, kit: MeshKit, level: int, rng: RandomNumberGenerator) -> void:
 	var y := home.floor_y(level)
-	var walls := home.get_room_walls()
+	var walls := home.get_room_walls(level)
 	var x0 := home.strip_right + EnterableBuilding.PARTITION
 	var ceiling := home.story - EnterableBuilding.SLAB
 
-	# The hall.
-	_add_lamp(root, kit, Vector3((home.left + home.strip_right) / 2.0, y + ceiling, home.stair_front + 1.5), 0.9, 6.0)
-	if level == 0:
-		_place(kit, home.left, y, home.stair_front + 1.7, Vector3.RIGHT)
-		Furniture.mailboxes(kit)
+	add_hall_and_bathroom(home, root, kit, level)
 
 	# The living room, with a kitchen along its back wall.
 	var living_back := walls[-1] + EnterableBuilding.PARTITION / 2.0
 	var living := Rect2(x0, living_back, home.right - x0, home.front - living_back)
-	_add_lamp(root, kit, Vector3(living.get_center().x, y + ceiling, living.end.y - 2.2), 1.1, 7.0)
-	_add_lamp(root, kit, Vector3(living.get_center().x, y + ceiling, living.position.y + 1.6), 0.9, 6.0)
+	add_lamp(root, kit, Vector3(living.get_center().x, y + ceiling, living.end.y - 2.2), 1.1, 7.0)
+	add_lamp(root, kit, Vector3(living.get_center().x, y + ceiling, living.position.y + 1.6), 0.9, 6.0)
 	var sofa_z := living.end.y - 1.9
-	_place(kit, living.end.x, y, sofa_z, Vector3.LEFT)
+	place(kit, living.end.x, y, sofa_z, Vector3.LEFT)
 	Furniture.sofa(kit, rng)
 	if living.size.x > 3.4:
-		_place(kit, living.end.x - 1.45, y, sofa_z, Vector3.LEFT)
+		place(kit, living.end.x - 1.45, y, sofa_z, Vector3.LEFT)
 		Furniture.coffee_table(kit, rng)
-	_place(kit, living.end.x - 1.3, y, sofa_z, Vector3.LEFT)
+	place(kit, living.end.x - 1.3, y, sofa_z, Vector3.LEFT)
 	Furniture.rug(kit, rng)
 	# The apartment door is on the left wall, so the television goes in front of it.
-	_place(kit, x0, y, living.end.y - 0.75, Vector3.RIGHT)
+	place(kit, x0, y, living.end.y - 0.75, Vector3.RIGHT)
 	Furniture.television(kit)
-	_place(kit, living.end.x, y, living.end.y - 3.75, Vector3.LEFT)
+	place(kit, living.end.x, y, living.end.y - 3.75, Vector3.LEFT)
 	Furniture.bookshelf(kit, rng)
-	_place(kit, living.end.x - 0.35, y, living.end.y - 0.4, Vector3.LEFT)
+	place(kit, living.end.x - 0.35, y, living.end.y - 0.4, Vector3.LEFT)
 	Furniture.plant(kit, rng)
 
 	var fridge_x := living.end.x - 0.42
 	var counter_from := x0 + 1.45
-	_place(kit, (counter_from + fridge_x - 0.4) / 2.0, y, living.position.y, Vector3.BACK)
+	place(kit, (counter_from + fridge_x - 0.4) / 2.0, y, living.position.y, Vector3.BACK)
 	Furniture.kitchen(kit, fridge_x - 0.4 - counter_from)
 	_add_fridge(root, kit, Vector3(fridge_x, y, living.position.y))
 	if living.size.y > 6.4:
-		_place(kit, living.end.x - 0.95, y, living.position.y + 2.35, Vector3.BACK)
+		place(kit, living.end.x - 0.95, y, living.position.y + 2.35, Vector3.BACK)
 		Furniture.dining_table(kit, rng)
 
 	# One or two bedrooms.
@@ -262,38 +262,51 @@ static func _furnish(home: EnterableBuilding, root: Node3D, kit: MeshKit, level:
 		var z0 := home.back if i == 0 else walls[i - 1] + EnterableBuilding.PARTITION / 2.0
 		var z1 := walls[i] - EnterableBuilding.PARTITION / 2.0
 		var bed_x0 := home.left if z1 < home.bath_back else x0
-		_add_lamp(root, kit, Vector3((x0 + home.right) / 2.0, y + ceiling, (z0 + z1) / 2.0), 0.9, 6.0)
-		_place(kit, home.right, y, minf(z0 + 1.35, (z0 + z1) / 2.0), Vector3.LEFT)
+		add_lamp(root, kit, Vector3((x0 + home.right) / 2.0, y + ceiling, (z0 + z1) / 2.0), 0.9, 6.0)
+		place(kit, home.right, y, minf(z0 + 1.35, (z0 + z1) / 2.0), Vector3.LEFT)
 		Furniture.bed(kit, rng)
 		if z1 - z0 > 3.1:
-			_place(kit, home.right, y, z1 - 0.65, Vector3.LEFT)
+			place(kit, home.right, y, z1 - 0.65, Vector3.LEFT)
 			Furniture.wardrobe(kit, rng)
 		if home.right - bed_x0 > 5.0:
 			if i == 0:
-				_place(kit, bed_x0, y, z0 + 1.2, Vector3.RIGHT)
+				place(kit, bed_x0, y, z0 + 1.2, Vector3.RIGHT)
 			else:
 				# People walk through this room along the left wall. Keep it free.
-				_place(kit, bed_x0 + 2.6, y, z1, Vector3.FORWARD)
+				place(kit, bed_x0 + 2.6, y, z1, Vector3.FORWARD)
 			Furniture.desk(kit, rng)
 
+	kit.place = Transform3D.IDENTITY
+
+
+## Every floor has these, whatever the rest of it is used for.
+static func add_hall_and_bathroom(home: EnterableBuilding, root: Node3D, kit: MeshKit, level: int) -> void:
+	var y := home.floor_y(level)
+	var ceiling := home.story - EnterableBuilding.SLAB
+	# The hall.
+	add_lamp(root, kit, Vector3((home.left + home.strip_right) / 2.0, y + ceiling, home.stair_front + 1.5), 0.9, 6.0)
+	if level == 0:
+		place(kit, home.left, y, home.stair_front + 1.7, Vector3.RIGHT)
+		Furniture.mailboxes(kit)
+
 	# The bathroom.
-	_add_lamp(root, kit, Vector3((home.left + home.strip_right) / 2.0, y + ceiling, home.stair_back - 1.4), 0.7, 4.0)
-	_place(kit, home.left, y, home.stair_back - 1.1, Vector3.RIGHT)
+	add_lamp(root, kit, Vector3((home.left + home.strip_right) / 2.0, y + ceiling, home.stair_back - 1.4), 0.7, 4.0)
+	place(kit, home.left, y, home.stair_back - 1.1, Vector3.RIGHT)
 	Furniture.bathtub(kit)
-	_place(kit, home.left + 0.5, y, home.bath_back, Vector3.BACK)
+	place(kit, home.left + 0.5, y, home.bath_back, Vector3.BACK)
 	Furniture.toilet(kit)
-	_place(kit, home.left + 1.35, y, home.bath_back, Vector3.BACK)
+	place(kit, home.left + 1.35, y, home.bath_back, Vector3.BACK)
 	Furniture.sink(kit)
 	kit.place = Transform3D.IDENTITY
 
 
 ## Points the kit at a spot against a wall. Furniture has its back at z = 0 and
 ## faces +Z, so "facing" is the direction into the room.
-static func _place(kit: MeshKit, x: float, y: float, z: float, facing: Vector3) -> void:
+static func place(kit: MeshKit, x: float, y: float, z: float, facing: Vector3) -> void:
 	kit.place = Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.z)), Vector3(x, y, z))
 
 
-static func _add_lamp(root: Node3D, kit: MeshKit, ceiling: Vector3, energy: float, reach: float) -> void:
+static func add_lamp(root: Node3D, kit: MeshKit, ceiling: Vector3, energy: float, reach: float) -> void:
 	kit.place = Transform3D.IDENTITY
 	kit.collide = false
 	kit.bar("painted_metal", ceiling, ceiling + Vector3.DOWN * 0.05, 0.17, 0.17, 14, Color(0.7, 0.62, 0.42))
@@ -306,7 +319,7 @@ static func _add_lamp(root: Node3D, kit: MeshKit, ceiling: Vector3, energy: floa
 	light.omni_attenuation = 0.8
 	light.light_specular = 0.3
 	light.omni_range = reach
-	light.light_cull_mask = EnterableBuilding.INDOOR_LAYER
+	light.light_cull_mask = EnterableBuilding.INDOOR_LAYER | Mirror.ONLY_MIRRORS
 	light.shadow_enabled = false
 	light.name = "Lamp"
 	root.add_child(light, true)

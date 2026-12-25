@@ -15,6 +15,7 @@ var level := 1
 
 
 func _ready() -> void:
+	add_to_group("graphics")
 	var config := ConfigFile.new()
 	if config.load(SAVE_FILE) == OK:
 		level = clampi(config.get_value("graphics", "level", 1), 0, 2)

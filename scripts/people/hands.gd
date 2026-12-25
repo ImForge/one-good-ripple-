@@ -23,8 +23,9 @@ var _holds := {}
 
 
 ## "where" is measured from "thing", so the hand follows when the thing moves.
-func hold(limb: String, thing: Node3D, where: Vector3, strength := 1.0) -> void:
-	_holds[limb] = [thing, where, strength, limb.ends_with("hand")]
+## "knee" is the way the knee or elbow should point, or zero to leave that alone.
+func hold(limb: String, thing: Node3D, where: Vector3, strength := 1.0, knee := Vector3.ZERO) -> void:
+	_holds[limb] = [thing, where, strength, limb.ends_with("hand"), knee]
 
 
 func let_go(limb := "") -> void:
@@ -41,16 +42,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(skeleton, "Bip01 Spine2", bend * 0.4)
 		_turn(skeleton, "Bip01 Neck", -bend * 0.8)
 	for limb: String in _holds:
-		var thing: Node3D = _holds[limb][0]
-		if not is_instance_valid(thing) or not thing.is_inside_tree():
+		if not is_instance_valid(_holds[limb][0]) or not (_holds[limb][0] as Node3D).is_inside_tree():
 			continue
+		var thing: Node3D = _holds[limb][0]
 		var goal := skeleton.global_transform.affine_inverse() * (thing.global_transform * (_holds[limb][1] as Vector3))
-		_reach(skeleton, LIMBS[limb], goal, _holds[limb][2])
+		_reach(skeleton, LIMBS[limb], goal, _holds[limb][2], _holds[limb][4])
 		if _holds[limb][3]:
 			_make_fist(skeleton, "L" if limb == "left_hand" else "R", _holds[limb][2])
 
 
-func _reach(skeleton: Skeleton3D, names: Array, goal: Vector3, strength: float) -> void:
+func _reach(skeleton: Skeleton3D, names: Array, goal: Vector3, strength: float, knee: Vector3) -> void:
 	var upper := skeleton.find_bone(names[0])
 	var lower := skeleton.find_bone(names[1])
 	var end := skeleton.find_bone(names[2])
@@ -65,6 +66,8 @@ func _reach(skeleton: Skeleton3D, names: Array, goal: Vector3, strength: float) 
 	reach = reach.normalized()
 	# The elbow or knee keeps pointing the way it already did.
 	var side := (joint - root) - reach * (joint - root).dot(reach)
+	if knee != Vector3.ZERO:
+		side = knee - reach * knee.dot(reach)
 	if side.length() < 0.01:
 		side = Vector3.DOWN - reach * Vector3.DOWN.dot(reach)
 	var along := (a * a + c * c - b * b) / (2.0 * c)

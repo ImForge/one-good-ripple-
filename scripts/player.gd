@@ -38,6 +38,9 @@ var is_indoors := false
 ## The car or helicopter you are in, or null when you are on foot.
 var vehicle: Vehicle
 
+## The gym machine you are using, or null.
+var station: GymStation
+
 var _performing := ""          ## A movement like dancing, until you walk away.
 var _perform_left := 0.0
 
@@ -61,8 +64,8 @@ func _ready() -> void:
 
 ## Runs 60 times a second. "delta" is the time since the last run, in seconds.
 func _physics_process(delta: float) -> void:
-	if vehicle:
-		return # The vehicle moves us, by calling sit_at().
+	if vehicle or station:
+		return # The vehicle or the machine moves us.
 	_update_jump_timers(delta)
 	_apply_gravity(delta)
 	_try_jump()
@@ -101,6 +104,16 @@ func get_model() -> CharacterModel:
 	return _model
 
 
+## Muscles swell while you train, and slowly go back to normal over ten minutes.
+func gain_pump(amount: float) -> void:
+	_model.pump += amount
+
+
+func _process(delta: float) -> void:
+	if _model.pump > 0.0 and station == null:
+		_model.pump -= delta / 600.0
+
+
 ## Horizontal speed only, so jumping and falling don't count.
 func get_ground_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
@@ -133,6 +146,23 @@ func _play_step(extra := 0.0) -> void:
 	var surface := "step_water" if in_water else "step_wood" if is_indoors else "step_pavement"
 	var loudness := lerpf(-17.0, -10.0, clampf(get_ground_speed() / run_speed, 0.0, 1.0))
 	Sounds.play(surface, self, global_position, loudness + extra, 20.0)
+
+
+## Starts training. The machine poses us until leave_station().
+func use_station(new_station: GymStation) -> void:
+	station = new_station
+	velocity = Vector3.ZERO
+	_shape.disabled = true
+
+
+func leave_station(where: Vector3, facing: float) -> void:
+	station = null
+	_shape.disabled = false
+	global_position = where
+	velocity = Vector3.ZERO
+	_model.transform = Transform3D(Basis(Vector3.UP, facing), Vector3.ZERO)
+	_model.show_move("idle")
+	reset_physics_interpolation()
 
 
 ## Sits down behind the wheel.

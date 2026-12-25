@@ -40,6 +40,9 @@ const SHOPS: Array[String] = [
 ]
 
 var city: Dictionary
+## Which of the buildings you can enter have a gym downstairs.
+const GYMS: Array[int] = [3, 6, 10]
+
 var enterable: Array[EnterableBuilding] = []
 
 
@@ -122,6 +125,7 @@ func _build_buildings() -> void:
 		if building.entrance:
 			var home := EnterableBuilding.new()
 			home.name = "Building%s" % building.bin
+			home.has_gym = enterable.size() in GYMS
 			home.setup(building)
 			add_child(home)
 			enterable.append(home)

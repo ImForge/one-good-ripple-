@@ -36,6 +36,16 @@ const THINGS := {
 ## For people who hold something else already.
 var no_things := false
 
+## How much the muscles stand out after a workout, from 0 to 1. Only the player's
+## model has a second shape for it.
+var pump := 0.0:
+	set(value):
+		pump = clampf(value, 0.0, 1.0)
+		for mesh in _meshes:
+			if mesh.get_blend_shape_count() > 0:
+				mesh.set_blend_shape_value(0, pump)
+
+var _meshes: Array[MeshInstance3D] = []
 var _things := {}
 var _skeleton: Skeleton3D
 var _player: AnimationPlayer
@@ -55,6 +65,7 @@ func _ready() -> void:
 	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		# Lit by both the sun and indoor lamps.
 		mesh.layers = 1 | EnterableBuilding.INDOOR_LAYER
+		_meshes.append(mesh)
 	var skeleton: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
 	_skeleton = skeleton
 	face = Face.new()
@@ -91,6 +102,12 @@ func show_move(move: String, speed := 1.0) -> void:
 		_player.play(move, BLEND_TIME)
 		_show_thing(THINGS.get(move, ""))
 	_player.speed_scale = speed
+
+
+## Seeing through your own eyes hides your body, but a mirror still shows it.
+func show_only_in_mirrors(only: bool) -> void:
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mesh.layers = Mirror.ONLY_MIRRORS if only else 1 | EnterableBuilding.INDOOR_LAYER
 
 
 ## Puts something in a hand or on the head. It then moves along with that bone.

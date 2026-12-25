@@ -35,6 +35,9 @@ func _process(_delta: float) -> void:
 	# Untyped, because the thing may have just disappeared from the world.
 	var target: Variant = player.get_node("Interactor").target if player else null
 	_prompt.visible = is_instance_valid(target)
+	if player and player.station:
+		_prompt.text = "%s\nE   Stop" % player.station.get_status()
+		return
 	if _prompt.visible:
 		_prompt.text = "E   %s" % target.get_prompt()
 

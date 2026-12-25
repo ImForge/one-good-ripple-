@@ -141,6 +141,53 @@ function addHip(document) {
 	}
 }
 
+// A second shape of the same body, fresh from the gym. The game blends toward it.
+// In a bone's own space, X runs along the bone. That tells us which part of an arm
+// a point belongs to, so a biceps is thickest in its middle.
+const MUSCLES = [
+	[/UpperArm$/, 0.030, 0.28], [/Forearm$/, 0.014, 0.24], [/Clavicle$/, 0.022, 0.16],
+	[/Spine2$/, 0.030, 0.0], [/Spine1$/, 0.010, 0.0], [/Thigh$/, 0.012, 0.42],
+];
+function addPump(document) {
+	const buffer = document.getRoot().listBuffers()[0];
+	for (const node of document.getRoot().listNodes()) {
+		if (!node.getSkin() || !node.getMesh()) continue;
+		const joints = node.getSkin().listJoints();
+		const matrices = node.getSkin().getInverseBindMatrices().getArray();
+		for (const primitive of node.getMesh().listPrimitives()) {
+			const [positions, normals, bones, weights] = ['POSITION', 'NORMAL', 'JOINTS_0', 'WEIGHTS_0'].map((name) => primitive.getAttribute(name));
+			const count = positions.getCount();
+			// Points on a seam have two normals. Both must move the same way, or it tears.
+			const shared = new Map();
+			const keys = [];
+			for (let i = 0; i < count; i++) {
+				const key = positions.getElement(i, []).map((v) => Math.round(v * 5000)).join();
+				keys.push(key);
+				const n = normals.getElement(i, []), sum = shared.get(key) ?? [0, 0, 0];
+				shared.set(key, sum.map((v, k) => v + n[k]));
+			}
+			const moved = new Float32Array(count * 3);
+			for (let i = 0; i < count; i++) {
+				const p = positions.getElement(i, []), b = bones.getElement(i, []), w = weights.getElement(i, []);
+				let amount = 0;
+				for (let k = 0; k < 4; k++) {
+					const muscle = w[k] > 0 && MUSCLES.find(([name]) => name.test(joints[b[k]].getName()));
+					if (!muscle) continue;
+					const m = b[k] * 16;
+					const along = matrices[m] * p[0] + matrices[m + 4] * p[1] + matrices[m + 8] * p[2] + matrices[m + 12];
+					const t = Math.min(Math.max(along / (muscle[2] || 1), 0), 1);
+					amount += w[k] * muscle[1] * (muscle[2] ? 0.35 + 0.65 * Math.sin(Math.PI * t) : 1);
+				}
+				const n = shared.get(keys[i]), length = Math.hypot(...n) || 1;
+				for (let k = 0; k < 3; k++) moved[i * 3 + k] = n[k] / length * amount;
+			}
+			primitive.addTarget(document.createPrimitiveTarget('pump').setAttribute('POSITION',
+				document.createAccessor().setType('VEC3').setArray(moved).setBuffer(buffer)));
+		}
+		node.getMesh().setWeights([0]).setExtras({ targetNames: ['pump'] });
+	}
+}
+
 async function buildPerson(folder, name) {
 	const id = folder.split('/').pop();
 	const person = await readFbx(`Assets/Avatars/${folder}/Export/${id}.fbx`, name);
@@ -174,6 +221,7 @@ async function buildPerson(folder, name) {
 		// Hair and glasses. MASK means each dot is either there or not, which is fast.
 		if (see_through) material.setAlphaMode(part === 'glasses' ? 'BLEND' : 'MASK').setAlphaCutoff(0.45).setDoubleSided(true);
 	}
+	if (name === 'player') addPump(person);
 	await person.transform(prune({ keepLeaves: true }), dedup(), unpartition());
 	await io.write(path.join(OUTPUT, `${name}.glb`), person);
 	console.log(name);
