@@ -41,6 +41,10 @@ var vehicle: Vehicle
 ## The machine or seat you are using, or null.
 var station: Station
 
+## After getting out of something, we are moved first and made solid a moment later.
+## The other way around, our body would sweep through the vehicle and kick it away.
+var _frames_to_solid := 0
+
 var _performing := ""          ## A movement like dancing, until you walk away.
 var _perform_left := 0.0
 
@@ -66,6 +70,11 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if vehicle or station:
 		return # The vehicle or the machine moves us.
+	if _frames_to_solid > 0:
+		_frames_to_solid -= 1
+		if _frames_to_solid > 0:
+			return
+		_shape.disabled = false
 	_update_jump_timers(delta)
 	_apply_gravity(delta)
 	_try_jump()
@@ -153,11 +162,12 @@ func use_station(new_station: Station) -> void:
 	station = new_station
 	velocity = Vector3.ZERO
 	_shape.disabled = true
+	_frames_to_solid = 0
 
 
 func leave_station(where: Vector3, facing: float) -> void:
 	station = null
-	_shape.disabled = false
+	_frames_to_solid = 3
 	global_position = where
 	velocity = Vector3.ZERO
 	_model.transform = Transform3D(Basis(Vector3.UP, facing), Vector3.ZERO)
@@ -170,6 +180,7 @@ func board(new_vehicle: Vehicle) -> void:
 	vehicle = new_vehicle
 	collision_layer = 0
 	_shape.disabled = true
+	_frames_to_solid = 0
 	_model.rotation.y = 0.0
 	_model.show_move("sit")
 	for limb: String in vehicle.grips:
@@ -193,7 +204,7 @@ func bend_forward(angle: float) -> void:
 func step_out(where: Vector3, facing: float) -> void:
 	vehicle = null
 	collision_layer = 1
-	_shape.disabled = false
+	_frames_to_solid = 3
 	global_transform = Transform3D(Basis.IDENTITY, where)
 	velocity = Vector3.ZERO
 	_model.rotation.y = facing

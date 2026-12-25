@@ -206,19 +206,37 @@ func _test_helicopter() -> void:
 func _find_long_road() -> Transform3D:
 	var space := _player.get_world_3d().direct_space_state
 	var parked: ParkedCars = _city.get_node("Neighborhood/ParkedCars")
+	var ground: Array = (_city.get_node("Neighborhood") as CityBuilder).city.ground.road
+	var road: Array[PackedVector2Array] = []
+	for i in range(0, ground.size(), 6):
+		road.append(PackedVector2Array([Vector2(ground[i], ground[i + 1]), Vector2(ground[i + 2], ground[i + 3]), Vector2(ground[i + 4], ground[i + 5])]))
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.6, 0.8, 55.0)
+	box.size = Vector3(2.8, 0.8, 55.0)
+	var best := Transform3D.IDENTITY
+	var best_room := 0
 	for spot in parked.spots:
-		for side: float in [3.4, -3.4]:
+		for side: float in [3.4, -3.4, 4.6, -4.6]:
 			for back: float in [0.0, PI]:
 				var place := spot.place * Transform3D(Basis(Vector3.UP, PI / 2.0 + back), Vector3(0, 0, side))
 				var query := PhysicsShapeQueryParameters3D.new()
 				query.shape = box
 				query.collision_mask = 3
 				query.transform = place.translated_local(Vector3(0, 0.6, 24.0))
-				if space.intersect_shape(query, 1).is_empty():
-					return place
-	return Transform3D.IDENTITY
+				if not space.intersect_shape(query, 1).is_empty():
+					continue
+				# Turning left needs flat road on the left (+X), all along the way.
+				var room := 0
+				for x: float in [1.5, 3.0, 4.5, 6.0]:
+					for z: float in [10.0, 18.0, 26.0, 34.0, 42.0]:
+						var point := place * Vector3(x, 0, z)
+						if road.any(func(t: PackedVector2Array) -> bool: return Geometry2D.point_is_inside_triangle(Vector2(point.x, point.z), t[0], t[1], t[2])):
+							room += 1
+				if room > best_room:
+					best_room = room
+					best = place
+				if room >= 18:
+					return best
+	return best
 
 
 func _release_all() -> void:

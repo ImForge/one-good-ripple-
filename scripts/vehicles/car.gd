@@ -24,6 +24,7 @@ var _brake_lights: MeshInstance3D
 var _headlights: Node3D
 var _skid: AudioStreamPlayer3D
 var _revs := 0.2
+var _still_for := 0.0
 
 
 ## Call this before adding the car to the scene.
@@ -105,6 +106,15 @@ func _physics_process(delta: float) -> void:
 		handbrake = Input.is_action_pressed("jump")
 	_drive(gas, turn, handbrake, delta)
 	_update_sound(gas, handbrake, delta)
+	# The parking brake. Without it, a car with one wheel on the curb creeps away.
+	if driver == null and not freeze and linear_velocity.length() < 0.3:
+		_still_for += delta
+		if _still_for > 0.6:
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			freeze = true
+	else:
+		_still_for = 0.0
 	if driver == null and _loop.playing and linear_velocity.length() < 0.1:
 		_loop.stop()
 
@@ -169,6 +179,7 @@ func honk() -> void:
 
 
 func _on_enter() -> void:
+	freeze = false
 	_headlights.visible = DayTime.get_night(self) > 0.4
 	Sounds.play("car_door", self, get_driver_door(), -5.0, 25.0)
 	Sounds.play("engine_start", self, global_position + Vector3.UP, -7.0, 40.0)
