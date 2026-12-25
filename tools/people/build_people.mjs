@@ -145,8 +145,8 @@ function addHip(document) {
 // In a bone's own space, X runs along the bone. That tells us which part of an arm
 // a point belongs to, so a biceps is thickest in its middle.
 const MUSCLES = [
-	[/UpperArm$/, 0.030, 0.28], [/Forearm$/, 0.014, 0.24], [/Clavicle$/, 0.022, 0.16],
-	[/Spine2$/, 0.030, 0.0], [/Spine1$/, 0.010, 0.0], [/Thigh$/, 0.012, 0.42],
+	[/UpperArm$/, 0.044, 0.28], [/Forearm$/, 0.020, 0.24], [/Clavicle$/, 0.026, 0.16],
+	[/Spine2$/, 0.026, 0.0], [/Spine1$/, 0.008, 0.0], [/Thigh$/, 0.012, 0.42],
 ];
 function addPump(document) {
 	const buffer = document.getRoot().listBuffers()[0];
@@ -157,15 +157,31 @@ function addPump(document) {
 		for (const primitive of node.getMesh().listPrimitives()) {
 			const [positions, normals, bones, weights] = ['POSITION', 'NORMAL', 'JOINTS_0', 'WEIGHTS_0'].map((name) => primitive.getAttribute(name));
 			const count = positions.getCount();
-			// Points on a seam have two normals. Both must move the same way, or it tears.
-			const shared = new Map();
-			const keys = [];
+			// Each point moves the way the body around it faces, averaged over a few
+			// centimeters. So seams stay closed, and hoodie strings move along with the
+			// chest instead of swelling up themselves.
+			const NEAR = 0.045;
+			const cells = new Map();
+			const cellOf = (p) => p.map((v) => Math.floor(v / NEAR));
+			const points = [];
 			for (let i = 0; i < count; i++) {
-				const key = positions.getElement(i, []).map((v) => Math.round(v * 5000)).join();
-				keys.push(key);
-				const n = normals.getElement(i, []), sum = shared.get(key) ?? [0, 0, 0];
-				shared.set(key, sum.map((v, k) => v + n[k]));
+				const p = positions.getElement(i, []);
+				points.push([p, normals.getElement(i, [])]);
+				const key = cellOf(p).join();
+				if (!cells.has(key)) cells.set(key, []);
+				cells.get(key).push(i);
 			}
+			const getOutward = (p) => {
+				const sum = [0, 0, 0], [cx, cy, cz] = cellOf(p);
+				for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+					for (const other of cells.get([cx + x, cy + y, cz + z].join()) ?? []) {
+						const [q, n] = points[other];
+						const weight = Math.max(0, 1 - Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / NEAR);
+						for (let k = 0; k < 3; k++) sum[k] += n[k] * weight;
+					}
+				}
+				return sum;
+			};
 			const moved = new Float32Array(count * 3);
 			for (let i = 0; i < count; i++) {
 				const p = positions.getElement(i, []), b = bones.getElement(i, []), w = weights.getElement(i, []);
@@ -178,7 +194,7 @@ function addPump(document) {
 					const t = Math.min(Math.max(along / (muscle[2] || 1), 0), 1);
 					amount += w[k] * muscle[1] * (muscle[2] ? 0.35 + 0.65 * Math.sin(Math.PI * t) : 1);
 				}
-				const n = shared.get(keys[i]), length = Math.hypot(...n) || 1;
+				const n = getOutward(p), length = Math.hypot(...n) || 1;
 				for (let k = 0; k < 3; k++) moved[i * 3 + k] = n[k] / length * amount;
 			}
 			primitive.addTarget(document.createPrimitiveTarget('pump').setAttribute('POSITION',
