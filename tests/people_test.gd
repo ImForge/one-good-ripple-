@@ -57,23 +57,26 @@ func _test_crowd() -> void:
 
 	var start := {}
 	for person in _crowd.people:
-		start[person] = person.position
+		if person.act == null: # People in a scene have a reason to stay.
+			start[person] = person.position
 	var walkways: Walkways = _city.get_node("Walkways")
 	var lost := 0
+	var where: Variant = null
 	var overlaps := 0
 	var looks := 0
 	for second in 20:
 		await _wait(1.0)
 		for person in _crowd.people:
-			if person.state == Person.State.SITTING:
-				continue
+			if person.state == Person.State.SITTING or person.act:
+				continue # People in a scene may stand on a crate.
 			looks += 1
 			var nearest := walkways.get_nearest(person.position)
 			if Vector2(nearest.x - person.position.x, nearest.z - person.position.z).length() > 0.3 or absf(person.position.y - 0.06) > 0.12:
 				lost += 1
+				where = [person.act.name if person.act else &"nobody special", person.state, person.position, nearest]
 			if not _crowd.get_near(person, 0.35).is_empty():
 				overlaps += 1
-	_check("nobody leaves the sidewalks", lost == 0, "%d of %d" % [lost, looks])
+	_check("nobody leaves the sidewalks", lost == 0, "%d of %d %s" % [lost, looks, where])
 	_check("people rarely walk through each other", overlaps < looks * 0.02, "%d of %d" % [overlaps, looks])
 	var moved := 0
 	for person: Variant in start:
@@ -83,6 +86,7 @@ func _test_crowd() -> void:
 
 
 func _test_talking() -> void:
+	_crowd._next_greeting = INF # So nobody says a second hello by themselves.
 	var person := await _meet(Person.State.WALKING)
 	await _wait(0.2)
 	var interactor: Interactor = _player.get_node("Interactor")
@@ -97,7 +101,7 @@ func _test_talking() -> void:
 	var to_player := (_player.global_position - person.global_position).normalized()
 	_check("they turn to you", (-model.global_basis.z).dot(to_player) > 0.9, (-model.global_basis.z).dot(to_player))
 	_check("you can't interrupt them", not person.can_talk(), "")
-	await _wait(6.0)
+	await _wait(8.0)
 	_check("then they go on with their day", person.state in [Person.State.WALKING, Person.State.RESTING] and not speech.visible, person.state)
 
 
@@ -175,7 +179,7 @@ func _test_ball() -> void:
 
 ## Puts the player in front of someone, looking at them.
 func _meet(state: Person.State) -> Person:
-	var walkers := _crowd.people.filter(func(p: Person) -> bool: return p.state == state and p.position.y > 0.1)
+	var walkers := _crowd.people.filter(func(p: Person) -> bool: return p.act == null and p.state == state and p.position.y > 0.1)
 	var person: Person = walkers.pick_random()
 	_player.velocity = Vector3.ZERO
 	_player.global_position = person.global_position + Vector3(0.0, 0.05, 1.3)

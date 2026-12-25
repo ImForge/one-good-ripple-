@@ -18,37 +18,50 @@ someone has looked at it. Something that only looks right is "partly done".
 - **Vehicles:** every parked car can be borrowed (sedan, SUV, hatchback, van, taxi),
   plus motorcycles, bicycles and a helicopter. Suspension, brakes, handbrake, horn,
   lights, engine sound, seats, dials, hands on the wheel. People jump aside.
+- **Street life:** 18 scenes that start and end by themselves, with rarity and
+  cooldowns: streamer, street makeup, dates, a star with photographers, a movie-style
+  mafia crew, a dancer, a workout class, someone arguing with a pigeon, and more.
+- **Animals:** dogs on leashes that sniff and bark, sparrows that fly off.
+- **Helicopter:** lands near you after about a minute, and you may fly it.
+- **Gyms:** three, with a real mirror, six exercises, regulars and a coach. Training
+  gives you a visible pump that fades over ten minutes.
+- **Phone:** 10 people text you, with 41 different ways to answer. Some answers start
+  something: a date, the way to the gym.
+- **Quests:** Biscuit the lost beagle, a nurse who is late for work, a date with Maya.
+- **Benches:** sit on any free bench, and hold Space to watch the day go by.
+- **Day and night:** one day takes 48 minutes. Sun, moon, stars, rooms that light up,
+  street and park lamps, a lit arch and fountain, quieter streets at night.
+- **Traffic:** cars with drivers on the real one-way streets, traffic lights,
+  indicators, turns, braking for people, honking.
 
 ## Partly done
 
-- **Helicopter:** flies and is tested, but none is placed in the city yet.
+- **Voices:** Maya, the nurse, and a few quest lines only have text, no voice yet.
+- **Pigeons** are gray, enlarged sparrows, until there is a real pigeon model.
 - **Getting into vehicles:** you appear in the seat. No door opens yet.
-- **Dials and mirrors:** they are there, but needles and reflections don't move.
+- **Dials and mirrors in cars:** they are there, but needles and reflections don't move.
 - **Vehicle classes:** they look different, but mostly weigh the difference.
-- **Interiors:** all 20 buildings are apartments. No shops, offices or gyms.
+- **Indicators:** cars in traffic have them, the car you drive does not.
+- **Interiors:** apartments and gyms only. No shops or offices.
+- **Traffic lights:** cars obey them. People cross whenever they like, and cars stop.
+- **Speed:** measured on a server without a graphics card only. It still has to be
+  tried on a GTX 1650, most of all the gym mirror and the streets at night.
+- **Sound levels:** nobody has listened to all of it together yet.
 
-## Next, in this order (each step needs the one before it)
+## Next, in this order
 
-1. **Street life.** One reusable event system with rarity, place, stages, cooldowns
-   and reactions. Then the first events: streamer, street makeup, a date, a star with
-   photographers, smokers, music listeners, a dancer with a crowd, a movie-style mafia
-   crew, someone trying their luck, deliveries, a helicopter landing, a pigeon argument.
-2. **Animals:** dogs that bark, sparrows that fly off.
-3. **The gym:** real mirrors, people training, your own workout and a pump.
-4. **The phone:** texts from people, date invites, emotional messages, replies.
-5. **First quests**, started by people and by the phone.
-6. **Interaction framework:** sit, pick up, carry, throw, drawers, lights, TVs, taps,
+1. **Interaction framework:** pick up, carry, throw, drawers, lights, TVs, taps,
    vending machines, with animation and sound for each.
-7. **Movement:** crouching, landing, stopping, stairs, doors that open for real.
-8. **Traffic:** lanes, lights, crossings, parking, buses.
-9. **Day, night and weather:** rain, umbrellas, wet roads, street lights, shop hours.
-10. **Buildings and shops:** air conditioners, posters, signs, wear, real shop insides.
-11. **Vehicle depth:** damage, surfaces, indicators, windows, trunks, moving dials.
-12. **NPC routines and memory:** homes, jobs, schedules, reacting to each other.
-13. **Secrets.** Not listed here, because then they would not be secrets.
-14. **More of New York**, block by block. Playing with friends comes last.
+2. **Movement:** crouching, landing, stopping, stairs, car doors that open for real.
+3. **Weather:** rain, umbrellas, wet roads. Then shop hours.
+4. **Buildings and shops:** air conditioners, posters, signs, wear, real shop insides.
+5. **Vehicle depth:** damage, surfaces, windows, trunks, moving dials.
+6. **NPC routines and memory:** homes, jobs, schedules, reacting to each other.
+7. **More quests and texts**, a taxi you can hail, buses, parking.
+8. **Secrets.** Not listed here, because then they would not be secrets.
+9. **More of New York**, block by block. Playing with friends comes last.
 
-Always running alongside: speed on a GTX 1650, sound levels, and details on streets.
+Always running alongside: speed, sound levels, and details on streets.
 
 ## Missing pieces
 

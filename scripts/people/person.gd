@@ -16,6 +16,7 @@ const STEP_DISTANCE := 11.0
 var state := State.WALKING
 var walk_speed := 1.35
 var velocity := Vector3.ZERO
+var _ground := 0.0             ## How high the street is where they walk.
 
 ## The scene from scripts/life this person plays a part in, or null.
 var act: Act
@@ -240,6 +241,7 @@ func _physics_process(delta: float) -> void:
 
 func _choose_destination() -> void:
 	state = State.WALKING
+	_ground = position.y
 	var goal := _goal if _goal.is_finite() else _walkways.find_spot(position, 30.0, 140.0)
 	_path = _walkways.find_path(position, goal) if goal.is_finite() else PackedVector3Array()
 	_next = 1
@@ -274,6 +276,7 @@ func _walk(delta: float) -> void:
 	if _look_in <= 0:
 		_look_in = 10
 		_look_for_others(offset.normalized())
+		_ground = _get_ground(position + velocity * 0.1)
 
 	var direction := (offset.normalized() + _away).normalized()
 	var speed := 0.0 if _blocked else walk_speed
@@ -281,7 +284,7 @@ func _walk(delta: float) -> void:
 	position += velocity * delta
 	if _away != Vector3.ZERO:
 		position = _on_walkway(position)
-	position.y = move_toward(position.y, _get_ground(position), 0.8 * delta)
+	position.y = move_toward(position.y, _ground, 0.8 * delta)
 	if velocity.length() > 0.2:
 		_turn_to(atan2(-velocity.x, -velocity.z), delta)
 	_model.animate(velocity.length(), true, delta)

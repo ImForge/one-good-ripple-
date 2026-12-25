@@ -87,7 +87,11 @@ func _physics_process(delta: float) -> void:
 	if _clock > _next_visit and _player.vehicle == null and not _player.is_indoors:
 		_invite_helicopter()
 	for act_name: String in _promised.duplicate():
-		if start(act_name):
+		# Narrow streets have no room for a table, so look farther away as well.
+		var spot := _find_room(1.5)
+		if not spot.is_finite():
+			spot = _find_room(1.5, 260.0)
+		if spot.is_finite() and start(act_name, spot):
 			_promised.erase(act_name)
 	if acts.size() < ceili(amounts[_graphics.level] * DayTime.get_busyness(self)):
 		start(_choose())
@@ -183,9 +187,9 @@ func _choose() -> String:
 	return names[chances.bsearch(randf() * total)]
 
 
-func _find_room(room: float) -> Vector3:
+func _find_room(room: float, farthest := FARTHEST) -> Vector3:
 	for attempt in 8:
-		var spot := _walkways.find_spot(_player.global_position, CLOSEST, FARTHEST)
+		var spot := _walkways.find_spot(_player.global_position, CLOSEST, farthest)
 		if spot.is_finite() and not crowd.is_seen(spot) and _has_room(spot, room):
 			return spot
 	return Vector3.INF

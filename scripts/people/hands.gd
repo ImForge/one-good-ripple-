@@ -25,7 +25,12 @@ var _holds := {}
 ## "where" is measured from "thing", so the hand follows when the thing moves.
 ## "knee" is the way the knee or elbow should point, or zero to leave that alone.
 func hold(limb: String, thing: Node3D, where: Vector3, strength := 1.0, knee := Vector3.ZERO) -> void:
+	active = true
 	_holds[limb] = [thing, where, strength, limb.ends_with("hand"), knee]
+
+
+func is_busy() -> bool:
+	return bend != 0.0 or not _holds.is_empty()
 
 
 func let_go(limb := "") -> void:

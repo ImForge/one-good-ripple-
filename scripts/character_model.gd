@@ -50,6 +50,9 @@ var _things := {}
 var _skeleton: Skeleton3D
 var _player: AnimationPlayer
 var _air_time := 0.0
+var _owed := 0.0               ## Animation time not shown yet.
+var _turn_to_animate := 0
+var _frames_to_skip := 1
 var _last_moment := 0.0
 var _paces: Dictionary
 
@@ -78,7 +81,36 @@ func _ready() -> void:
 	body.add_child(_player)
 	_player.add_animation_library("", _get_library(kind))
 	_paces = _get_paces()[kind]
+	# We move the animation along ourselves, so people far away can do with less.
+	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_turn_to_animate = randi() % 12
 	show_move(rest_style)
+
+
+## Up close, everyone moves in every frame. Farther away or out of view you can't
+## see the difference, and skipping frames saves most of the work.
+func _process(delta: float) -> void:
+	_owed += delta
+	_turn_to_animate += 1
+	if _turn_to_animate % 12 == 0:
+		_frames_to_skip = _choose_detail()
+		face.active = _frames_to_skip == 1
+		hands.active = hands.is_busy()
+	if _turn_to_animate % _frames_to_skip == 0:
+		_player.advance(_owed)
+		_owed = 0.0
+
+
+func _choose_detail() -> int:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return 1
+	var distance := camera.global_position.distance_to(global_position)
+	if distance < 12.0:
+		return 1
+	if not camera.is_position_in_frustum(global_position + Vector3.UP):
+		return 6
+	return 1 if distance < 22.0 else 2 if distance < 40.0 else 4
 
 
 func animate(speed: float, on_floor: bool, delta: float) -> void:

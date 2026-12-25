@@ -2,8 +2,8 @@
 
 **Milestone 3, in progress: a living neighborhood.** 500 by 500 meters of Greenwich
 Village, New York, built from the city's own map data, with 20 buildings to explore,
-neighbors who talk, a fountain you can wade in, and cars, motorcycles, bicycles and a
-helicopter. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
+neighbors who talk, traffic, day and night, three gyms, a phone, small quests, and cars,
+motorcycles, bicycles and a helicopter to borrow. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
 
 ## Run it
 
@@ -23,7 +23,12 @@ helicopter. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
 | Run | Hold Shift |
 | Jump | Space |
 | Look around | Mouse |
-| Doors, saying hello, getting in and out of vehicles | E |
+| Doors, saying hello, sitting, training, getting in and out of vehicles | E |
+| Take out your phone, or put it away | P |
+| Answer a text or a question | 1, 2, 3 |
+| Next chat on the phone | Tab |
+| In the gym: one more repetition | Space |
+| On a bench: make time fly | Hold Space |
 | Drive or ride | W gas, S brake, A D steer, Space handbrake, H horn, L lights |
 | Fly the helicopter | W A S D, Space up, Shift down |
 | Sound on or off | M |
@@ -42,7 +47,12 @@ helicopter. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
    bathroom and one or two bedrooms. The fridge opens too.
 4. Keep climbing until you reach the roof door.
 5. Press **V** in small rooms. First-person view is easier there.
-6. Press **F3** and run across the map. Aim for about 60. If it is lower, press
+6. Wait for your **phone** to buzz and press **P**. If Coach Rick writes, ask him for the
+   way to the gym. If Maya writes, well, that is up to you.
+7. At the gym, look for the **RIPPLE GYM** sign. Go in, open the first door on the
+   right, and stand in front of the mirror.
+8. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
+9. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
 The test level from milestone 1 is still here: open `scenes/test_level.tscn` and
@@ -65,7 +75,12 @@ city.tscn                  the game
 │   ├── Interactor         finds what E would use
 │   └── CameraRig
 │       └── Camera3D       what you see through
-└── Hud                    the help text
+├── Hud                    the help text, goals and what you can say
+├── Phone                  texts and answers
+├── Crowd                  the neighbors around you
+├── StreetLife             scenes and quests on the street
+├── Traffic                moving cars and traffic lights
+└── DayTime                the sun, the lamps and the clock
 ```
 
 | Script | Its one job |
@@ -78,6 +93,13 @@ city.tscn                  the game
 | `scripts/interaction/interactable.gd` | The base for anything you can use with E |
 | `scripts/interaction/door.gd` | A door that swings open |
 | `scripts/interaction/interactor.gd` | Picks the thing you are looking at |
+| `scripts/interaction/station.gd` | The base for things that hold you: seats and gym machines |
+| `scripts/life/street_life.gd` | Picks which scene plays where. Each scene is a file in `scripts/life/acts` |
+| `scripts/phone/texts.gd` | Everything people text you. The easiest file to add your own ideas to |
+| `scripts/gym/workout.gd` | Moves a body through each exercise |
+| `scripts/gym/mirror.gd` | The real mirror |
+| `scripts/vehicles/traffic.gd` | Lanes, crossings and traffic lights |
+| `scripts/city/day_time.gd` | The time of day |
 | `scripts/city/city_builder.gd` | Turns `city/city.json` into a 3D city |
 | `scripts/city/street_props.gd` | Shapes of lamps, benches, cars, trees |
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
@@ -130,6 +152,13 @@ keyboard alone while they run.
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
 | `tests/city_test.tscn` | Every roof and wall, and running across the map | About 5 minutes |
 | `tests/interior_test.tscn` | Every door, room and staircase in all 20 buildings, up to the roof | About 15 minutes |
+| `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
+| `tests/people_test.tscn` | The crowd, talking, bumping into people | |
+| `tests/life_test.tscn` | Every street scene, from start to end | |
+| `tests/gym_test.tscn` | Every machine in all three gyms | |
+| `tests/phone_test.tscn` | Every answer to every text, benches and the quests | |
+| `tests/day_test.tscn` | The clock, the sun and the lamps | |
+| `tests/traffic_test.tscn` | Crashes, jams and red lights | |
 
 ## Credits
 
