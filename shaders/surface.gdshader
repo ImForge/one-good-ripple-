@@ -19,7 +19,32 @@ uniform bool use_vertex_color = true;
 uniform float floor_turn = 0.0;       // Turns floor patterns to line up with the streets.
 uniform float large_variation = 0.0;  // Hides the repeating on big areas.
 
+uniform float gets_wet = 0.0;          // 1 for the streets, 0 for everything under a roof.
+global uniform float wet;
+global uniform float rain;
+
 varying vec2 surface_uv;
+varying vec3 ground;                   // Where this is in the world, and how flat it lies.
+
+float spot_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	vec4 r = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)),
+		dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + vec2(1.0), vec2(127.1, 311.7)))) * 43758.5453);
+	return mix(mix(r.x, r.y, f.x), mix(r.z, r.w, f.x), f.y);
+}
+
+// Rings where drops fall into a puddle, as a tilt of the water.
+vec2 rings(vec2 p, float time) {
+	vec2 cell = floor(p);
+	float start = fract(sin(dot(cell, vec2(41.3, 289.1))) * 43758.5453);
+	float age = fract(time + start);
+	vec2 middle = 0.3 + 0.4 * fract(sin(vec2(start, start + 0.37) * 917.3 + floor(time + start)) * 4375.85);
+	vec2 offset = fract(p) - middle;
+	float far = length(offset);
+	float ring = sin((far - age * 0.45) * 46.0) * smoothstep(0.10, 0.0, abs(far - age * 0.45)) * (1.0 - age);
+	return offset / max(far, 0.001) * ring;
+}
 
 void vertex() {
 	if (abs(NORMAL.y) > 0.7) {
@@ -34,6 +59,7 @@ void vertex() {
 		surface_uv = vec2(dot(VERTEX, TANGENT), -VERTEX.y);
 	}
 	surface_uv /= meters;
+	ground = vec3((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz, abs(NORMAL.y));
 }
 
 void fragment() {
@@ -53,5 +79,18 @@ void fragment() {
 	METALLIC = metal;
 	NORMAL_MAP = texture(normal_map, surface_uv).rgb;
 	NORMAL_MAP_DEPTH = bumps;
+	if (gets_wet * wet > 0.001 && ground.z > 0.7) {
+		// Wet ground is darker and shinier, and water collects in the low spots.
+		float soaked = gets_wet * wet;
+		float low = spot_noise(ground.xy * 0.42) * 0.62 + spot_noise(ground.xy * 1.7) * 0.38;
+		float puddle = smoothstep(0.60, 0.74, low) * smoothstep(0.35, 0.9, soaked);
+		ALBEDO *= mix(1.0, 0.56, soaked * 0.85);
+		ALBEDO *= mix(1.0, 0.72, puddle);
+		ROUGHNESS = mix(mix(ROUGHNESS, ROUGHNESS * 0.45 + 0.08, soaked), 0.03, puddle);
+		SPECULAR = mix(0.5, 0.75, puddle);
+		vec2 tilt = rain > 0.02 ? (rings(ground.xy * 3.1, TIME * 1.5) + rings(ground.xy * 4.3 + 17.0, TIME * 1.8)) * 0.14 * rain : vec2(0.0);
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5 + tilt, 1.0), puddle);
+		NORMAL_MAP_DEPTH = mix(bumps, 1.0, puddle);
+	}
 	EMISSION = glow * glow_strength * mix(1.0, night_glow, night);
 }

@@ -87,12 +87,23 @@ func _pour(item: String, amount: float, hud: Hud) -> bool:
 
 func wear(item: String) -> void:
 	if worn.has(item):
-		(worn[item] as Node3D).get_parent().queue_free()
+		var thing := worn[item] as Node3D
+		(thing if thing is Umbrella else thing.get_parent()).queue_free()
 		worn.erase(item)
 		return
-	var bone := {"backpack": "Bip01 Spine2", "scarf": "Bip01 Neck", "umbrella": "Bip01 R Hand"}.get(item, "Bip01 Head") as String
+	if item == "umbrella":
+		worn[item] = Umbrella.give_to(_player.get_model(), Goods.ALL[item].color)
+		return
+	var bone := {"backpack": "Bip01 Spine2", "scarf": "Bip01 Neck"}.get(item, "Bip01 Head") as String
 	worn[item] = _player.get_model().give(HandThings.make(Goods.ALL[item].wear), bone)
 
 
 func is_wearing(item: String) -> bool:
 	return worn.has(item)
+
+
+## Nobody holds an umbrella in a car, in a shop or in a fight.
+func _process(_delta: float) -> void:
+	if worn.has("umbrella"):
+		var busy := _player.vehicle != null or _player.station != null or _player.is_indoors or _player.is_down or _player.fighter.carried != null
+		(worn["umbrella"] as Umbrella).is_away = busy or _player.get_model().is_doing()

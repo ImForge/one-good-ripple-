@@ -661,6 +661,27 @@ def make_lanes(road, pavement, things):
     return lanes, crossings
 
 
+def leave_room(cars):
+    """Takes out some cars, so nobody is ever boxed in from both sides."""
+    spots = [cars[i:i + 4] for i in range(0, len(cars), 4)]
+
+    def is_boxed_in(car):
+        front = back = False
+        for other in spots:
+            # The front of a car with turn t points to (cos t, -sin t).
+            x, z = other[0] - car[0], other[1] - car[1]
+            along = x * math.cos(car[2]) - z * math.sin(car[2])
+            aside = x * math.sin(car[2]) + z * math.cos(car[2])
+            if abs(aside) < 1.8 and 0.5 < abs(along) < 7.0:
+                front, back = front or along > 0, back or along < 0
+        return front and back
+
+    for car in list(spots):
+        if is_boxed_in(car):
+            spots.remove(car)
+    return [value for car in spots for value in car]
+
+
 def main():
     layers, curbs, fountain = make_ground()
     buildings, towers, (arch_shape, arch_height) = make_buildings(layers["road"], layers["pavement"])
@@ -674,6 +695,7 @@ def main():
     driveways = unary_union([place_shape(p, 11.0 if p[0] == "gas" else 0.5) for p in PLACES])
     trees = keep_clear(trees, 3, driveways)
     things = {name: keep_clear(spots, 4 if name == "cars" else 3, driveways) for name, spots in things.items()}
+    things["cars"] = leave_room(things["cars"])
     walkways = make_walkways(layers["pavement"], layers["path"], layers["road"], crossing_lanes, solid, trees, things, fountain)
     lanes, crossings = make_lanes(layers["road"], layers["pavement"], things)
     city = {

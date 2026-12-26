@@ -10,7 +10,7 @@ extends Vehicle
 @export var reverse_speed := 7.0
 @export var brake_power := 55.0
 ## The wheels turn less at speed, or the car would spin around.
-@export var steer_slow := deg_to_rad(34.0)
+@export var steer_slow := deg_to_rad(43.0)
 @export var steer_fast := deg_to_rad(7.0)
 
 ## Roughly how fast the car goes when each gear is at its limit.
@@ -19,6 +19,7 @@ const GEARS: Array[float] = [7.0, 13.0, 19.0, 27.0]
 var paint := Color.WHITE
 var type := "sedan"
 
+var _grip := 1.0               ## Less on a wet road.
 var _wheels: Array[VehicleWheel3D] = []
 var _steering_wheel: Node3D
 var _doors := {}               ## -1 for the driver's side, and 1 for the other.
@@ -156,6 +157,7 @@ func _physics_process(delta: float) -> void:
 	elif driver:
 		handbrake = true
 	_update_signals(turn, delta)
+	_feel_road()
 	_drive(gas, turn, handbrake, delta)
 	_update_sound(gas, handbrake, delta)
 	# The parking brake. Without it, a car with one wheel on the curb creeps away.
@@ -187,11 +189,8 @@ func _on_empty() -> void:
 	_loop.stop()
 
 
-func refuel(amount: float) -> void:
-	var was_empty := fuel <= 0.0
-	fuel = clampf(fuel + amount, 0.0, 1.0)
-	if was_empty and is_driven():
-		_loop.play()
+func _on_refueled() -> void:
+	_loop.play()
 
 
 func _show_dashboard() -> void:
@@ -247,6 +246,12 @@ func _close_door_behind(side: float) -> void:
 	tween.tween_method(func(open: float) -> void: _move_door(side, open), 1.0, 0.0, 0.4).set_delay(0.15)
 
 
+## Wet roads are slippery, and need more room to stop.
+func _feel_road() -> void:
+	if Engine.get_physics_frames() % 30 == 0:
+		_grip = 1.0 - 0.24 * Weather.get_wet(self)
+
+
 func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:
 	var speed := get_forward_speed()
 	var slowing := gas * speed < 0.0 and absf(speed) > 1.0
@@ -258,7 +263,9 @@ func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:
 	for wheel in _wheels:
 		wheel.brake = maxf(stop, 90.0) if handbrake and (not wheel.use_as_steering or driver == null) else stop
 		if not wheel.use_as_steering:
-			wheel.wheel_friction_slip = 1.3 if handbrake and driver else 2.4
+			wheel.wheel_friction_slip = (1.3 if handbrake and driver else 2.4) * _grip
+		else:
+			wheel.wheel_friction_slip = 2.6 * _grip
 
 	var steer_limit := lerpf(steer_slow, steer_fast, clampf(absf(speed) / 20.0, 0.0, 1.0))
 	steering = move_toward(steering, turn * steer_limit, delta * (1.4 if turn != 0.0 else 2.2))
@@ -326,7 +333,7 @@ func honk() -> void:
 
 func _on_enter() -> void:
 	freeze = false
-	_headlights.visible = DayTime.get_night(self) > 0.4
+	_headlights.visible = DayTime.is_dim(self)
 	_mirrors.is_on = true
 	_revs = 0.2
 	if not can_run():

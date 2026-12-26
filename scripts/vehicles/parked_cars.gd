@@ -26,7 +26,7 @@ var _wait := 0
 
 func make_solid() -> void:
 	var box := BoxShape3D.new()
-	box.size = Vector3(4.6, 1.3, 1.8)
+	box.size = Vector3(4.45, 1.3, 1.74)
 	var body := StaticBody3D.new()
 	body.name = "CarsBody"
 	for spot in spots:

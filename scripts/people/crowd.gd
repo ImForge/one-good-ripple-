@@ -52,7 +52,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_wait = 0.15
 	_remove_far_people()
-	var wanted := roundi(amounts[_graphics.level] * DayTime.get_busyness(self))
+	_mind_the_rain()
+	var wanted := roundi(amounts[_graphics.level] * DayTime.get_busyness(self) * (1.0 - Weather.get_rain(self) * 0.35))
 	if not _started:
 		# Fill the streets right away, before anyone can see them appear.
 		_started = true
@@ -60,6 +61,25 @@ func _physics_process(delta: float) -> void:
 			pass
 	elif people.size() < wanted:
 		_add_someone(false)
+
+
+## One person at a time notices the rain, so umbrellas open here and there.
+func _mind_the_rain() -> void:
+	if people.is_empty():
+		return
+	var rain := Weather.get_rain(self)
+	var person: Person = people.pick_random()
+	if person.state == Person.State.TROUBLE:
+		person.set_umbrella(false)
+	elif rain > 0.25 and person.act == null:
+		if person.state == Person.State.SITTING:
+			person.stand_up()
+		elif person.get_instance_id() % 10 < 7: # Three in ten forgot theirs, and hurry.
+			person.set_umbrella(true)
+		elif person.panic <= 0.0:
+			person.walk_speed = maxf(person.walk_speed, 2.3)
+	elif rain < 0.08:
+		person.set_umbrella(false)
 
 
 ## The positions of everyone within a distance, the player included.
@@ -75,7 +95,7 @@ func get_near(person: Person, distance: float) -> Array[Vector3]:
 
 
 func _add_someone(at_start: bool) -> bool:
-	var bench := _find_bench() if _taken.size() < amounts[_graphics.level] * sitting_share else -1
+	var bench := _find_bench() if Weather.get_rain(self) < 0.2 and _taken.size() < amounts[_graphics.level] * sitting_share else -1
 	var farthest := CLOSE_BY if randf() < 0.6 else APPEAR_FARTHEST
 	var spot := _benches[bench].origin if bench >= 0 else _walkways.find_spot(
 		player.global_position, 6.0 if at_start else APPEAR_CLOSEST, farthest)

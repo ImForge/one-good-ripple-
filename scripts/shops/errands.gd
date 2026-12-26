@@ -28,4 +28,4 @@ static func offer(keeper: Shopkeeper, player: Player, hud: Hud) -> void:
 		var act := life.start("errand", spot)
 		if act:
 			act.take_order(pay, keeper.room.kind, ORDERS[keeper.room.kind])
-			keeper.person.say_silently("You're a lifesaver. Thank you!"))
+			keeper.person.say_silently("You're a lifesaver. Thank you!"), keeper.person)

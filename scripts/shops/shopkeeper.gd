@@ -96,7 +96,7 @@ func use(player: Player) -> void:
 		person.say_silently(POOR.pick_random())
 		if hud:
 			hud.ask(["Put everything back", "Look around some more"] as Array[String], func(answer: int) -> void:
-				if answer == 0: room.empty_basket())
+				if answer == 0: room.empty_basket(), person)
 
 
 func show_menu(player: Player, hud: Hud) -> void:
@@ -107,7 +107,7 @@ func show_menu(player: Player, hud: Hud) -> void:
 	else:
 		options.append("Do you need any help?")
 	person.say_silently("What can I do for you?")
-	hud.ask(options, _on_answer.bind(player, hud))
+	hud.ask(options, _on_answer.bind(player, hud), person)
 
 
 func _on_answer(answer: int, player: Player, hud: Hud) -> void:

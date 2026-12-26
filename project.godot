@@ -127,3 +127,15 @@ dark_rooms={
 "type": "float",
 "value": 0.86
 }
+wet={
+"type": "float",
+"value": 0.0
+}
+rain={
+"type": "float",
+"value": 0.0
+}
+wind={
+"type": "float",
+"value": 0.5
+}

@@ -8,13 +8,13 @@ const TEXTURES := "res://assets/textures/"
 ## name: settings for shaders/surface.gdshader. "texture" picks the image pair.
 const SETTINGS := {
 	# Outside
-	"road": {"texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
-	"pavement": {"texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
-	"path": {"texture": "pavers", "meters": 2.2, "large_variation": 0.35},
-	"grass": {"texture": "grass", "meters": 3.0, "large_variation": 0.6},
-	"lot": {"texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
-	"roof": {"texture": "roof", "meters": 4.0, "large_variation": 0.5},
-	"road_paint": {"texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6, "night_glow": 0.04},
+	"road": {"gets_wet": 1.0, "texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
+	"pavement": {"gets_wet": 1.0, "texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
+	"path": {"gets_wet": 1.0, "texture": "pavers", "meters": 2.2, "large_variation": 0.35},
+	"grass": {"gets_wet": 0.45, "texture": "grass", "meters": 3.0, "large_variation": 0.6},
+	"lot": {"gets_wet": 1.0, "texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
+	"roof": {"gets_wet": 1.0, "texture": "roof", "meters": 4.0, "large_variation": 0.5},
+	"road_paint": {"gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6, "night_glow": 0.04},
 	"brick": {"texture": "brick", "meters": 1.8, "tint": Color(1.45, 1.45, 1.45), "texture_color": 0.30},
 	"stone": {"texture": "stone", "meters": 3.2},
 	# Inside

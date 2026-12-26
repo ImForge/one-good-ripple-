@@ -64,7 +64,7 @@ const ALL := {
 const SHOPS := {
 	"deli": {name = "DELI & GROCERY", trim = Color(0.10, 0.30, 0.18), sells = ["sandwich", "bagel", "coffee", "water", "soda", "juice", "apple", "orange", "chips", "chocolate", "newspaper", "dog_treats"], buys = ["cans"], keeper = ["male_adult_08", "male_adult_13"]},
 	"coffee": {name = "COFFEE", trim = Color(0.24, 0.15, 0.10), sells = ["coffee", "cocoa", "tea", "muffin", "donut", "bagel", "water"], buys = [], keeper = ["female_adult_14", "male_adult_10"]},
-	"pizza": {name = "PIZZA", trim = Color(0.60, 0.10, 0.08), sells = ["slice", "whole_pizza", "soda", "water", "juice"], buys = [], keeper = ["chef_female_01"]},
+	"pizza": {name = "PIZZA", trim = Color(0.60, 0.10, 0.08), sells = ["slice", "whole_pizza", "soda", "water", "juice"], buys = [], keeper = ["male_adult_06", "female_adult_03"]},
 	"flowers": {name = "FLOWERS", trim = Color(0.34, 0.44, 0.30), sells = ["rose", "tulips", "bouquet", "succulent"], buys = [], keeper = ["female_adult_09", "gardener_male_01"]},
 	"books": {name = "BOOKS", trim = Color(0.13, 0.20, 0.34), sells = ["novel", "poems", "cookbook", "comic", "newspaper", "record"], buys = ["novel", "poems", "cookbook", "comic", "record"], keeper = ["business_female_02", "male_adult_05"]},
 	"clothes": {name = "CLOTHES", trim = Color(0.10, 0.10, 0.11), sells = ["scarf", "beanie", "tshirt", "sunglasses", "backpack", "umbrella", "headphones"], buys = [], keeper = ["female_adult_01", "female_adult_07"]},

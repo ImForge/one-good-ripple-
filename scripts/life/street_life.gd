@@ -51,6 +51,8 @@ var crowd: Crowd
 var acts: Array[Act] = []
 ## Good things you did for others.
 var ripples := 0
+var _last_deed := 0            ## 1 was good and -1 was bad.
+var _deed_at := -INF
 
 var _promised: Array[String] = [] ## These start as soon as there is room.
 var _walkways: Walkways
@@ -146,13 +148,22 @@ func get_sidewalk(spot: Vector3) -> Vector3:
 
 func make_ripple(why: String) -> void:
 	ripples += 1
+	_last_deed = 1
+	_deed_at = _clock
 	ripple_made.emit(why)
 
 
 ## Hurting people has a price here.
 func lose_ripple(why: String) -> void:
 	ripples = maxi(ripples - 1, 0)
+	_last_deed = -1
+	_deed_at = _clock
 	ripple_made.emit(why)
+
+
+## What people say about you: 1 is good, -1 is bad, and 0 means nobody talks.
+func get_talk() -> int:
+	return _last_deed if _clock - _deed_at < 240.0 else 0
 
 
 func is_walkable(spot: Vector3) -> bool:

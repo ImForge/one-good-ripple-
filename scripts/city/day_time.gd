@@ -40,6 +40,7 @@ var _sky: ShaderMaterial
 var _graphics: Graphics
 var _player: Player
 var _wait := 0.0
+var _weather: Weather
 var _lamps := PackedVector3Array() ## The light bulbs of every street lamp.
 var _lights: Array[SpotLight3D] = []
 var _sights: Array[SpotLight3D] = [] ## Lights on the arch and in the fountain.
@@ -53,6 +54,11 @@ static func find(from: Node) -> DayTime:
 static func get_night(from: Node) -> float:
 	var day := find(from)
 	return day.night if day else 0.0
+
+
+## Dark or gray enough to drive with the lights on.
+static func is_dim(from: Node) -> bool:
+	return get_night(from) > 0.3 or Weather.get_rain(from) > 0.2 or Weather.get_fog(from) > 0.5
 
 
 ## 1 in the afternoon and little at four in the morning. Even New York naps.
@@ -84,6 +90,7 @@ func _ready() -> void:
 	_environment.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	_graphics = city.get_node("Graphics")
 	_player = city.get_node("Player")
+	_weather = city.get_node_or_null("Weather")
 	var spots: Array = (city.get_node("Neighborhood") as CityBuilder).city.lamps
 	for i in range(0, spots.size(), 3):
 		var place := Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], CityBuilder.CURB_HEIGHT, spots[i + 1]))
@@ -97,7 +104,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	hour = fposmod(hour + delta * 24.0 / (minutes_per_day * 60.0) * (HURRY if hurry else 1.0), 24.0)
 	_wait -= delta * (6.0 if hurry else 1.0)
-	if _wait <= 0.0:
+	if _wait <= 0.0 or (_weather and _weather.flash > 0.0):
 		_wait = STEP
 		apply()
 	for light in _lights:
@@ -113,6 +120,8 @@ func apply() -> void:
 	var look := _get_look()
 	night = look.night
 	_move_sun()
+	if _weather:
+		_add_weather(look)
 	_sky.set_shader_parameter("top_color", look.top)
 	_sky.set_shader_parameter("horizon_color", look.horizon)
 	_sky.set_shader_parameter("ground_color", (look.horizon as Color).darkened(0.35).lerp(Color(0.50, 0.52, 0.53) * (look.energy as float), 0.7 * (1.0 - night)))
@@ -130,6 +139,32 @@ func apply() -> void:
 		light.visible = night > 0.2
 		light.light_energy = light.get_meta("full") * smoothstep(0.2, 0.8, night)
 	_place_lights()
+
+
+## Clouds take the color out of everything, and fog swallows what is far away.
+func _add_weather(look: Dictionary) -> void:
+	var gloom := _weather.gloom
+	var light := (look.horizon as Color).get_luminance()
+	look.horizon = (look.horizon as Color).lerp(Color(light * 0.86, light * 0.89, light * 0.93), gloom)
+	look.top = (look.top as Color).lerp(Color(light * 0.56, light * 0.60, light * 0.66), gloom)
+	look.cloud = (look.cloud as Color).lerp(Color(light * 0.92, light * 0.94, light * 0.97), gloom)
+	look.shade = (look.shade as Color).lerp(Color(light * 0.46, light * 0.49, light * 0.55), gloom)
+	look.ambient = (look.ambient as Color).lerp(Color(0.80, 0.84, 0.90) * lerpf(1.0, 0.85, night), gloom * 0.8)
+	# At night low clouds catch the light of the whole city.
+	var city_glow := Color(0.085, 0.070, 0.072) * gloom * night
+	look.cloud += city_glow
+	look.shade += city_glow * 0.55
+	look.horizon += city_glow * 0.8
+	look.energy *= lerpf(1.0, 1.12, gloom) + _weather.flash * 1.6
+	_sun.light_energy *= 1.0 - 0.93 * smoothstep(0.0, 1.0, gloom)
+	_sun.shadow_enabled = _sun.light_energy > 0.03
+	_sky.set_shader_parameter("cloudiness", _weather.clouds)
+	_sky.set_shader_parameter("drift", _weather.drift)
+	_sky.set_shader_parameter("gloom", gloom)
+	_sky.set_shader_parameter("haze", _weather.fog)
+	_sky.set_shader_parameter("flash", _weather.flash)
+	_environment.fog_density = lerpf(0.0011, 0.021, _weather.fog * _weather.fog)
+	_environment.fog_sky_affect = _weather.fog * 0.55
 
 
 func _get_look() -> Dictionary:

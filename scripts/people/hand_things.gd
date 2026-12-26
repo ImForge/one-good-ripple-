@@ -24,7 +24,6 @@ static func make(what: String) -> MeshInstance3D:
 			"sunglasses": _draw_sunglasses(kit)
 			"backpack": _draw_backpack(kit)
 			"scarf": _draw_scarf(kit)
-			"umbrella": _draw_umbrella(kit)
 			"earpiece": kit.box("plain", Vector3(0.045, 0.0, 0.082), Vector3(0.03, 0.012, 0.012), Color(0.05, 0.05, 0.05))
 		_meshes[what] = kit.make_mesh()
 	var thing := MeshInstance3D.new()
@@ -62,8 +61,7 @@ static func _draw_scarf(kit: MeshKit) -> void:
 
 
 ## Held up: +Z of the hand points along the thumb.
-static func _draw_umbrella(kit: MeshKit) -> void:
-	var cloth := Color(0.10, 0.16, 0.30)
+static func draw_umbrella(kit: MeshKit, cloth: Color) -> void:
 	kit.bar("car_chrome", Vector3(0.08, 0.03, -0.12), Vector3(0.08, 0.03, 0.80), 0.006, 0.006, 7)
 	kit.bar("wood", Vector3(0.08, 0.03, -0.14), Vector3(0.08, 0.03, 0.02), 0.013, 0.013, 8, Color(0.5, 0.35, 0.22))
 	var rings: Array[Vector2] = [Vector2(0.02, 0.82), Vector2(0.22, 0.78), Vector2(0.40, 0.68), Vector2(0.52, 0.54)]

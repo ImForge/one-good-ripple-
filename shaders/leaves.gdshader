@@ -3,16 +3,18 @@ render_mode cull_disabled, depth_prepass_alpha;
 // Tree leaves: flat cards that sway in the wind and let some sunlight through.
 
 uniform sampler2D leaf_map : source_color, filter_linear_mipmap;
-uniform float wind = 0.09;
+uniform float sway = 0.07;
+global uniform float wind;             // 0.2 in fog and 3 in a storm.
 
 varying vec3 round_normal;
 varying vec3 leaf_tint;
 
 void vertex() {
 	vec3 place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float force = sway * (0.6 + wind * 0.75);
 	float gust = sin(TIME * 0.7 + place.x * 0.12 + place.z * 0.09) * 0.6 + 0.4;
-	VERTEX.x += sin(TIME * 1.7 + place.x + place.y) * wind * gust;
-	VERTEX.z += cos(TIME * 1.3 + place.z + place.y * 1.3) * wind * gust;
+	VERTEX.x += sin(TIME * 1.7 + place.x + place.y) * force * gust;
+	VERTEX.z += cos(TIME * 1.3 + place.z + place.y * 1.3) * force * gust;
 	// Lit as if the whole tree were one soft ball, not many flat cards.
 	round_normal = NORMAL;
 	leaf_tint = COLOR.rgb;

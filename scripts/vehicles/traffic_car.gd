@@ -290,7 +290,7 @@ func _update_details() -> void:
 	if _driver.visible != is_close:
 		_driver.visible = is_close
 		_driver.process_mode = Node.PROCESS_MODE_INHERIT if is_close else Node.PROCESS_MODE_DISABLED
-	_headlight.visible = distance < 60.0 and DayTime.get_night(self) > 0.3
+	_headlight.visible = distance < 60.0 and DayTime.is_dim(self)
 	_engine.pitch_scale = 0.62 + clampf(speed / 12.0, 0.0, 1.0) * 0.65
 	_engine.volume_db = -20.0 + clampf(speed / 9.0, 0.0, 1.0) * 7.0
 	var blinks := fposmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.4

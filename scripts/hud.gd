@@ -21,6 +21,7 @@ var _markers: Array[Label] = []
 var _guide := {}
 var _answered := Callable()
 var _choice_count := 0
+var _asked_by: Node3D          ## Walk away from them and the question is gone.
 var _news_tween: Tween
 
 
@@ -66,6 +67,9 @@ func _process(_delta: float) -> void:
 		_stats.text = "%d frames per second" % Engine.get_frames_per_second()
 	var player := get_tree().get_first_node_in_group("player") as Player
 	_show_goals(player)
+	if is_asking() and player and _asked_by != null:
+		if not is_instance_valid(_asked_by) or player.vehicle or _asked_by.global_position.distance_to(player.global_position) > Conversation.TOO_FAR:
+			stop_asking()
 	# Untyped, because the thing may have just disappeared from the world.
 	var target: Variant = player.get_node("Interactor").target if player else null
 	_prompt.visible = is_instance_valid(target)
@@ -75,9 +79,11 @@ func _process(_delta: float) -> void:
 		_prompt.text = "E   %s" % target.get_prompt()
 
 
-## Lets you choose what to say with the number keys. "answered" gets 0, 1 or 2.
-func ask(options: Array[String], answered: Callable) -> void:
+## Lets you choose what to say with the number keys. "answered" gets 0, 1, 2 and so on.
+## With "who", the question disappears when you walk away from them.
+func ask(options: Array[String], answered: Callable, who: Node3D = null) -> void:
 	_answered = answered
+	_asked_by = who
 	_choice_count = options.size()
 	var lines: Array[String] = []
 	for i in options.size():
@@ -90,6 +96,10 @@ func is_asking() -> bool:
 	return _answered.is_valid()
 
 
+func is_asking_about(who: Node3D) -> bool:
+	return is_asking() and _asked_by == who
+
+
 func choose(number: int) -> void:
 	var answered := _answered
 	stop_asking()
@@ -98,6 +108,7 @@ func choose(number: int) -> void:
 
 func stop_asking() -> void:
 	_answered = Callable()
+	_asked_by = null
 	_choices.visible = false
 
 

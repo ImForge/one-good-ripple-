@@ -34,6 +34,9 @@ var _speech: Label3D
 var _speaker: AudioStreamPlayer3D
 var _speech_left := 0.0
 var _voice := ""
+var _look: Dictionary
+var _umbrella: Umbrella
+var _talk: Conversation       ## What they know about you. Only made when you meet.
 var _path := PackedVector3Array()
 var _next := 0
 var _time_left := 0.0
@@ -97,6 +100,7 @@ func setup(crowd: Crowd, walkways: Walkways, look: Dictionary) -> void:
 	add_child(_speech)
 
 	_voice = look.voice
+	_look = look
 	_speaker = AudioStreamPlayer3D.new()
 	_speaker.bus = &"Voices"
 	_speaker.unit_size = 5.0
@@ -234,7 +238,7 @@ func _physics_process(delta: float) -> void:
 				_model.show_move(_moves.pick_random())
 		State.TALKING:
 			_face(_crowd.player.global_position, delta)
-			if _time_left <= 0.0:
+			if _time_left <= 0.0 and not (_talk and _talk.is_going_on()):
 				_stop_talking()
 		State.TROUBLE:
 			trouble.update(delta)
@@ -369,6 +373,45 @@ func talk() -> void:
 	velocity = Vector3.ZERO
 	_time_left = _say("greetings") + 0.4
 	_model.show_move("sit_talk" if _before_talking == State.SITTING else ["greet", "talk", "talk_relaxed", "talk_excited"].pick_random())
+
+
+## Keeps the talk going while there is something to say.
+func stay_talking(seconds: float, move: String) -> void:
+	if state != State.TALKING:
+		return
+	_time_left = maxf(seconds, 1.5)
+	_model.show_move("sit_talk" if _before_talking == State.SITTING else move)
+
+
+func set_umbrella(is_up: bool) -> void:
+	if is_up and _umbrella == null:
+		_umbrella = Umbrella.give_to(_model)
+	elif not is_up and _umbrella:
+		_umbrella.queue_free()
+		_umbrella = null
+
+
+## Gets up from a bench and goes on with the day.
+func stand_up() -> void:
+	if state != State.SITTING or act:
+		return
+	_crowd.leave_bench(self)
+	position += global_basis.z * 0.55
+	_facing = rotation.y + PI
+	rotation = Vector3.ZERO
+	_model.rotation.y = _facing
+	_choose_destination()
+
+
+func finish_talking() -> void:
+	if state == State.TALKING:
+		_stop_talking()
+
+
+func get_talk() -> Conversation:
+	if _talk == null:
+		_talk = Conversation.new(self, _look)
+	return _talk
 
 
 func _stop_talking() -> void:

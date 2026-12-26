@@ -47,7 +47,6 @@ const CAST: Array[Dictionary] = [
 	{file = "sports_male_03", voice = "will"},
 	{file = "sports_male_04", voice = "chris"},
 	{file = "pilot_male_01", voice = "chris"},
-	{file = "chef_female_01", voice = "elise"},
 ]
 
 

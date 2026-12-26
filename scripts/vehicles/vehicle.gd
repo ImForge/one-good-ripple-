@@ -229,6 +229,19 @@ func can_leave() -> bool:
 	return _moving == Moving.NOT and linear_velocity.length() < 2.0
 
 
+## Gas from a pump or a can. "amount" is a part of the whole tank.
+func refuel(amount: float) -> void:
+	var was_empty := fuel <= 0.0
+	fuel = clampf(fuel + amount, 0.0, 1.0)
+	if was_empty and fuel > 0.0 and is_driven():
+		_on_refueled()
+
+
+## The engine starts again. Each kind of vehicle has its own sounds.
+func _on_refueled() -> void:
+	pass
+
+
 # These are for car.gd, bike.gd and helicopter.gd to fill in.
 func _on_empty() -> void:
 	pass

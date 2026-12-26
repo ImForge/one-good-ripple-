@@ -119,6 +119,10 @@ func _test_drive() -> void:
 	_check("back on your feet", _player.is_on_floor(), _player.global_position)
 	await _wait(1.0)
 	car.fuel = 0.0
+	car.global_transform = _find_long_road().translated_local(Vector3.UP * 0.05)
+	car.reset_physics_interpolation()
+	_player.global_position = car.global_transform * Vector3(1.7, 0.1, 0.0)
+	await _wait(0.4)
 	car.enter(_player)
 	await _wait(1.8)
 	var spot := car.global_position
@@ -274,7 +278,7 @@ func _wait(seconds: float) -> void:
 		await get_tree().physics_frame
 
 
-func _check(what: String, passed: bool, got: Variant) -> void:
+func _check(what: String, passed: bool, got: Variant = "") -> void:
 	print("%s  %s" % ["ok  " if passed else "FAIL", what + ("" if passed else "   (got %s)" % [got])])
 	if not passed:
 		_failures += 1

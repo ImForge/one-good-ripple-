@@ -136,7 +136,7 @@ static func _add_inside(kit: MeshKit, shape: CarShape, is_live: bool) -> void:
 		var a := deg_to_rad(20.0 + i * 70.0)
 		kit.box("lamp_glow", FUEL_DIAL + Vector3(0.003, sin(a) * 0.024, cos(a) * 0.024), Vector3(0.002, 0.004, 0.004), Color(1.0, 0.45, 0.3) if i == 2 else Color(0.9, 0.95, 1.0))
 	kit.bar("plain", Vector3(0.40, 1.17, 0.0), Vector3(0.40, 1.10, 0.0), 0.002, 0.002, 3, dark)
-	kit.box("plain", Vector3(0.40, 1.07, 0.0), Vector3(0.006, 0.07, 0.045), Color(0.15, 0.50, 0.22))
+	kit.box("plain", Vector3(0.40, 1.085, 0.0), Vector3(0.005, 0.040, 0.026), Color(0.15, 0.50, 0.22))
 	for z: float in [-0.28, -0.42]:
 		kit.box("car_dark", Vector3(0.74, 0.40, z), Vector3(0.03, 0.10, 0.07), Color.WHITE, Basis(Vector3.BACK, -0.4))
 
