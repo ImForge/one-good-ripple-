@@ -49,6 +49,8 @@ var _look_in := 0
 var _home_facing := 0.0
 var _moves: Array = []
 var _startled := 0.0
+var _waits_for_light := false
+var _waited := 0.0
 var _goal := Vector3.INF      ## Set when someone asked them to go somewhere.
 var _on_arrival: Callable
 var _look_at: Node3D          ## Someone standing keeps facing this.
@@ -300,9 +302,11 @@ func _walk(delta: float) -> void:
 		_look_in = 10
 		_look_for_others(offset.normalized())
 		_ground = _get_ground(position + velocity * 0.1)
+		_mind_the_light(offset.normalized())
 
 	var direction := (offset.normalized() + _away).normalized()
-	var speed := 0.0 if _blocked else walk_speed
+	var speed := 0.0 if _blocked or _waits_for_light else walk_speed
+	_waited = _waited + delta if _waits_for_light else maxf(_waited - delta * 0.2, 0.0)
 	velocity = velocity.move_toward(direction * speed, 5.0 * delta)
 	position += velocity * delta
 	if _away != Vector3.ZERO:
@@ -311,6 +315,17 @@ func _walk(delta: float) -> void:
 	if velocity.length() > 0.2:
 		_turn_to(atan2(-velocity.x, -velocity.z), delta)
 	_model.animate(velocity.length(), true, delta)
+
+
+## Stops at the curb while the cars have green. This is New York, so some don't.
+func _mind_the_light(direction: Vector3) -> void:
+	_waits_for_light = false
+	if position.y < 0.07 or panic > 0.0 or _waited > 32.0 or get_instance_id() % 11 == 0:
+		return
+	if _get_ground(position + direction * 0.95) > 0.07:
+		return
+	var traffic := _crowd.get_traffic()
+	_waits_for_light = traffic != null and not traffic.may_walk(position, direction)
 
 
 ## Everyone steps to their own right, so two people walking toward each other pass.

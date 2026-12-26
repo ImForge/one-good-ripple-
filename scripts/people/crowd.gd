@@ -215,6 +215,10 @@ func find_free_bench(near: Vector3, farthest: float) -> Transform3D:
 	return best
 
 
+func get_traffic() -> Traffic:
+	return get_tree().get_first_node_in_group("traffic") as Traffic
+
+
 func leave_bench(person: Person) -> void:
 	_taken.erase(person)
 

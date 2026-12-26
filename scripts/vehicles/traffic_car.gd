@@ -1,6 +1,6 @@
 class_name TrafficCar
 extends AnimatableBody3D
-## One car in traffic, with someone at the wheel. It follows its lane instead of
+## One car, motorcycle or bicycle in traffic, with someone at the wheel. It follows its lane instead of
 ## using real suspension, so a street full of them stays fast.
 ## The front is +Z, like every other vehicle.
 
@@ -29,10 +29,13 @@ var paint := Color.WHITE
 
 var _before: PackedVector3Array ## What it drove on last, for the back wheels.
 var _gap := INF
+var _detour := 0.0             ## Meters to the side, to get around something in the way.
+var _detour_from := 0.0
+var _route: Array[Traffic.Lane] = []
 var _wait := randf() * LOOK_AGAIN
 var _honk_wait := randf_range(4.0, 9.0)
 var _wheels: Array[Node3D] = []
-var _brake_lights: MeshInstance3D
+var _brake_lights: Node3D
 var _indicators: Array[Node3D] = []
 var _headlight: SpotLight3D
 var _driver: CharacterModel
@@ -40,6 +43,10 @@ var _engine: AudioStreamPlayer3D
 var _heading := 0.0
 var _axle := 1.4
 var _wheel_size := 0.33
+var _bike: Dictionary          ## The parts of a motorcycle or bicycle. Empty for cars.
+var _look: Node3D
+var _far := 0.0                ## Meters to you. Far away, everything happens less often.
+var _last_heading := 0.0
 
 static var _bodies := {}
 
@@ -67,8 +74,17 @@ func _ready() -> void:
 	collision_mask = 0
 	is_taxi = randf() < 0.3
 	type = "sedan" if is_taxi else CityBuilder.CAR_TYPES.pick_random()
+	var luck := randf()
+	if luck < 0.17:
+		is_taxi = false
+		type = "motorcycle" if luck < 0.10 else "bicycle"
+		if type == "bicycle":
+			limit = randf_range(5.2, 6.8)
 	paint = CityBuilder.TAXI_YELLOW if is_taxi else CityBuilder.CAR_COLORS.pick_random()
-	_build()
+	if is_bike():
+		_build_bike()
+	else:
+		_build()
 	var handle := TrafficHandle.new()
 	handle.car = self
 	add_child(handle)
@@ -79,7 +95,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
-		_wait = LOOK_AGAIN
+		_far = global_position.distance_to(traffic._player.global_position)
+		_wait = LOOK_AGAIN * (1.0 if _far < 70.0 else 2.0)
 		_gap = _look_ahead()
 		if speed > 0.8:
 			traffic.warn_people(self)
@@ -98,10 +115,17 @@ func _physics_process(delta: float) -> void:
 	speed = move_toward(speed, goal, (SPEED_UP if goal > speed else brake) * delta)
 	blocked_for = blocked_for + delta if speed < 0.1 else 0.0
 	_honk_if_stuck(delta)
+	if blocked_for > 4.0 and not is_turning:
+		_try_detour()
 	_advance(speed * delta)
 	if is_queued_for_deletion():
 		return
 	_place()
+	if _far > 70.0:
+		return # Nobody sees wheels turn from there.
+	if is_bike():
+		_ride(delta)
+		return
 	for wheel in _wheels:
 		wheel.get_child(0).rotate_x(speed * delta / _wheel_size)
 
@@ -122,6 +146,7 @@ func _advance(distance: float) -> void:
 		traffic.crossings[lane.to].inside.erase(self)
 		_before = turn.points
 		lane = turn.next
+		_detour = 0.0
 		is_turning = false
 		_choose_way()
 	elif not is_turning and along >= lane.length:
@@ -137,6 +162,18 @@ func _advance(distance: float) -> void:
 
 func _choose_way() -> void:
 	turn = lane.ways.pick_random() if not lane.ways.is_empty() else null
+	if _route.is_empty():
+		return
+	for way in lane.ways:
+		if way.next == _route[0]:
+			turn = way
+	_route.remove_at(0)
+
+
+## Drives along these lanes first, and after that wherever it likes.
+func follow(route: Array[Traffic.Lane]) -> void:
+	_route = route
+	_choose_way()
 
 
 ## The road ahead or behind, in meters from the middle of the car.
@@ -157,7 +194,27 @@ func _get_point(offset: float) -> Vector3:
 		if turn:
 			return read_path(turn.points, distance - length)
 		return points[-1] + (points[-1] - points[-2]).normalized() * (distance - length)
+	if _detour != 0.0 and not is_turning:
+		# Out over five meters, along the obstacle, and back in.
+		var part := distance - _detour_from
+		var aside := smoothstep(0.0, 6.0, part) * (1.0 - smoothstep(15.0, 22.0, part))
+		var way := (read_path(points, distance + 0.5) - read_path(points, maxf(distance - 0.5, 0.0))).normalized()
+		return read_path(points, distance) + way.cross(Vector3.UP) * _detour * aside
 	return read_path(points, distance)
+
+
+## Steers around a car somebody left in the road, on the side that is free.
+func _try_detour() -> void:
+	if _gap > 2.5 or lane.length - along < 24.0 or (_detour != 0.0 and along - _detour_from < 22.0):
+		return
+	if not traffic.is_abandoned(global_position + global_basis.z * 5.0):
+		return
+	_detour_from = along
+	for side: float in [-2.7, 2.7]:
+		_detour = side
+		if _look_ahead() > 9.0:
+			return
+	_detour = 0.0
 
 
 ## Both axles stay on the road, so the car turns like a real one.
@@ -171,6 +228,9 @@ func _place() -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, _heading), (front + back) / 2.0)
 	var ahead := _get_point(_axle + 1.5) - front
 	var steer := clampf(angle_difference(_heading, atan2(ahead.x, ahead.z)) * 1.6, -0.6, 0.6)
+	if is_bike():
+		_bike.steering.rotation.y = lerp_angle(_bike.steering.rotation.y, steer * 0.7, 0.2)
+		return
 	for i in 2:
 		_wheels[i].rotation.y = lerp_angle(_wheels[i].rotation.y, steer, 0.2)
 
@@ -210,7 +270,82 @@ func _honk_if_stuck(delta: float) -> void:
 		get_tree().call_group("crowd", "hear_horn", global_position)
 
 
+func is_bike() -> bool:
+	return type in Bike.TYPES
+
+
+## Leans into corners, turns the pedals, and puts a foot down at a red light.
+func _ride(delta: float) -> void:
+	var turning := angle_difference(_last_heading, _heading) / maxf(delta, 0.001)
+	_last_heading = _heading
+	var lean := clampf(-atan(speed * turning / 9.8), -0.6, 0.6) if speed > 0.5 else -0.09
+	_look.rotation.z = lerpf(_look.rotation.z, lean, 1.0 - exp(-6.0 * delta))
+	var roll := speed * delta / _wheel_size
+	_bike.front_wheel.rotate_x(roll)
+	_bike.back_wheel.rotate_x(roll)
+	if type == "bicycle" and speed > 0.3:
+		_bike.crank.rotate_x(roll * 0.42)
+		for pedal: Node3D in [_bike.left_pedal, _bike.right_pedal]:
+			pedal.global_basis = _look.global_basis
+	var foot_down := speed < 0.3
+	if _driver.visible and foot_down != _driver.get_meta("foot_down", false):
+		_driver.set_meta("foot_down", foot_down)
+		if foot_down:
+			_driver.hands.hold("left_foot", self, Vector3(0.34, 0.09, _driver.position.z + 0.16))
+		else:
+			_driver.hands.hold("left_foot", _bike.left_pedal, Vector3(0, 0.10, -0.07))
+
+
 # ---------- The look ----------
+
+func _build_bike() -> void:
+	var settings: Dictionary = Bike.TYPES[type]
+	_axle = settings.axle
+	_wheel_size = settings.wheel
+	_look = Node3D.new()
+	add_child(_look)
+	_bike = BikeParts.make(type, paint)
+	_look.add_child(_bike.frame)
+	_brake_lights = _bike.brake_light if _bike.has("brake_light") else Node3D.new()
+	_headlight = _bike.light
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.6, 1.5, 1.8)
+	var collision := CollisionShape3D.new()
+	collision.shape = box
+	collision.position.y = 0.85
+	add_child(collision)
+	_add_driver(_look, settings.seat)
+	_driver.hands.bend = settings.bend
+	for limb: Array in [["left_hand", "left_grip", Vector3.ZERO], ["right_hand", "right_grip", Vector3.ZERO],
+			["left_foot", "left_pedal", Vector3(0, 0.10, -0.07)], ["right_foot", "right_pedal", Vector3(0, 0.10, -0.07)]]:
+		_driver.hands.hold(limb[0], _bike[limb[1]], limb[2])
+	_add_engine()
+	_engine.unit_size = 5.0
+	if type == "bicycle":
+		_engine.stop()
+
+
+func _add_driver(parent: Node3D, where: Vector3) -> void:
+	who = Looks.ALL.pick_random()
+	_driver = CharacterModel.new()
+	_driver.person = load(CharacterModel.FOLDER + who.file + ".glb")
+	_driver.is_woman = who.file.contains("female")
+	_driver.rotation.y = PI
+	_driver.position = where
+	parent.add_child(_driver)
+	_driver.show_move("sit")
+
+
+func _add_engine() -> void:
+	_engine = AudioStreamPlayer3D.new()
+	_engine.stream = Sounds.get_loop("engine")
+	_engine.bus = &"Outdoors"
+	_engine.unit_size = 4.0
+	_engine.max_distance = 38.0
+	_engine.max_db = -6.0
+	add_child(_engine)
+	_engine.play(randf() * 2.0)
+
 
 func _build() -> void:
 	var shape: Dictionary = CarShape.TYPES[type]
@@ -260,40 +395,28 @@ func _build() -> void:
 	collision.position.y = 0.85 + lift
 	add_child(collision)
 
-	who = Looks.ALL.pick_random()
-	_driver = CharacterModel.new()
-	_driver.person = load(CharacterModel.FOLDER + who.file + ".glb")
-	_driver.is_woman = who.file.contains("female")
-	_driver.rotation.y = PI
-	_driver.position = Vector3(0.38, -0.14 + lift, -0.12)
-	add_child(_driver)
-	_driver.show_move("sit")
+	_add_driver(self, Vector3(0.38, -0.14 + lift, -0.12))
 	var up := Vector3.UP * lift
 	_driver.hands.hold("left_hand", self, Vector3(0.56, 0.87, 0.36) + up)
 	_driver.hands.hold("right_hand", self, Vector3(0.20, 0.87, 0.36) + up)
 
-	_engine = AudioStreamPlayer3D.new()
-	_engine.stream = Sounds.get_loop("engine")
-	_engine.bus = &"Outdoors"
-	_engine.unit_size = 4.0
-	_engine.max_distance = 38.0
-	_engine.max_db = -6.0
-	add_child(_engine)
-	_engine.play(randf() * 2.0)
+	_add_engine()
 
 
 ## Ten times a second is plenty for these.
 func _update_details() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var distance := global_position.distance_to(player.global_position)
-	var is_close := distance < CLOSE
+	var is_close := distance < (CLOSE if not is_bike() else 75.0) # A bike without a rider looks odd.
 	if _driver.visible != is_close:
 		_driver.visible = is_close
 		_driver.process_mode = Node.PROCESS_MODE_INHERIT if is_close else Node.PROCESS_MODE_DISABLED
 	_headlight.visible = distance < 60.0 and DayTime.is_dim(self)
-	_engine.pitch_scale = 0.62 + clampf(speed / 12.0, 0.0, 1.0) * 0.65
+	_engine.pitch_scale = (1.0 if is_bike() else 0.62) + clampf(speed / 12.0, 0.0, 1.0) * 0.65
 	_engine.volume_db = -20.0 + clampf(speed / 9.0, 0.0, 1.0) * 7.0
 	var blinks := fposmod(Time.get_ticks_msec() / 1000.0, 0.8) < 0.4
 	var is_near_turn := turn != null and absf(turn.angle) > 0.45 and (is_turning or lane.length - along < 28.0)
+	if _indicators.is_empty():
+		return
 	_indicators[0].visible = is_near_turn and turn.angle > 0.0 and blinks
 	_indicators[1].visible = is_near_turn and turn.angle < 0.0 and blinks

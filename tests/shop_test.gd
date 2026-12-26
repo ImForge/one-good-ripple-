@@ -203,7 +203,7 @@ func _test_borrowing() -> void:
 		if _player.vehicle == null:
 			handle.use(_player)
 	await _wait(1.8)
-	_check("and drive away", _player.vehicle is Car and _player.vehicle.is_driven())
+	_check("and drive away", _player.vehicle != null and _player.vehicle.is_driven())
 	Input.action_press("move_forward")
 	await _wait(1.5)
 	Input.action_release("move_forward")

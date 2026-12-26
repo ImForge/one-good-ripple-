@@ -11,15 +11,17 @@ const GREEN := 13.0
 const YELLOW := 4.0
 const ALL_RED := 2.0
 const CLOSEST := 40.0          ## Never appears closer than this...
-const FARTHEST := 160.0
-const GONE := 190.0
-const HIDDEN := 115.0          ## ...nor in view, unless it is this far away.
+const FARTHEST := 125.0
+const GONE := 150.0
+const HIDDEN := 95.0          ## ...nor in view, unless it is this far away.
 const APART := 13.0
+const TO_CROSS := 9.0          ## Seconds people need to get to the other side.
+const PASSES_BY := 60.0        ## Streets this close to you get most of the cars.
 
 enum Light { GREEN, YELLOW, RED }
 
 ## How many cars drive around you, for low, medium and high graphics.
-@export var amounts: Array[int] = [6, 11, 18]
+@export var amounts: Array[int] = [10, 18, 28]
 
 ## A piece of street from one crossing to the next.
 class Lane:
@@ -42,6 +44,7 @@ class Crossing:
 	var has_lights := false
 	var offset := 0.0
 	var inside: Array[TrafficCar] = []
+	var middle := Vector3.ZERO
 
 var lanes: Array[Lane] = []
 var crossings: Array[Crossing] = []
@@ -83,7 +86,10 @@ func _physics_process(delta: float) -> void:
 			if cars.size() < wanted:
 				_add_somewhere(true)
 	elif cars.size() < wanted:
-		_add_somewhere(false)
+		if randf() < 0.75:
+			_add_on_the_way()
+		else:
+			_add_somewhere(false)
 
 
 ## What a car at the end of this lane sees.
@@ -93,6 +99,27 @@ func get_light(lane: Lane) -> Light:
 	var half := GREEN + YELLOW + ALL_RED
 	var time := fposmod(clock + crossings[lane.to].offset - (half if lane.is_second else 0.0), half * 2.0)
 	return Light.GREEN if time < GREEN else Light.YELLOW if time < GREEN + YELLOW else Light.RED
+
+
+## How much longer a lane has a red light. 0 when it is green or yellow.
+func get_seconds_of_red(lane: Lane) -> float:
+	var half := GREEN + YELLOW + ALL_RED
+	var time := fposmod(clock + crossings[lane.to].offset - (half if lane.is_second else 0.0), half * 2.0)
+	return half * 2.0 - time if time >= GREEN + YELLOW else 0.0
+
+
+## May somebody at this curb cross the street in this direction? Only while the cars
+## that would come at them have a red light. Streets without lights are always fine:
+## cars brake there.
+func may_walk(spot: Vector3, direction: Vector3) -> bool:
+	for i in crossings.size():
+		if not crossings[i].has_lights or crossings[i].middle.distance_to(spot) > 17.0:
+			continue
+		for lane in lanes:
+			if lane.to == i and absf(_get_end_direction(lane).dot(direction)) < 0.7 and get_seconds_of_red(lane) < TO_CROSS:
+				return false
+		return true
+	return true
 
 
 ## True when a car may leave its lane and drive through the crossing.
@@ -131,9 +158,14 @@ func add(lane: Lane, along: float) -> TrafficCar:
 
 
 ## Swaps a car in traffic for a real one that you can drive.
-func hand_over(car: TrafficCar) -> Car:
-	var real := Car.new()
-	real.setup(car.paint, car.type, car.is_taxi)
+func hand_over(car: TrafficCar) -> Vehicle:
+	var real: Vehicle
+	if car.is_bike():
+		real = Bike.new()
+		(real as Bike).setup(car.type, car.paint)
+	else:
+		real = Car.new()
+		(real as Car).setup(car.paint, car.type, car.is_taxi)
 	real.fuel = randf_range(0.3, 0.95)
 	real.transform = car.global_transform.translated_local(Vector3.UP * 0.05)
 	remove(car)
@@ -157,12 +189,14 @@ func get_obstacles(car: TrafficCar, reach: float) -> Array[Array]:
 	var middle := car.global_position
 	for other in cars:
 		if other != car and other.global_position.distance_squared_to(middle) < limit:
-			for z: float in [-1.4, 0.0, 1.4]:
-				found.append([other.global_position + other.global_basis.z * z, 1.0])
+			for z: float in ([-0.6, 0.0, 0.6] if other.is_bike() else [-1.4, 0.0, 1.4]):
+				found.append([other.global_position + other.global_basis.z * z, 0.4 if other.is_bike() else 1.0])
 	for vehicle: Node3D in get_tree().get_nodes_in_group(Vehicle.GROUP):
 		if vehicle.global_position.distance_squared_to(middle) < limit:
-			for z: float in [-1.4, 0.0, 1.4]:
-				found.append([vehicle.global_position + vehicle.global_basis.z * z, 1.0])
+			# A bicycle at the curb is a lot smaller than a car.
+			var is_bike := vehicle is Bike
+			for z: float in ([-0.6, 0.0, 0.6] if is_bike else [-1.4, 0.0, 1.4]):
+				found.append([vehicle.global_position + vehicle.global_basis.z * z, 0.3 if is_bike else 1.0])
 	if _player.vehicle == null and _player.global_position.distance_squared_to(middle) < limit:
 		found.append([_player.global_position, 0.45])
 	if is_instance_valid(_crowd):
@@ -189,6 +223,14 @@ func warn_people(car: TrafficCar) -> void:
 			person.jump_aside(car.global_basis.x * side, 1.9 - absf(spot.x))
 
 
+## Is something standing here that will not drive on by itself?
+func is_abandoned(spot: Vector3) -> bool:
+	for vehicle: Vehicle in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		if vehicle.driver == null and vehicle.linear_velocity.length() < 0.3 and vehicle.global_position.distance_to(spot) < 5.5:
+			return true
+	return false
+
+
 func _add_somewhere(at_start: bool) -> void:
 	var lane: Lane = lanes.pick_random()
 	var along := randf_range(4.0, maxf(lane.length - 6.0, 4.0))
@@ -198,6 +240,40 @@ func _add_somewhere(at_start: bool) -> void:
 		return
 	if at_start or not _is_seen(spot):
 		add(lane, along)
+
+
+## Starts a car out of sight, on streets that lead past you. Without this, most cars
+## would drive somewhere else, and the street you stand in would stay empty.
+func _add_on_the_way() -> void:
+	var here := _player.global_position
+	var near := lanes.filter(func(lane: Lane) -> bool: return _get_distance(lane, here) < PASSES_BY)
+	if near.is_empty():
+		_add_somewhere(false)
+		return
+	for attempt in 6:
+		var route: Array[Lane] = [near.pick_random()]
+		for step in 4:
+			var lane := route[0]
+			var along := randf_range(3.0, maxf(lane.length - 8.0, 3.0))
+			var spot := TrafficCar.read_path(lane.points, along)
+			var distance := spot.distance_to(here)
+			if distance > CLOSEST and distance < FARTHEST and not _is_seen(spot):
+				var car := add(lane, along)
+				if car:
+					route.remove_at(0)
+					car.follow(route)
+					return
+			var before := lanes.filter(func(other: Lane) -> bool: return other not in route and other.ways.any(func(turn: Turn) -> bool: return turn.next == lane))
+			if before.is_empty():
+				break
+			route.push_front(before.pick_random())
+
+
+func _get_distance(lane: Lane, spot: Vector3) -> float:
+	var best := INF
+	for i in range(1, lane.points.size()):
+		best = minf(best, Geometry3D.get_closest_point_to_segment(spot, lane.points[i - 1], lane.points[i]).distance_to(spot))
+	return best
 
 
 func _is_seen(spot: Vector3) -> bool:
@@ -223,6 +299,15 @@ func _read_lanes(city: Dictionary) -> void:
 			lane.points.append(Vector3(data.points[i], 0.0, data.points[i + 1]))
 		lane.length = _measure(lane.points)
 		lanes.append(lane)
+	for i in crossings.size():
+		var ends := PackedVector3Array()
+		for lane in lanes:
+			if lane.to == i:
+				ends.append(lane.points[-1])
+			if lane.from == i:
+				ends.append(lane.points[0])
+		for end in ends:
+			crossings[i].middle += end / ends.size()
 	var first_way := {}
 	for i in lanes.size():
 		var lane := lanes[i]

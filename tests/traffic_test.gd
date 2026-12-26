@@ -24,6 +24,8 @@ func _ready() -> void:
 	var stuck_lanes := _traffic.lanes.filter(func(lane: Traffic.Lane) -> bool: return lane.length < 4.0)
 	_check("every lane is long enough", stuck_lanes.is_empty())
 	await _watch_traffic()
+	await _test_busy_street()
+	await _test_abandoned_car()
 	await _test_player()
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -75,6 +77,41 @@ func _watch_traffic() -> void:
 	_check("nobody drives through people", hits.size() <= 1, hits.values())
 	_check("no jumping", jumps == 0, jumps)
 	_check("no endless jam", longest_wait < 75.0, longest_wait)
+
+
+## Traffic you never see is no traffic.
+func _test_busy_street() -> void:
+	_player.global_position = Vector3(-100.2, 0.3, 42.6)
+	await _wait(20.0)
+	var seen := {}
+	for second in 60:
+		await _wait(1.0)
+		for car in _traffic.cars:
+			if car.global_position.distance_to(_player.global_position) < 35.0:
+				seen[car] = true
+	_check("cars pass by you", seen.size() >= 6, seen.size())
+
+
+## Somebody left a car in the middle of the road. Life goes on around it.
+func _test_abandoned_car() -> void:
+	var wide := _traffic.lanes.filter(func(lane: Traffic.Lane) -> bool: return lane.length > 90.0)
+	var passed := false
+	for lane: Traffic.Lane in wide:
+		_player.global_position = TrafficCar.read_path(lane.points, 45.0) + Vector3(14.0, 0.3, 14.0)
+		await _wait(1.0)
+		var spot := TrafficCar.read_path(lane.points, 40.0)
+		var way := TrafficCar.read_path(lane.points, 41.0) - spot
+		var left := Car.new()
+		left.setup(Color.RED, "sedan")
+		left.transform = Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), spot + Vector3.UP * 0.1)
+		_traffic.get_parent().add_child(left)
+		var car := _traffic.add(lane, 10.0)
+		await _wait(28.0)
+		passed = is_instance_valid(car) and (car == null or car.lane != lane or car.along > 52.0) and car != null
+		left.queue_free()
+		if passed:
+			break
+	_check("drivers go around an abandoned car", passed)
 
 
 ## A car has to stop for you.

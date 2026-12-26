@@ -14,11 +14,11 @@ var _said_no := false
 
 func _ready() -> void:
 	super()
-	focus = Vector3(0.95, 0.95, 0.0)
+	focus = Vector3(0.35 if car.is_bike() else 0.95, 0.95, 0.0)
 
 
 func get_prompt() -> String:
-	return "Take the car anyway" if _said_no else "Ask to borrow this %s" % ("taxi" if car.is_taxi else "car")
+	return "Take it anyway" if _said_no else "Ask to borrow this %s" % ("taxi" if car.is_taxi else car.type if car.is_bike() else "car")
 
 
 func can_use(player: Player) -> bool:
@@ -39,7 +39,7 @@ func use(player: Player) -> void:
 	if _said_no:
 		owner_person.get_model().show_move("annoyed")
 		if life:
-			life.lose_ripple("That car belonged to someone.")
+			life.lose_ripple("That belonged to someone.")
 	car.traffic.hand_over(car).enter(player)
 
 
