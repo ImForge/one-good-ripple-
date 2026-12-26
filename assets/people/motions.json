@@ -1,0 +1,122 @@
+{
+	"f": {
+		"cower": {},
+		"defend": {},
+		"dribble": {},
+		"fall_back": {},
+		"get_up": {},
+		"guard": {},
+		"jump": {},
+		"kick": {
+			"hit": 0.35
+		},
+		"land": {},
+		"leap": {},
+		"lie": {},
+		"lift": {},
+		"pace_dribble": {
+			"seconds": 1.125,
+			"stride": 1.25
+		},
+		"pace_drunk": {
+			"seconds": 1.1,
+			"stride": 0.343
+		},
+		"pace_jog": {
+			"seconds": 0.805,
+			"stride": 2.005
+		},
+		"pace_run": {
+			"seconds": 0.75,
+			"stride": 2.233
+		},
+		"pace_sneak": {
+			"seconds": 1.283,
+			"stride": 1.026
+		},
+		"pace_sprint": {
+			"seconds": 0.75,
+			"stride": 2.902
+		},
+		"pace_walk": {
+			"seconds": 1.242,
+			"stride": 1.057
+		},
+		"punch_heavy": {
+			"hit": 0.4
+		},
+		"punch_left": {
+			"hit": 0.28
+		},
+		"punch_right": {
+			"hit": 0.28
+		},
+		"shoot": {
+			"hit": 1.2
+		},
+		"stop": {},
+		"throw_ball": {
+			"hit": 0.75
+		}
+	},
+	"m": {
+		"cower": {},
+		"defend": {},
+		"dribble": {},
+		"fall_back": {},
+		"get_up": {},
+		"guard": {},
+		"jump": {},
+		"kick": {
+			"hit": 0.35
+		},
+		"land": {},
+		"leap": {},
+		"lie": {},
+		"lift": {},
+		"pace_dribble": {
+			"seconds": 1.125,
+			"stride": 1.204
+		},
+		"pace_drunk": {
+			"seconds": 1.1,
+			"stride": 0.331
+		},
+		"pace_jog": {
+			"seconds": 0.805,
+			"stride": 1.932
+		},
+		"pace_run": {
+			"seconds": 0.75,
+			"stride": 2.151
+		},
+		"pace_sneak": {
+			"seconds": 1.283,
+			"stride": 0.988
+		},
+		"pace_sprint": {
+			"seconds": 0.75,
+			"stride": 2.797
+		},
+		"pace_walk": {
+			"seconds": 1.242,
+			"stride": 1.018
+		},
+		"punch_heavy": {
+			"hit": 0.4
+		},
+		"punch_left": {
+			"hit": 0.28
+		},
+		"punch_right": {
+			"hit": 0.28
+		},
+		"shoot": {
+			"hit": 1.2
+		},
+		"stop": {},
+		"throw_ball": {
+			"hit": 0.75
+		}
+	}
+}

@@ -26,6 +26,9 @@ var yaw := 0.0                 ## Left/right angle, in radians.
 var pitch := deg_to_rad(-15.0) ## Up/down angle, in radians.
 
 var _current_distance := 0.0
+var _shake := 0.0
+var _lower := 0.0              ## Meters, while you crouch.
+var _lower_goal := 0.0
 var _vehicle: Vehicle
 var _since_mouse := INF
 var _body_is_hidden := false
@@ -76,6 +79,15 @@ func follow_vehicle(vehicle: Vehicle) -> void:
 	_query.exclude = [target.get_rid(), vehicle.get_rid()] if vehicle else [target.get_rid()]
 
 
+## Something hit hard, close by. "strength" is about how far the view jumps, in meters.
+func shake(strength: float) -> void:
+	_shake = maxf(_shake, strength)
+
+
+func lower(meters: float) -> void:
+	_lower_goal = meters
+
+
 func _swing_behind(delta: float) -> void:
 	_since_mouse += delta
 	var speed := _vehicle.get_forward_speed()
@@ -91,7 +103,8 @@ func _swing_behind(delta: float) -> void:
 func _process(delta: float) -> void:
 	# The "interpolated" position is the smoothed one that is drawn on screen.
 	var feet := target.get_global_transform_interpolated().origin
-	var height := head_height
+	_lower = lerpf(_lower, _lower_goal, 1.0 - exp(-10.0 * delta))
+	var height := head_height - _lower
 	if _vehicle:
 		_swing_behind(delta)
 		height = _vehicle.eye_height if first_person else _vehicle.camera_height
@@ -107,7 +120,9 @@ func _process(delta: float) -> void:
 		var blend := 1.0 - exp(-return_speed * delta)
 		_current_distance = lerpf(_current_distance, free_distance, blend)
 
-	_camera.position = Vector3(0.0, 0.0, _current_distance)
+	_shake = move_toward(_shake, 0.0, delta * 0.35)
+	var wobble := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * _shake
+	_camera.position = Vector3(0.0, 0.0, _current_distance) + wobble
 	var hide := _current_distance <= HIDE_BODY_DISTANCE
 	if hide != _body_is_hidden:
 		_body_is_hidden = hide

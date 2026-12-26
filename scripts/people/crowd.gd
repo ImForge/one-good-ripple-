@@ -185,6 +185,29 @@ func find_free_bench(near: Vector3, farthest: float) -> Transform3D:
 	return best
 
 
+func leave_bench(person: Person) -> void:
+	_taken.erase(person)
+
+
+## A fight, or something as scary. Some run, some film it, and some just stare.
+func alarm(where: Vector3, victim: Person = null) -> void:
+	for person in people:
+		var distance := person.position.distance_to(where)
+		if person == victim or person.act or distance > 13.0 or person.panic > 0.0:
+			continue
+		if person.state not in [Person.State.WALKING, Person.State.RESTING, Person.State.STANDING, Person.State.SITTING]:
+			continue
+		var luck := randf()
+		if luck < 0.5 or distance < 3.0:
+			person.run_away(where)
+			if luck < 0.2:
+				person.say_silently(Trouble.SCARED.pick_random())
+		elif luck < 0.8 and person.state != Person.State.SITTING:
+			person.stare(where, 9.0)
+		else:
+			person.look_at_noise(4.0)
+
+
 func is_seen(spot: Vector3) -> bool:
 	if spot.distance_to(player.global_position) > ALWAYS_HIDDEN:
 		return false

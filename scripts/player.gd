@@ -45,6 +45,14 @@ var station: Station
 ## The other way around, our body would sweep through the vehicle and kick it away.
 var _frames_to_solid := 0
 
+## Down on the ground, or getting back up. You can't do anything then.
+var is_down := false
+var is_crouching := false
+## Set while you carry someone or something heavy. 1 is no burden at all.
+var burden := 1.0
+
+var _lean := Vector2.ZERO
+var _velocity_before := Vector3.ZERO
 var _performing := ""          ## A movement like dancing, until you walk away.
 var _perform_left := 0.0
 
@@ -55,6 +63,7 @@ var _start_transform: Transform3D
 @onready var _camera_rig: CameraRig = $CameraRig
 @onready var _model: CharacterModel = $Model
 @onready var _shape: CollisionShape3D = $CollisionShape3D
+@onready var fighter: Fighter = $Fighter
 
 
 func _ready() -> void:
@@ -77,8 +86,11 @@ func _physics_process(delta: float) -> void:
 		_shape.disabled = false
 	_update_jump_timers(delta)
 	_apply_gravity(delta)
-	_try_jump()
+	if not is_down:
+		_try_jump()
+		_update_crouch()
 	_apply_walking(delta)
+	_lean_into_it(delta)
 
 	# Moves the body by "velocity" and slides along anything it hits.
 	var was_in_air := not is_on_floor()
@@ -88,16 +100,45 @@ func _physics_process(delta: float) -> void:
 	_push_things(speed_before)
 	if was_in_air and is_on_floor() and fall_speed > 2.0:
 		_play_step(2.0)
+		_camera_rig.shake(clampf(fall_speed * 0.004, 0.0, 0.08))
 
 	_perform_left -= delta
 	if _perform_left > 0.0 and is_on_floor() and get_ground_speed() < 0.3:
 		_model.show_move(_performing)
-	else:
+	elif not is_down:
 		_perform_left = 0.0
+		_model.is_sneaking = is_crouching
 		_model.animate(get_ground_speed(), is_on_floor(), delta)
 
 	if global_position.y < FALL_LIMIT:
 		respawn()
+
+
+## A body leans forward when it speeds up, back when it brakes, and into every turn.
+func _lean_into_it(delta: float) -> void:
+	var change := (velocity - _velocity_before) / delta
+	_velocity_before = velocity
+	var goal := Vector2.ZERO
+	if is_on_floor() and not is_down and not _model.is_doing():
+		change = change.limit_length(24.0).rotated(Vector3.UP, -_model.rotation.y)
+		goal = Vector2(-change.z * 0.006, change.x * 0.010)
+		goal.x += clampf((get_ground_speed() - 3.0) * 0.02, 0.0, 0.07)
+	_lean = _lean.lerp(goal, 1.0 - exp(-8.0 * delta))
+	_model.lean = _lean
+
+
+## C makes you small. You only stand up again where there is room for your head.
+func _update_crouch() -> void:
+	var wants := Input.is_action_pressed("crouch") and burden == 1.0
+	if wants == is_crouching:
+		return
+	if not wants and test_move(global_transform, Vector3.UP * 0.6):
+		return
+	is_crouching = wants
+	var body := _shape.shape as CapsuleShape3D
+	body.height = 1.2 if wants else 1.8
+	_shape.position.y = body.height / 2.0
+	_camera_rig.lower(0.45 if wants else 0.0)
 
 
 ## Dances, waves or claps, facing this way, until it is over or you walk away.
@@ -177,6 +218,8 @@ func leave_station(where: Vector3, facing: float) -> void:
 
 ## Sits down behind the wheel.
 func board(new_vehicle: Vehicle) -> void:
+	_model.stop_doing()
+	_model.lean = Vector2.ZERO
 	vehicle = new_vehicle
 	collision_layer = 0
 	_shape.disabled = true
@@ -244,10 +287,11 @@ func _apply_gravity(delta: float) -> void:
 
 func _try_jump() -> void:
 	var wants_jump := _time_since_jump_press <= jump_buffer_time
-	var can_jump := _time_since_ground <= coyote_time
+	var can_jump := _time_since_ground <= coyote_time and burden == 1.0 and not fighter.is_striking()
 	if wants_jump and can_jump:
 		# School physics: v² = 2gh gives the launch speed for a chosen height.
 		velocity.y = sqrt(2.0 * rise_gravity * jump_height)
+		_model.jump(get_ground_speed())
 		# Use both timers up, so one press gives exactly one jump.
 		_time_since_jump_press = INF
 		_time_since_ground = INF
@@ -257,11 +301,18 @@ func _apply_walking(delta: float) -> void:
 	# x is left/right, y is forward/back. Diagonals are kept at length 1,
 	# so walking diagonally is not faster.
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if is_down or fighter.is_striking():
+		input = Vector2.ZERO
 
 	# Turn the input by the camera's angle, so "forward" means "away from the camera".
 	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _camera_rig.yaw)
 
 	var top_speed := run_speed if Input.is_action_pressed("run") else walk_speed
+	if is_crouching:
+		top_speed = 1.3
+	elif fighter.is_guarding():
+		top_speed = 1.4
+	top_speed *= burden
 	if in_water:
 		top_speed *= water_speed
 	var target := direction * top_speed
@@ -272,7 +323,7 @@ func _apply_walking(delta: float) -> void:
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 
-	if direction.length() > 0.1:
+	if direction.length() > 0.1 and not fighter.is_guarding():
 		# In Godot, "forward" is -Z, which is why both values are negated.
 		var target_angle := atan2(-direction.x, -direction.z)
 		var blend := 1.0 - exp(-turn_speed * delta)

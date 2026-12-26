@@ -19,6 +19,8 @@ const THUMB_BEND := deg_to_rad(22.0)
 ## Leans the upper body forward, in radians. The head stays up.
 var bend := 0.0
 
+## A hit throws the upper body around for a moment. x bends it back, y twists it.
+var _flinch := Vector2.ZERO
 var _holds := {}
 
 
@@ -30,7 +32,12 @@ func hold(limb: String, thing: Node3D, where: Vector3, strength := 1.0, knee := 
 
 
 func is_busy() -> bool:
-	return bend != 0.0 or not _holds.is_empty()
+	return bend != 0.0 or _flinch != Vector2.ZERO or not _holds.is_empty()
+
+
+func flinch(back: float, twist: float) -> void:
+	_flinch = Vector2(back, twist)
+	active = true
 
 
 func let_go(limb := "") -> void:
@@ -40,12 +47,19 @@ func let_go(limb := "") -> void:
 		_holds.erase(limb)
 
 
-func _process_modification_with_delta(_delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
 	if bend != 0.0:
 		_turn(skeleton, "Bip01 Spine", bend * 0.6)
 		_turn(skeleton, "Bip01 Spine2", bend * 0.4)
 		_turn(skeleton, "Bip01 Neck", -bend * 0.8)
+	if _flinch != Vector2.ZERO:
+		_turn(skeleton, "Bip01 Spine1", -_flinch.x * 0.5, _flinch.y * 0.5)
+		_turn(skeleton, "Bip01 Spine2", -_flinch.x * 0.3, _flinch.y * 0.3)
+		_turn(skeleton, "Bip01 Head", -_flinch.x * 0.7, _flinch.y * 0.7)
+		_flinch = _flinch.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
+		if _flinch.length() < 0.01:
+			_flinch = Vector2.ZERO
 	for limb: String in _holds:
 		if not is_instance_valid(_holds[limb][0]) or not (_holds[limb][0] as Node3D).is_inside_tree():
 			continue
@@ -89,11 +103,11 @@ func _aim(skeleton: Skeleton3D, bone: int, from: Vector3, to: Vector3) -> void:
 
 
 ## People face +Z in their own skeleton, so turning around X bends them forward.
-func _turn(skeleton: Skeleton3D, bone_name: String, angle: float) -> void:
+func _turn(skeleton: Skeleton3D, bone_name: String, angle: float, twist := 0.0) -> void:
 	var bone := skeleton.find_bone(bone_name)
 	var pose := skeleton.get_bone_global_pose(bone)
 	var spot := pose.origin
-	pose.basis = Basis(Vector3.RIGHT, angle) * pose.basis
+	pose.basis = Basis(Vector3.UP, twist) * Basis(Vector3.RIGHT, angle) * pose.basis
 	pose.origin = spot
 	skeleton.set_bone_global_pose(bone, pose)
 

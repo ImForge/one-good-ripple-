@@ -5,7 +5,7 @@ extends AnimatableBody3D
 ##
 ## crowd.gd decides who exists. This script decides what each one does.
 
-enum State { WALKING, RESTING, SITTING, STANDING, TALKING, BUMPED, TRAINING }
+enum State { WALKING, RESTING, SITTING, STANDING, TALKING, BUMPED, TRAINING, TROUBLE }
 
 const PERSONAL_SPACE := 1.5
 const TURN_SPEED := 7.0
@@ -20,6 +20,11 @@ var _ground := 0.0             ## How high the street is where they walk.
 
 ## The scene from scripts/life this person plays a part in, or null.
 var act: Act
+
+## What happens to them in a fight. Only made for those who need it.
+var trouble: Trouble
+## Seconds they keep running from something scary.
+var panic := 0.0
 
 var _walkways: Walkways
 var _crowd: Crowd
@@ -128,6 +133,8 @@ func start_sitting(bench: Transform3D) -> void:
 
 ## Stays in one place and keeps doing one of these moves, like chatting or clapping.
 func start_standing(where: Vector3, facing: float, moves: Array) -> void:
+	if state == State.TROUBLE:
+		return
 	state = State.STANDING
 	position = where
 	_facing = facing
@@ -199,6 +206,10 @@ func say_silently(text: String) -> float:
 
 func _physics_process(delta: float) -> void:
 	_notice_player()
+	if panic > 0.0:
+		panic -= delta
+		if panic <= 0.0 and state != State.TROUBLE:
+			walk_speed = randf_range(1.2, 1.7)
 	_time_left -= delta
 	_speech_left -= delta
 	if _speech.visible and _speech_left <= 0.0:
@@ -225,6 +236,8 @@ func _physics_process(delta: float) -> void:
 			_face(_crowd.player.global_position, delta)
 			if _time_left <= 0.0:
 				_stop_talking()
+		State.TROUBLE:
+			trouble.update(delta)
 		State.BUMPED:
 			# They stumble a little in the direction they were pushed.
 			position += velocity * delta
@@ -240,6 +253,8 @@ func _physics_process(delta: float) -> void:
 # ---------- Walking ----------
 
 func _choose_destination() -> void:
+	if state == State.TROUBLE:
+		return
 	state = State.WALKING
 	_ground = position.y
 	var goal := _goal if _goal.is_finite() else _walkways.find_spot(position, 30.0, 140.0)
@@ -263,6 +278,9 @@ func _rest() -> void:
 
 
 func _walk(delta: float) -> void:
+	if _next >= _path.size():
+		_rest()
+		return
 	var offset := _path[_next] - position
 	offset.y = 0.0
 	if offset.length() < 0.35:
@@ -342,7 +360,7 @@ func _notice_player() -> void:
 
 
 func can_talk() -> bool:
-	return state in [State.WALKING, State.RESTING, State.SITTING, State.STANDING]
+	return state in [State.WALKING, State.RESTING, State.SITTING, State.STANDING] and panic <= 0.0
 
 
 func talk() -> void:
@@ -366,7 +384,7 @@ func _stop_talking() -> void:
 
 ## Someone ran into them. "push" is how fast and which way.
 func bump(push: Vector3) -> void:
-	if state in [State.BUMPED, State.SITTING, State.TRAINING]:
+	if state in [State.BUMPED, State.SITTING, State.TRAINING, State.TROUBLE]:
 		return
 	_was_standing = state == State.STANDING or (state == State.TALKING and _before_talking == State.STANDING)
 	state = State.BUMPED
@@ -377,20 +395,62 @@ func bump(push: Vector3) -> void:
 	_model.show_move("annoyed")
 
 
+## Someone hits them. "push" is which way and how hard it shoves them.
+func hit(damage: float, push: Vector3, culprit: Node3D) -> void:
+	get_trouble().take_hit(damage, push, culprit)
+
+
+func get_trouble() -> Trouble:
+	if trouble == null:
+		trouble = Trouble.new(self)
+	return trouble
+
+
+## Runs away from somewhere, as far as the sidewalks go.
+func run_away(from: Vector3, seconds := 9.0) -> void:
+	if state in [State.TROUBLE, State.TRAINING]:
+		return
+	_crowd.leave_bench(self)
+	panic = seconds * randf_range(0.8, 1.3)
+	walk_speed = randf_range(3.6, 5.0)
+	_look_at = null
+	var best := Vector3.INF
+	var farthest := -INF
+	for i in 5:
+		var spot := _walkways.find_spot(position, 25.0, 80.0)
+		if not spot.is_finite():
+			continue
+		# Far from the danger, and not past it.
+		var score := spot.distance_to(from) + (spot - position).normalized().dot((position - from).normalized()) * 30.0
+		if score > farthest:
+			farthest = score
+			best = spot
+	_goal = best
+	_on_arrival = Callable()
+	_choose_destination()
+
+
 ## Out of the way of a car, quickly, with a shout.
 func jump_aside(way: Vector3, distance: float) -> void:
-	if state == State.SITTING:
+	if state in [State.SITTING, State.TROUBLE]:
 		return
 	if state != State.BUMPED:
 		_was_standing = state == State.STANDING or (state == State.TALKING and _before_talking == State.STANDING)
 		if not is_speaking():
 			_say("complaints")
-		_model.show_move("sprint", 1.2)
+		_model.show_move("pace_sprint", 1.8)
 	state = State.BUMPED
 	_time_left = 1.2
 	velocity = way * clampf(distance * 3.0, 2.0, 5.0)
 	_facing = atan2(-way.x, -way.z)
 	_model.rotation.y = _facing
+
+
+## Stops, turns to something, and films it with a phone.
+func stare(where: Vector3, seconds: float) -> void:
+	var offset := where - position
+	start_standing(position, atan2(-offset.x, -offset.z), ["photo", "photo", "phone", "annoyed"])
+	_leaves_in = seconds * randf_range(0.7, 1.4)
 
 
 func look_at_noise(seconds: float) -> void:

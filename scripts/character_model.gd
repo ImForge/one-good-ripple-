@@ -16,16 +16,21 @@ const FOLDER := "res://assets/people/"
 const BLEND_TIME := 0.25
 ## These play once and stop. All the others repeat.
 const PLAY_ONCE: Array[String] = ["greet", "nod", "shrug"]
+## Faster than this, in meters per second, a walk becomes a run and a run a sprint.
+const RUN_FROM := 2.6
+const SPRINT_FROM := 4.4
 ## Every walk is two steps. The feet land this far into it, measured from the files.
 const FOOT_DOWN: Array[float] = [0.28, 0.79]
-## The part of the sprint where both feet are off the ground. Jumping uses it.
-const IN_THE_AIR := 0.21
 
 ## Which walk this person uses, and what they do when standing still.
 var walk_style := "walk_busy"
 var rest_style := "idle"
 var face: Face
 var hands: Hands
+## How far the whole body leans, in radians: x is forward and y is to the right.
+var lean := Vector2.ZERO
+## Walks low, with bent knees.
+var is_sneaking := false
 
 ## Some movements look silly with empty hands. This appears along with them.
 const THINGS := {
@@ -54,10 +59,18 @@ var _owed := 0.0               ## Animation time not shown yet.
 var _turn_to_animate := 0
 var _frames_to_skip := 1
 var _last_moment := 0.0
+var _last_speed := 0.0
+var _shown_lean := Vector2.ZERO
+var _do_left := 0.0
 var _paces: Dictionary
+var _body: Node3D
+var _doing := ""               ## A move that must finish first, like a punch.
+var _since_sprint := INF       ## Seconds since you were last at full speed.
+var _air_move := ""
 
 static var _libraries := {}
 static var _all_paces := {}
+static var _facts := {}
 
 
 func _ready() -> void:
@@ -65,6 +78,7 @@ func _ready() -> void:
 	# Models from other programs face +Z, but forward is -Z in Godot.
 	body.rotation.y = PI
 	add_child(body)
+	_body = body
 	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		# Lit by both the sun and indoor lamps.
 		mesh.layers = 1 | EnterableBuilding.INDOOR_LAYER
@@ -91,11 +105,18 @@ func _ready() -> void:
 ## see the difference, and skipping frames saves most of the work.
 func _process(delta: float) -> void:
 	_owed += delta
+	if lean != _shown_lean:
+		_shown_lean = lean
+		_body.rotation = Vector3(lean.x, PI, lean.y)
 	_turn_to_animate += 1
 	if _turn_to_animate % 12 == 0:
 		_frames_to_skip = _choose_detail()
 		face.active = _frames_to_skip == 1
 		hands.active = hands.is_busy()
+	if _doing:
+		_do_left -= delta
+		if _do_left <= 0.0:
+			_doing = ""
 	if _turn_to_animate % _frames_to_skip == 0:
 		_player.advance(_owed)
 		_owed = 0.0
@@ -113,27 +134,90 @@ func _choose_detail() -> int:
 	return 1 if distance < 22.0 else 2 if distance < 40.0 else 4
 
 
+## Picks a movement that fits this speed, and plays it exactly that fast.
 func animate(speed: float, on_floor: bool, delta: float) -> void:
-	# Walking down stairs and curbs leaves the floor for a moment. Don't flap.
+	var was_in_air := _air_time
 	_air_time = 0.0 if on_floor else _air_time + delta
-	if _air_time > 0.12:
-		_hang_in_the_air()
+	_since_sprint = 0.0 if speed > SPRINT_FROM else _since_sprint + delta
+	if is_doing():
+		return
+	# Walking down stairs and curbs leaves the floor for a moment. Don't flap.
+	if _air_time > 0.0 and (_air_move or _air_time > 0.12):
+		if _air_move.is_empty():
+			jump(speed)
+		return
+	if _air_move:
+		_air_move = ""
+		if was_in_air > 0.2 and speed < 1.5:
+			do("land", 1.25, 0.06)
+			return
+	if is_sneaking:
+		show_move("pace_sneak", speed / _paces["pace_sneak"])
 	elif speed < 0.15:
 		show_move(rest_style)
-	elif speed < 2.4:
+	elif _since_sprint < 0.35 and speed < 3.2 and _slows_down(speed):
+		do("stop", 1.5, 0.12) # From full speed, it takes a few steps to stand still.
+	elif speed < RUN_FROM:
 		show_move(walk_style, speed / _paces[walk_style])
-	elif speed < 4.4:
-		show_move("run", speed / _paces["run"])
+	elif speed < SPRINT_FROM:
+		show_move("pace_run", speed / _paces["pace_run"])
 	else:
-		show_move("sprint", speed / _paces["sprint"])
+		show_move("pace_sprint", speed / _paces["pace_sprint"])
 	_listen_for_steps()
 
 
+func _slows_down(speed: float) -> bool:
+	var slows := speed < _last_speed - 0.05
+	_last_speed = speed
+	return slows
+
+
 func show_move(move: String, speed := 1.0) -> void:
+	_doing = ""
 	if _player.assigned_animation != move:
+		# Every walk and run puts its feet down at the same part of the movement. So
+		# we go on where the last one was, and no foot ever jumps.
+		var part := -1.0
+		if _paces.has(move) and _paces.has(_player.assigned_animation) and _player.is_playing():
+			part = _player.current_animation_position / _player.current_animation_length
 		_player.play(move, BLEND_TIME)
+		if part >= 0.0:
+			_player.seek(part * _player.current_animation_length)
 		_show_thing(THINGS.get(move, ""))
 	_player.speed_scale = speed
+
+
+## Does one thing from start to finish, like a punch. Walking waits until it is over.
+func do(move: String, speed := 1.0, blend := 0.1) -> void:
+	_player.play(move, blend)
+	_player.seek(0.0)
+	_player.speed_scale = speed
+	_doing = move
+	_do_left = _player.get_animation(move).length / speed
+	_show_thing("")
+
+
+## True while that one thing is not over yet.
+func is_doing(move := "") -> bool:
+	return _doing != "" and (move.is_empty() or move == _doing)
+
+
+func stop_doing() -> void:
+	_doing = ""
+
+
+## Off the ground: straight up when standing, and a leap when running.
+func jump(speed: float) -> void:
+	_air_move = "leap" if speed > RUN_FROM else "jump"
+	_doing = ""
+	_player.play(_air_move, 0.08)
+	_player.speed_scale = 1.15 if _air_move == "leap" else 1.0
+	_show_thing("")
+
+
+## When a punch or kick lands, or a ball leaves the hand, in seconds.
+func get_hit_time(move: String) -> float:
+	return _facts[move].hit
 
 
 ## Seeing through your own eyes hides your body, but a mirror still shows it.
@@ -174,15 +258,6 @@ func get_length(move: String) -> float:
 	return _player.get_animation(move).length
 
 
-## A long stride, frozen in the middle and moving very slowly.
-func _hang_in_the_air() -> void:
-	if _player.assigned_animation != "sprint" or _player.speed_scale > 0.2:
-		_player.play("sprint", 0.15)
-		_show_thing("")
-		_player.seek(_player.current_animation_length * IN_THE_AIR)
-	_player.speed_scale = 0.1
-
-
 func _listen_for_steps() -> void:
 	var move := _player.current_animation
 	if not _paces.has(move):
@@ -200,6 +275,12 @@ func _listen_for_steps() -> void:
 static func _get_paces() -> Dictionary:
 	if _all_paces.is_empty():
 		_all_paces = (load(FOLDER + "paces.json") as JSON).data
+		_facts = (load(FOLDER + "motions.json") as JSON).data.m
+		var motions: Dictionary = (load(FOLDER + "motions.json") as JSON).data
+		for kind: String in motions:
+			for move: String in motions[kind]:
+				if motions[kind][move].has("stride"): # One stride takes one second.
+					_all_paces[kind][move] = motions[kind][move].stride
 	return _all_paces
 
 
@@ -211,5 +292,9 @@ static func _get_library(kind: String) -> AnimationLibrary:
 		for move in library.get_animation_list():
 			library.get_animation(move).loop_mode = Animation.LOOP_NONE if move in PLAY_ONCE else Animation.LOOP_LINEAR
 		scene.free()
+		# Running, jumping, fighting and basketball come from other recordings.
+		var motions := load("%smotions_%s.res" % [FOLDER, kind]) as AnimationLibrary
+		for move in motions.get_animation_list():
+			library.add_animation(move, motions.get_animation(move))
 		_libraries[kind] = library
 	return _libraries[kind]

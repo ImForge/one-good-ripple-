@@ -149,6 +149,12 @@ func make_ripple(why: String) -> void:
 	ripple_made.emit(why)
 
 
+## Hurting people has a price here.
+func lose_ripple(why: String) -> void:
+	ripples = maxi(ripples - 1, 0)
+	ripple_made.emit(why)
+
+
 func is_walkable(spot: Vector3) -> bool:
 	var nearest := _walkways.get_nearest(spot)
 	return Vector2(nearest.x - spot.x, nearest.z - spot.z).length() < 0.12

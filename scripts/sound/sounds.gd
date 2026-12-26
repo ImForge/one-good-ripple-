@@ -13,6 +13,7 @@ const VERSIONS := {
 	"door_open": 1, "door_close": 1, "hit_ball": 1, "hit_box": 1, "hit_body": 1,
 	"horn": 1, "bike_bell": 1, "car_door": 1, "crash": 1, "engine_start": 1, "shutter": 3,
 	"bark": 4, "wings": 1, "weights": 1, "cheer": 1, "phone": 1,
+	"punch": 3, "whoosh": 2,
 }
 
 static var _loaded := {}
