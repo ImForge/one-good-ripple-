@@ -47,12 +47,12 @@ func _test_borrow() -> void:
 		var spot := parked.spots[i * parked.spots.size() / 12]
 		var car := parked.take(spot)
 		car.enter(_player)
-		await _wait(0.7)
+		await _wait(1.8)
 		if car.global_basis.y.y < 0.98 or absf(car.global_position.y) > 0.25 or not car.leave():
 			stuck.append(car.global_position)
 			_player.vehicle = null
 			continue
-		await _wait(0.3)
+		await _wait(1.5)
 		if not _player.is_on_floor():
 			stuck.append(_player.global_position)
 	_check("cars stand still and let you out", stuck.is_empty(), stuck)
@@ -73,7 +73,10 @@ func _test_drive() -> void:
 	var interactor: Interactor = _player.get_node("Interactor")
 	_check("the screen offers the car", interactor.target == car.get_handle(), interactor.target)
 	car.get_handle().use(_player)
-	await _wait(0.5)
+	await _wait(0.4)
+	_check("the door opens", absf((car._doors[-1.0] as Node3D).rotation.y) > 0.4, (car._doors[-1.0] as Node3D).rotation.y)
+	await _wait(1.3)
+	_check("and closes", absf((car._doors[-1.0] as Node3D).rotation.y) < 0.01)
 	_check("the driver sits inside", _player.global_position.distance_to(car.global_position) < 0.8, _player.global_position)
 
 	var start := car.global_position
@@ -109,10 +112,31 @@ func _test_drive() -> void:
 	Input.action_press("jump")
 	await _wait(2.5)
 	_release_all()
-	_check("E gets you out", car.can_leave() and car.leave() and _player.vehicle == null, car.linear_velocity)
-	await _wait(0.5)
+	_check("driving used some gas", car.fuel < 0.995 and car.fuel > 0.9, car.fuel)
+	_check("E gets you out", car.can_leave() and car.leave(), car.linear_velocity)
+	await _wait(1.6)
+	_check("you left the car", _player.vehicle == null and car.driver == null)
 	_check("back on your feet", _player.is_on_floor(), _player.global_position)
 	await _wait(1.0)
+	car.fuel = 0.0
+	car.enter(_player)
+	await _wait(1.8)
+	var spot := car.global_position
+	Input.action_press("move_forward")
+	await _wait(2.0)
+	_release_all()
+	_check("no gas, no driving", car.global_position.distance_to(spot) < 0.3, car.global_position.distance_to(spot))
+	_player.wallet.add("gas_can")
+	_check("a gas can helps", _player.pockets.use_item("gas_can") and car.fuel > 0.25, car.fuel)
+	Input.action_press("move_forward")
+	await _wait(1.0)
+	_release_all()
+	_check("it drives again", car.global_position.distance_to(spot) > 0.5, car.global_position.distance_to(spot))
+	Input.action_press("jump")
+	await _wait(1.5)
+	_release_all()
+	car.leave()
+	await _wait(2.5)
 	_check("the car stays put", car.linear_velocity.length() < 0.1, car.linear_velocity)
 
 
@@ -124,7 +148,7 @@ func _test_bike(type: String, slowest: float, fastest: float) -> void:
 	_city.add_child(bike)
 	await _wait(0.3)
 	bike.enter(_player)
-	await _wait(0.8)
+	await _wait(1.3)
 	Input.action_press("move_forward")
 	var lowest_up := 1.0
 	for i in 30:
@@ -169,6 +193,7 @@ func _test_helicopter() -> void:
 	_city.add_child(helicopter)
 	await _wait(1.0)
 	helicopter.enter(_player)
+	await _wait(1.6)
 	_rig.yaw = 0.0
 	Input.action_press("jump")
 	await _wait(2.0)

@@ -22,8 +22,10 @@ var along := 0.0               ## Meters along the lane, or along the turn.
 var speed := 0.0
 var limit := 9.0
 var blocked_for := 0.0
+var who: Dictionary            ## The look of the person who drives.
 var type := "sedan"
 var is_taxi := false
+var paint := Color.WHITE
 
 var _before: PackedVector3Array ## What it drove on last, for the back wheels.
 var _gap := INF
@@ -31,7 +33,7 @@ var _wait := randf() * LOOK_AGAIN
 var _honk_wait := randf_range(4.0, 9.0)
 var _wheels: Array[Node3D] = []
 var _brake_lights: MeshInstance3D
-var _indicators: Array[MeshInstance3D] = []
+var _indicators: Array[Node3D] = []
 var _headlight: SpotLight3D
 var _driver: CharacterModel
 var _engine: AudioStreamPlayer3D
@@ -65,8 +67,11 @@ func _ready() -> void:
 	collision_mask = 0
 	is_taxi = randf() < 0.3
 	type = "sedan" if is_taxi else CityBuilder.CAR_TYPES.pick_random()
-	var paint: Color = CityBuilder.TAXI_YELLOW if is_taxi else CityBuilder.CAR_COLORS.pick_random()
-	_build(paint)
+	paint = CityBuilder.TAXI_YELLOW if is_taxi else CityBuilder.CAR_COLORS.pick_random()
+	_build()
+	var handle := TrafficHandle.new()
+	handle.car = self
+	add_child(handle)
 	_place()
 	reset_physics_interpolation()
 
@@ -207,7 +212,7 @@ func _honk_if_stuck(delta: float) -> void:
 
 # ---------- The look ----------
 
-func _build(paint: Color) -> void:
+func _build() -> void:
 	var shape: Dictionary = CarShape.TYPES[type]
 	var lift: float = shape.seat_lift
 	_axle = shape.axle
@@ -234,15 +239,9 @@ func _build(paint: Color) -> void:
 			add_child(holder)
 			_wheels.append(holder)
 	var top: Array = shape.top
-	for side: float in [1.0, -1.0]: # The left of the car is +X.
-		var kit := MeshKit.new()
-		for end in [0, -1]:
-			var z: float = top[end][0]
-			kit.box("amber_glow", Vector3(side * 0.74, 0.70 + lift, z - signf(z) * 0.09), Vector3(0.12, 0.06, 0.14))
-		var lamp := kit.make_node("Indicator")
-		lamp.visible = false
+	_indicators = CarParts.make_signals(type)
+	for lamp in _indicators:
 		add_child(lamp)
-		_indicators.append(lamp)
 	_headlight = SpotLight3D.new()
 	_headlight.position = Vector3(0.0, 0.72 + lift, top[-1][0] + 0.05)
 	_headlight.rotation = Vector3(deg_to_rad(-7.0), PI, 0.0)
@@ -261,7 +260,7 @@ func _build(paint: Color) -> void:
 	collision.position.y = 0.85 + lift
 	add_child(collision)
 
-	var who: Dictionary = Looks.ALL.pick_random()
+	who = Looks.ALL.pick_random()
 	_driver = CharacterModel.new()
 	_driver.person = load(CharacterModel.FOLDER + who.file + ".glb")
 	_driver.is_woman = who.file.contains("female")

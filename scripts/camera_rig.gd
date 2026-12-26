@@ -31,6 +31,8 @@ var _lower := 0.0              ## Meters, while you crouch.
 var _lower_goal := 0.0
 var _vehicle: Vehicle
 var _since_mouse := INF
+var _vehicle_facing := 0.0
+var _head_is_hidden := false
 var _body_is_hidden := false
 var _query := PhysicsShapeQueryParameters3D.new()
 
@@ -77,6 +79,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func follow_vehicle(vehicle: Vehicle) -> void:
 	_vehicle = vehicle
 	_query.exclude = [target.get_rid(), vehicle.get_rid()] if vehicle else [target.get_rid()]
+	if vehicle:
+		_vehicle_facing = vehicle.global_rotation.y
+		if first_person:
+			yaw = atan2(-vehicle.get_front().x, -vehicle.get_front().z)
+			pitch = deg_to_rad(-6.0)
 
 
 ## Something hit hard, close by. "strength" is about how far the view jumps, in meters.
@@ -96,12 +103,43 @@ func _swing_behind(delta: float) -> void:
 	var front := _vehicle.get_front() * signf(speed + 3.0) # Look back only when really reversing.
 	var blend := 1.0 - exp(-2.4 * delta)
 	yaw = lerp_angle(yaw, atan2(-front.x, -front.z), blend)
-	pitch = lerpf(pitch, deg_to_rad(-12.0), blend * 0.5)
+	pitch = lerpf(pitch, deg_to_rad(-6.0 if first_person else -12.0), blend * 0.5)
+
+
+## Through the driver's eyes. The view turns and tilts together with the vehicle.
+func _look_from_seat(delta: float) -> void:
+	var place := _vehicle.get_global_transform_interpolated()
+	var facing := place.basis.get_euler().y
+	yaw = wrapf(yaw + angle_difference(_vehicle_facing, facing), -PI, PI)
+	_vehicle_facing = facing
+	_swing_behind(delta)
+	var seat := _vehicle.get_seat_place()
+	# The smoothed vehicle, and where the eyes are inside it.
+	var eye := _vehicle.global_transform.affine_inverse() * (seat * Vector3(_vehicle.eyes.x, _vehicle.eyes.y, -_vehicle.eyes.z))
+	global_position = place * eye
+	var tilt := Quaternion(Vector3.UP, place.basis.y.normalized())
+	global_basis = Basis(tilt) * Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	_camera.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * _shake
+	_shake = move_toward(_shake, 0.0, delta * 0.35)
+	_current_distance = 0.0
+
+
+## You see your own arms and legs, but not the inside of your own head.
+func _hide_head(hidden: bool) -> void:
+	if hidden != _head_is_hidden:
+		_head_is_hidden = hidden
+		(_body_model as CharacterModel).hands.hide_head = hidden
 
 
 ## Runs once per drawn frame, so turning feels as smooth as your screen allows.
 func _process(delta: float) -> void:
 	# The "interpolated" position is the smoothed one that is drawn on screen.
+	var is_driving := _vehicle != null and first_person and _vehicle.is_driven()
+	_hide_head(is_driving)
+	if is_driving:
+		_look_from_seat(delta)
+		_show_body(true)
+		return
 	var feet := target.get_global_transform_interpolated().origin
 	_lower = lerpf(_lower, _lower_goal, 1.0 - exp(-10.0 * delta))
 	var height := head_height - _lower
@@ -123,10 +161,13 @@ func _process(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, delta * 0.35)
 	var wobble := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0) * _shake
 	_camera.position = Vector3(0.0, 0.0, _current_distance) + wobble
-	var hide := _current_distance <= HIDE_BODY_DISTANCE
-	if hide != _body_is_hidden:
-		_body_is_hidden = hide
-		(_body_model as CharacterModel).show_only_in_mirrors(hide)
+	_show_body(_current_distance > HIDE_BODY_DISTANCE)
+
+
+func _show_body(shown: bool) -> void:
+	if shown == _body_is_hidden:
+		_body_is_hidden = not shown
+		(_body_model as CharacterModel).show_only_in_mirrors(not shown)
 
 
 ## How far back the camera can go before the ball touches something.

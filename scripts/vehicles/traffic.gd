@@ -130,6 +130,19 @@ func add(lane: Lane, along: float) -> TrafficCar:
 	return car
 
 
+## Swaps a car in traffic for a real one that you can drive.
+func hand_over(car: TrafficCar) -> Car:
+	var real := Car.new()
+	real.setup(car.paint, car.type, car.is_taxi)
+	real.fuel = randf_range(0.3, 0.95)
+	real.transform = car.global_transform.translated_local(Vector3.UP * 0.05)
+	remove(car)
+	car.get_parent().remove_child(car)
+	get_tree().current_scene.add_child(real) if get_tree().current_scene else get_parent().add_child(real)
+	real.reset_physics_interpolation()
+	return real
+
+
 func remove(car: TrafficCar) -> void:
 	cars.erase(car)
 	for crossing in crossings:

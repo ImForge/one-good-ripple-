@@ -122,7 +122,7 @@ func _test_ride() -> void:
 	_player.global_position = cars._get_door(spot) + Vector3.UP * 0.2
 	await _wait(0.5)
 	cars.use(_player)
-	await _wait(1.0)
+	await _wait(2.0)
 	var car := _player.vehicle as Car
 	_check("you are in a car", car != null)
 	if car == null:

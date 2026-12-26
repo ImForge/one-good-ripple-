@@ -14,6 +14,9 @@ const ARRIVED := 6.0           ## Meters. A guide disappears once you are this c
 @onready var _choices: Label = $Choices
 
 var _life: StreetLife
+var panel := ListPanel.new()
+var gauges := Gauges.new()
+
 var _markers: Array[Label] = []
 var _guide := {}
 var _answered := Callable()
@@ -38,6 +41,11 @@ func _ready() -> void:
 		sounds.muted_changed.connect(func(is_muted: bool) -> void:
 			_stats.visible = true
 			_stats.text = "Sound: %s" % ("off" if is_muted else "on"))
+	add_child(gauges)
+	add_child(panel)
+	var player := get_parent().get_node_or_null("Player") as Player
+	if player:
+		player.ready.connect(gauges.watch.bind(player)) if not player.is_node_ready() else gauges.watch(player)
 	_life = get_parent().get_node_or_null("StreetLife") as StreetLife
 	if _life:
 		_life.ripple_made.connect(_on_ripple_made)

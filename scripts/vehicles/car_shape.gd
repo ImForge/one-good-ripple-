@@ -44,6 +44,10 @@ var front: float
 var back: float
 var kit: MeshKit
 var paint: Color
+## 0 draws everything. 1 leaves the two front doors out, and 2 draws just one of them:
+## the one on "door_side" (-1 is the driver's).
+var doors := 0
+var door_side := -1.0
 
 
 static func get_type_names() -> Array:
@@ -62,9 +66,23 @@ func _init(new_kit: MeshKit, type_name: String, color: Color) -> void:
 func draw_body(see_through: bool, is_close := true) -> void:
 	_draw_hull(see_through, is_close)
 	_draw_cabin("clear_glass" if see_through else "car_glass", is_close)
-	_draw_ends(is_close)
+	if doors < 2:
+		_draw_ends(is_close)
 	if is_close:
 		_draw_details()
+
+
+## The front edge of the front doors, where the hinges are.
+func get_hinge() -> float:
+	return type.roof[-1][0] - 0.30
+
+
+## Should this piece of metal be drawn now?
+func _is_wanted(x: float, side: float, is_low_enough: bool) -> bool:
+	if doors == 0:
+		return true
+	var is_door: bool = is_low_enough and x > type.pillars[0] and x < get_hinge()
+	return is_door and side == door_side if doors == 2 else not is_door
 
 
 func get_height(x: float) -> float:
@@ -127,6 +145,8 @@ func _draw_hull(see_through: bool, is_close: bool) -> void:
 		var x := (xs[i] + xs[i + 1]) / 2.0
 		var low := k if k < half.size() - 1 else across - 2 - k
 		var up := (half[low].y + half[low + 1].y) / 2.0
+		if not _is_wanted(x, 1.0 if k < half.size() - 1 else -1.0, up > 0.10 and up < 1.0):
+			return []
 		if is_close:
 			for corner: Vector2i in [Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i, k + 1), Vector2i(i + 1, k + 1)]:
 				var point := rows[corner.x][corner.y]
@@ -152,7 +172,7 @@ func _get_slices(is_close: bool) -> PackedFloat32Array:
 		for part: float in [0.0, 0.03, 0.11, 0.30, 0.5, 0.72, 0.88, 0.96, 1.0]:
 			xs.append(lerpf(back, front, part))
 		return xs
-	var marks := [back, back + 0.03, back + 0.09, back + 0.20, front - 0.26, front - 0.17, front - 0.09, front - 0.035, front]
+	var marks := [back, back + 0.03, back + 0.09, back + 0.20, front - 0.26, front - 0.17, front - 0.09, front - 0.035, front, type.pillars[0], get_hinge()]
 	for axle: float in [type.axle, -type.axle]:
 		for i in range(-9, 10):
 			marks.append(axle + i * 0.052)
@@ -175,7 +195,7 @@ func _draw_cabin(glass: String, is_close: bool) -> void:
 	var rear: float = type.pillars[1]
 	var windshield: float = roof[-3][0] - 0.02 # Where the windshield meets the roof.
 	var back_glass: float = roof[2][0] + 0.02
-	var marks := [last, first, middle - 0.045, middle + 0.045, rear - 0.05, rear + 0.05, windshield, back_glass, first - 0.06, last + 0.05]
+	var marks := [last, first, middle - 0.045, middle + 0.045, rear - 0.05, rear + 0.05, windshield, back_glass, first - 0.06, last + 0.05, middle, get_hinge()]
 	for i in (17 if is_close else 6):
 		marks.append(lerpf(last, first, i / (16.0 if is_close else 5.0)))
 	marks.sort()
@@ -212,6 +232,8 @@ func _draw_cabin(glass: String, is_close: bool) -> void:
 	kit.sheet(rows, func(i: int, k: int) -> Array:
 		var x := (xs[i] + xs[i + 1]) / 2.0
 		var step := k if k < steps.size() - 1 else across - 2 - k
+		if not _is_wanted(x, 1.0 if k < steps.size() - 1 else -1.0, step <= 2):
+			return []
 		if step >= 6: # The top.
 			if x > windshield and x < first - 0.05:
 				return [glass, Color.WHITE]
@@ -228,7 +250,7 @@ func _draw_cabin(glass: String, is_close: bool) -> void:
 			return ["car_dark", Color.WHITE]
 		return ["car_paint", paint])
 
-	if is_close:
+	if is_close and doors < 2:
 		# A light ceiling inside, and chrome along the bottom of the windows.
 		var ceiling: Array[PackedVector3Array] = []
 		for i in xs.size():
@@ -240,11 +262,14 @@ func _draw_cabin(glass: String, is_close: bool) -> void:
 		for row in ceiling:
 			row.reverse()
 		kit.sheet(ceiling, func(_i: int, _k: int) -> Array: return ["plain", Color(0.62, 0.61, 0.58)])
+	if is_close:
 		for side: float in [1.0, -1.0]:
 			var from := last + 0.25
-			for i in 10:
-				var a := lerpf(from, first - 0.08, i / 10.0)
-				var b := lerpf(from, first - 0.08, (i + 1) / 10.0)
+			for i in 24:
+				var a := lerpf(from, first - 0.08, i / 24.0)
+				var b := lerpf(from, first - 0.08, (i + 1) / 24.0)
+				if not _is_wanted((a + b) / 2.0, side, true):
+					continue
 				kit.bar("car_chrome", get_side(a, 0.985, side, -0.045) + Vector3.UP * 0.008, get_side(b, 0.985, side, -0.045) + Vector3.UP * 0.008, 0.010, 0.010, 5, Color.WHITE, false)
 
 
@@ -288,6 +313,11 @@ func _draw_ends(is_close: bool) -> void:
 
 
 func _draw_details() -> void:
+	for side: float in [1.0, -1.0]:
+		if doors == 0 or (doors == 2 and side == door_side):
+			_draw_door_details(side)
+	if doors == 2:
+		return
 	var nose := get_height(front)
 	var chin := get_bottom(front)
 	var width := get_width(front)
@@ -309,25 +339,16 @@ func _draw_details() -> void:
 			_line(x, 0.10, x, 0.97, side)
 		_line(gaps[2], 0.10, gaps[0], 0.10, side)
 		# The fuel cap, the crease and the door handles.
-		_line(back + 0.30, 0.755, front - 0.32, 0.755, side, 0.003)
-		for x: float in [middle + 0.17, rear + 0.10]:
-			var at := get_side(x, 0.83, side, 0.012)
-			kit.box("car_dark", at - Vector3(0, 0.004, side * 0.012), Vector3(0.17, 0.05, 0.012))
-			kit.box("car_chrome", at + Vector3(0, 0.006, side * 0.012), Vector3(0.19, 0.022, 0.018))
+		_line(back + 0.30, 0.755, middle, 0.755, side, 0.003)
+		_line(get_hinge(), 0.755, front - 0.32, 0.755, side, 0.003)
+		_draw_handle(rear + 0.10, side)
 		var cap := get_side(back + 0.62, 0.80, side, 0.001)
 		if side > 0.0:
 			for i in 12:
 				var a := TAU * i / 12.0
 				var b := TAU * (i + 1) / 12.0
 				kit.bar("car_dark", cap + Vector3(cos(a), sin(a), 0) * 0.075, cap + Vector3(cos(b), sin(b), 0) * 0.075, 0.003, 0.003, 4, Color.WHITE, false)
-		# Mirrors with real glass, a wiper, turn signals and an exhaust.
-		var mirror := get_side(first - 0.36, 0.98, side, 0.02) + Vector3.UP * 0.075
-		kit.bar("car_dark", mirror + Vector3(0, -0.07, -side * 0.06), mirror + Vector3(0, -0.02, side * 0.04), 0.022, 0.02, 6)
-		kit.place = Transform3D(Basis(Vector3.UP, PI / 2.0), mirror + Vector3(0, 0, side * 0.10))
-		kit.skin("car_paint", [[Vector3(0, 0, -0.045), 0.10, 0.065], [Vector3(0, 0, 0.02), 0.10, 0.065], [Vector3(0, 0, 0.06), 0.075, 0.045], [Vector3(0, 0, 0.075), 0.0, 0.0]], 14, paint)
-		kit.place = kit.place * Transform3D(Basis.from_scale(Vector3(1.55, 1.0, 1.0)), Vector3.ZERO)
-		kit.bar("mirror", Vector3(0, 0, -0.045), Vector3(0, 0, -0.047), 0.058, 0.058, 20)
-		kit.place = Transform3D.IDENTITY
+		# A wiper, turn signals and an exhaust.
 		var wiper := Vector3(first - 0.02, get_height(first) + 0.012, side * 0.40)
 		kit.bar("car_dark", wiper, wiper + Vector3(-0.12, 0.10, -side * 0.34), 0.008, 0.006, 4)
 		kit.box("plain", get_side(front - 0.14, 0.52, side, 0.0), Vector3(0.10, 0.03, 0.02), Color(0.95, 0.42, 0.05))
@@ -355,6 +376,32 @@ func _draw_details() -> void:
 					well.reverse()
 				kit.corners("car_dark", well[0], well[1], well[2], well[3])
 	kit.box("car_dark", Vector3(0, get_bottom(0) + 0.0, 0), Vector3(front - back - 0.5, 0.05, 1.3))
+
+
+func _draw_handle(x: float, side: float) -> void:
+	var at := get_side(x, 0.83, side, 0.012)
+	kit.box("car_dark", at - Vector3(0, 0.004, side * 0.012), Vector3(0.17, 0.05, 0.012))
+	kit.box("car_chrome", at + Vector3(0, 0.006, side * 0.012), Vector3(0.19, 0.022, 0.018))
+
+
+## The middle of the mirror on this side. Its glass looks back.
+func get_mirror(side: float) -> Vector3:
+	return get_side(type.roof[-1][0] - 0.36, 0.98, side, 0.02) + Vector3(0, 0.075, side * 0.10)
+
+
+## What opens together with a front door.
+func _draw_door_details(side: float) -> void:
+	var middle: float = type.pillars[0]
+	_line(middle, 0.755, get_hinge(), 0.755, side, 0.003)
+	_draw_handle(middle + 0.17, side)
+	var mirror := get_mirror(side)
+	kit.bar("car_dark", mirror + Vector3(0, -0.07, -side * 0.16), mirror + Vector3(0, -0.02, -side * 0.06), 0.022, 0.02, 6)
+	var before := kit.place
+	kit.place = before * Transform3D(Basis(Vector3.UP, PI / 2.0), mirror)
+	kit.skin("car_paint", [[Vector3(0, 0, -0.045), 0.10, 0.065], [Vector3(0, 0, 0.02), 0.10, 0.065], [Vector3(0, 0, 0.06), 0.075, 0.045], [Vector3(0, 0, 0.075), 0.0, 0.0]], 14, paint)
+	kit.place = kit.place * Transform3D(Basis.from_scale(Vector3(1.55, 1.0, 1.0)), Vector3.ZERO)
+	kit.bar("mirror", Vector3(0, 0, -0.045), Vector3(0, 0, -0.047), 0.058, 0.058, 20)
+	kit.place = before
 
 
 ## How wide the body is at this height.

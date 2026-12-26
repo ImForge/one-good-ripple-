@@ -42,6 +42,11 @@ func _ready() -> void:
 	center_of_mass = Vector3(0.0, 0.12, 0.0)
 	angular_damp = 1.0
 	seat = _settings.seat
+	steps_in = [0.35, 0.75, 0.8]
+	has_tank = type == "motorcycle"
+	gallons = 4.5
+	endurance = 360.0
+	eyes = Vector3(0.0, 1.30, 0.20)
 	camera_distance = 4.6
 	camera_height = 1.75
 	eye_height = 1.45
@@ -89,14 +94,21 @@ func get_seat_place() -> Transform3D:
 
 func _physics_process(delta: float) -> void:
 	if freeze:
-		return
+		if driver == null:
+			return
+		freeze = false
 	var gas := 0.0
 	var turn := 0.0
 	var handbrake := driver == null
-	if driver:
+	if is_driven():
 		gas = Input.get_axis("move_back", "move_forward")
 		turn = Input.get_axis("move_right", "move_left")
 		handbrake = Input.is_action_pressed("jump")
+		burn(gas, delta)
+		if not can_run():
+			gas = minf(gas, 0.0) if get_forward_speed() > 0.8 else gas * 0.1 # Push it with your feet.
+	elif driver:
+		handbrake = true
 	_drive(gas, turn, handbrake, delta)
 	_lean_into_corner(delta)
 	_turn_parts(gas, delta)
@@ -105,6 +117,13 @@ func _physics_process(delta: float) -> void:
 		freeze = true
 		if _loop:
 			_loop.stop()
+
+
+func _on_empty() -> void:
+	_loop.stop()
+	var hud := Hud.find(self)
+	if hud:
+		hud.announce("Out of gas. You can still push it with your feet.")
 
 
 func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:
@@ -150,7 +169,7 @@ func _turn_parts(gas: float, delta: float) -> void:
 		_loop.pitch_scale = 1.15 + _revs * 1.15
 		_loop.volume_db = lerpf(-13.0, -5.0, _revs)
 	# Standing still? Then one foot goes on the ground.
-	var foot_down := driver != null and absf(speed) < 0.7 and gas == 0.0
+	var foot_down := is_driven() and absf(speed) < 0.7 and gas == 0.0
 	if driver and foot_down != _foot_is_down:
 		if foot_down:
 			driver.hold("left_foot", self, Vector3(0.34, 0.09, seat.z + 0.16))
@@ -160,7 +179,7 @@ func _turn_parts(gas: float, delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if driver == null or not event is InputEventKey or not event.pressed or event.echo:
+	if not is_driven() or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.physical_keycode == KEY_H:
 		Sounds.play("horn" if type == "motorcycle" else "bike_bell", self, global_position + Vector3.UP, -6.0, 60.0)
@@ -170,10 +189,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_enter() -> void:
-	freeze = false
 	_foot_is_down = false
 	driver.bend_forward(_settings.bend)
-	if type == "motorcycle":
+	if type == "motorcycle" and can_run():
 		Sounds.play("engine_start", self, global_position + Vector3.UP, -8.0, 40.0)
 		_loop.play()
 

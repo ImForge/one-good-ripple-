@@ -3,23 +3,70 @@ class_name CarParts
 ## dashboard, wheels that turn, and lights. car_shape.gd draws the outside.
 
 
-static func make_body(type: String, paint: Color, is_taxi: bool) -> Node3D:
+## The front edge of the dashboard's two dials: speed on the left, revs on the right.
+const DIALS: Array[Vector3] = [Vector3(0.560, 0.87, -0.48), Vector3(0.560, 0.87, -0.28)]
+const FUEL_DIAL := Vector3(0.560, 0.845, -0.38)
+
+
+## "is_live" is for the car you drive: its doors and needles are separate, moving parts.
+static func make_body(type: String, paint: Color, is_taxi: bool, is_live := false) -> Node3D:
 	var kit := MeshKit.new()
 	var shape := CarShape.new(kit, type, paint)
+	shape.doors = 1 if is_live else 0
 	shape.draw_body(true)
 	if is_taxi:
 		StreetProps.add_taxi_sign(kit, shape)
 	kit.place = Transform3D(Basis.IDENTITY, Vector3.UP * shape.type.seat_lift)
-	_add_inside(kit, shape)
+	_add_inside(kit, shape, is_live)
 	var body := kit.make_node("Body")
 	body.layers = 1 | EnterableBuilding.INDOOR_LAYER
 	return body
 
 
-static func _add_inside(kit: MeshKit, shape: CarShape) -> void:
-	var leather := Color(0.20, 0.15, 0.12)
-	var dark := Color(0.07, 0.07, 0.08)
-	var soft := Color(0.13, 0.13, 0.14)
+## One front door, turning around its hinges. "side" is -1 for the driver's.
+static func make_door(type: String, paint: Color, side: float) -> Node3D:
+	var kit := MeshKit.new()
+	var shape := CarShape.new(kit, type, paint)
+	var hinge := Vector3(shape.get_hinge(), 0.0, side * 0.86)
+	kit.place = Transform3D(Basis.IDENTITY, -hinge)
+	shape.doors = 2
+	shape.door_side = side
+	shape.draw_body(true)
+	kit.place = Transform3D(Basis.IDENTITY, -hinge + Vector3.UP * shape.type.seat_lift)
+	_add_door_panel(kit, side, shape.type.pillars[0] + 0.03, shape.get_hinge() - 0.02)
+	var door := Node3D.new()
+	door.position = hinge
+	var look := kit.make_node("Door")
+	look.layers = 1 | EnterableBuilding.INDOOR_LAYER
+	door.add_child(look)
+	return door
+
+
+## The soft inside of a door, with an armrest, a handle, a speaker and window buttons.
+static func _add_door_panel(kit: MeshKit, side: float, from: float, to: float) -> void:
+	var soft := Color(0.27, 0.27, 0.28)
+	var leather := Color(0.40, 0.29, 0.21)
+	kit.box("cloth", Vector3((from + to) / 2.0, 0.62, side * 0.80), Vector3(to - from, 0.62, 0.05), soft)
+	kit.box("cloth", Vector3((from + to) / 2.0, 0.78, side * 0.775), Vector3(to - from, 0.14, 0.03), leather.darkened(0.2))
+	kit.box("cloth", Vector3(0.05, 0.66, side * 0.75), Vector3(0.55, 0.06, 0.09), leather)
+	kit.box("car_chrome", Vector3(0.28, 0.80, side * 0.755), Vector3(0.12, 0.025, 0.03))
+	kit.bar("plain", Vector3(0.38, 0.45, side * 0.78), Vector3(0.38, 0.45, side * 0.765), 0.08, 0.08, 14, Color(0.07, 0.07, 0.08))
+	for i in 4:
+		kit.box("car_dark", Vector3(0.16 + (i % 2) * 0.05, 0.695, side * (0.735 + 0.03 * (i / 2))), Vector3(0.035, 0.012, 0.02))
+
+
+## A thin red needle that points to the right. Turn it around X to show a number.
+static func make_needle(length: float) -> Node3D:
+	var kit := MeshKit.new()
+	kit.box("brake_glow", Vector3(0, 0, length * 0.42), Vector3(0.002, 0.0045, length))
+	kit.bar("car_dark", Vector3(0.001, 0, 0), Vector3(-0.004, 0, 0), 0.007, 0.007, 10)
+	return kit.make_node("Needle")
+
+
+static func _add_inside(kit: MeshKit, shape: CarShape, is_live: bool) -> void:
+	var leather := Color(0.40, 0.29, 0.21)
+	var dark := Color(0.13, 0.13, 0.14)
+	var soft := Color(0.27, 0.27, 0.28)
 	kit.block("cloth", Vector3(-0.25, 0.25, 0.0), Vector3(2.6, 0.03, 1.55), dark)
 	for z: float in [0.38, -0.38]:
 		# The seats: a cushion with raised edges, a back, and a headrest on two pins.
@@ -34,10 +81,9 @@ static func _add_inside(kit: MeshKit, shape: CarShape) -> void:
 		kit.box("cloth", Vector3(-0.53, 1.13, z), Vector3(0.09, 0.16, 0.25), leather, Basis(Vector3.BACK, 0.22))
 		# Door panels with an armrest, a handle and a speaker.
 		var side := signf(z)
-		kit.box("cloth", Vector3(-0.05, 0.62, side * 0.80), Vector3(1.5, 0.58, 0.04), soft)
-		kit.box("cloth", Vector3(0.05, 0.66, side * 0.75), Vector3(0.55, 0.06, 0.09), leather)
-		kit.box("car_chrome", Vector3(0.28, 0.80, side * 0.77), Vector3(0.12, 0.025, 0.03))
-		kit.bar("plain", Vector3(0.38, 0.45, side * 0.78), Vector3(0.38, 0.45, side * 0.765), 0.08, 0.08, 14, dark)
+		if not is_live:
+			_add_door_panel(kit, side, shape.type.pillars[0] + 0.03, shape.get_hinge() - 0.02)
+		kit.box("cloth", Vector3(-0.60, 0.62, side * 0.80), Vector3(0.40, 0.58, 0.04), soft)
 		# Sun visors and seat belts.
 		kit.box("plain", Vector3(0.22, 1.33, z), Vector3(0.16, 0.015, 0.34), Color(0.62, 0.61, 0.58), Basis(Vector3.BACK, -0.35))
 		kit.bar("plain", Vector3(-0.40, 1.14, side * 0.70), Vector3(-0.38, 0.40, side * 0.70), 0.018, 0.018, 4, dark)
@@ -63,7 +109,8 @@ static func _add_inside(kit: MeshKit, shape: CarShape) -> void:
 		for i in 9:
 			var a := deg_to_rad(-40.0 + i * 32.5)
 			kit.box("lamp_glow", dial + Vector3(-0.007, sin(a) * 0.041, cos(a) * 0.041), Vector3(0.002, 0.004, 0.004), Color(0.9, 0.95, 1.0))
-		kit.box("brake_glow", dial + Vector3(-0.008, 0.012, 0.012), Vector3(0.002, 0.045, 0.004), Color.WHITE, Basis(Vector3.RIGHT, 0.8))
+		if not is_live:
+			kit.box("brake_glow", dial + Vector3(-0.008, 0.012, 0.012), Vector3(0.002, 0.045, 0.004), Color.WHITE, Basis(Vector3.RIGHT, 0.8))
 	kit.box("car_dark", Vector3(0.565, 0.90, 0.0), Vector3(0.02, 0.15, 0.25))
 	kit.box("screen", Vector3(0.553, 0.90, 0.0), Vector3(0.004, 0.13, 0.23), Color(0.30, 0.52, 0.62))
 	kit.box("screen", Vector3(0.550, 0.89, 0.02), Vector3(0.003, 0.09, 0.012), Color(0.95, 0.85, 0.35), Basis(Vector3.RIGHT, 0.6))
@@ -80,11 +127,16 @@ static func _add_inside(kit: MeshKit, shape: CarShape) -> void:
 		kit.bar("plain", Vector3(0.02, 0.46, z), Vector3(0.02, 0.56, z), 0.030, 0.037, 12, Color(0.92, 0.90, 0.86))
 		kit.bar("plain", Vector3(0.02, 0.56, z), Vector3(0.02, 0.57, z), 0.040, 0.038, 12, dark)
 	# The rear-view mirror with something hanging from it, and the pedals.
-	kit.bar("plain", Vector3(0.28, 1.40, 0.0), Vector3(0.24, 1.33, 0.0), 0.008, 0.008, 5, dark)
-	kit.box("plain", Vector3(0.235, 1.31, 0.0), Vector3(0.025, 0.065, 0.24), dark)
-	kit.box("mirror", Vector3(0.221, 1.31, 0.0), Vector3(0.004, 0.052, 0.225))
-	kit.bar("plain", Vector3(0.235, 1.28, 0.0), Vector3(0.235, 1.21, 0.0), 0.002, 0.002, 3, dark)
-	kit.box("plain", Vector3(0.235, 1.18, 0.0), Vector3(0.006, 0.07, 0.045), Color(0.15, 0.50, 0.22))
+	kit.bar("plain", Vector3(0.40, 1.34, 0.0), Vector3(0.405, 1.23, 0.0), 0.008, 0.008, 5, dark)
+	kit.box("plain", Vector3(0.40, 1.20, 0.0), Vector3(0.025, 0.070, 0.27), dark)
+	kit.box("mirror", Vector3(0.386, 1.20, 0.0), Vector3(0.004, 0.058, 0.255))
+	# A small fuel gauge between the two dials.
+	kit.bar("plain", FUEL_DIAL + Vector3(0.010, 0, 0), FUEL_DIAL + Vector3(0.004, 0, 0), 0.030, 0.030, 16, Color(0.03, 0.03, 0.035))
+	for i in 3:
+		var a := deg_to_rad(20.0 + i * 70.0)
+		kit.box("lamp_glow", FUEL_DIAL + Vector3(0.003, sin(a) * 0.024, cos(a) * 0.024), Vector3(0.002, 0.004, 0.004), Color(1.0, 0.45, 0.3) if i == 2 else Color(0.9, 0.95, 1.0))
+	kit.bar("plain", Vector3(0.40, 1.17, 0.0), Vector3(0.40, 1.10, 0.0), 0.002, 0.002, 3, dark)
+	kit.box("plain", Vector3(0.40, 1.07, 0.0), Vector3(0.006, 0.07, 0.045), Color(0.15, 0.50, 0.22))
 	for z: float in [-0.28, -0.42]:
 		kit.box("car_dark", Vector3(0.74, 0.40, z), Vector3(0.03, 0.10, 0.07), Color.WHITE, Basis(Vector3.BACK, -0.4))
 
@@ -125,6 +177,21 @@ static func make_brake_lights(type: String) -> MeshInstance3D:
 	for side: float in [-1.0, 1.0]:
 		kit.box("brake_glow", Vector3(shape.back - 0.005, y, side * shape.get_width(shape.back) * 0.80), Vector3(0.04, 0.10, shape.get_width(shape.back) * 0.31))
 	return kit.make_node("BrakeLights")
+
+
+## The orange turn signals: the left pair and the right pair.
+static func make_signals(type: String) -> Array[Node3D]:
+	var pairs: Array[Node3D] = []
+	var shape: Dictionary = CarShape.TYPES[type]
+	for side: float in [1.0, -1.0]: # The left of the car is +X.
+		var kit := MeshKit.new()
+		for end in [0, -1]:
+			var z: float = shape.top[end][0]
+			kit.box("amber_glow", Vector3(side * 0.74, 0.70 + shape.seat_lift, z - signf(z) * 0.09), Vector3(0.12, 0.06, 0.14))
+		var lamp := kit.make_node("Signal")
+		lamp.visible = false
+		pairs.append(lamp)
+	return pairs
 
 
 ## Real light on the road ahead, for driving through the shade.

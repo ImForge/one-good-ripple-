@@ -21,6 +21,10 @@ static func make(what: String) -> MeshInstance3D:
 			"sun_hat": _draw_hat(kit, 0.17, Color(0.98, 0.45, 0.70), Color(0.98, 0.85, 0.2))
 			"cannoli": _draw_cannoli(kit)
 			"dumbbell": _draw_dumbbell(kit)
+			"sunglasses": _draw_sunglasses(kit)
+			"backpack": _draw_backpack(kit)
+			"scarf": _draw_scarf(kit)
+			"umbrella": _draw_umbrella(kit)
 			"earpiece": kit.box("plain", Vector3(0.045, 0.0, 0.082), Vector3(0.03, 0.012, 0.012), Color(0.05, 0.05, 0.05))
 		_meshes[what] = kit.make_mesh()
 	var thing := MeshInstance3D.new()
@@ -28,6 +32,50 @@ static func make(what: String) -> MeshInstance3D:
 	thing.layers = 1 | EnterableBuilding.INDOOR_LAYER
 	thing.visibility_range_end = 45.0
 	return thing
+
+
+static func _draw_sunglasses(kit: MeshKit) -> void:
+	var dark := Color(0.04, 0.04, 0.05)
+	for side: float in [-1.0, 1.0]:
+		kit.bar("car_glass", Vector3(0.062, 0.112, side * 0.032), Vector3(0.062, 0.118, side * 0.032), 0.026, 0.026, 14)
+		kit.bar("plain", Vector3(0.070, 0.110, side * 0.058), Vector3(0.066, 0.010, side * 0.078), 0.003, 0.003, 5, dark)
+	kit.bar("plain", Vector3(0.068, 0.118, -0.012), Vector3(0.068, 0.118, 0.012), 0.003, 0.003, 5, dark)
+
+
+## On the back: +X points up along the spine, and +Y to the chest.
+static func _draw_backpack(kit: MeshKit) -> void:
+	var cloth := Color(0.62, 0.24, 0.14)
+	kit.box("cloth", Vector3(-0.02, -0.20, 0), Vector3(0.44, 0.15, 0.29), cloth)
+	kit.box("cloth", Vector3(-0.10, -0.29, 0), Vector3(0.22, 0.06, 0.22), cloth.darkened(0.2))
+	for side: float in [-1.0, 1.0]:
+		kit.box("cloth", Vector3(0.12, 0.13, side * 0.11), Vector3(0.20, 0.012, 0.045), cloth.darkened(0.45), Basis(Vector3.BACK, 0.25))
+		kit.box("cloth", Vector3(0.215, -0.02, side * 0.11), Vector3(0.015, 0.28, 0.045), cloth.darkened(0.45))
+
+
+static func _draw_scarf(kit: MeshKit) -> void:
+	var wool := Color(0.72, 0.18, 0.20)
+	for i in 14:
+		var a := TAU * i / 14.0
+		var b := TAU * (i + 1) / 14.0
+		kit.bar("cloth", Vector3(0.02, cos(a) * 0.085 + 0.01, sin(a) * 0.085), Vector3(0.02, cos(b) * 0.085 + 0.01, sin(b) * 0.085), 0.036, 0.036, 8, wool.lightened(0.06 * (i % 2)), false)
+	kit.box("cloth", Vector3(-0.14, 0.125, 0.05), Vector3(0.30, 0.02, 0.08), wool, Basis(Vector3.BACK, 0.12))
+
+
+## Held up: +Z of the hand points along the thumb.
+static func _draw_umbrella(kit: MeshKit) -> void:
+	var cloth := Color(0.10, 0.16, 0.30)
+	kit.bar("car_chrome", Vector3(0.08, 0.03, -0.12), Vector3(0.08, 0.03, 0.80), 0.006, 0.006, 7)
+	kit.bar("wood", Vector3(0.08, 0.03, -0.14), Vector3(0.08, 0.03, 0.02), 0.013, 0.013, 8, Color(0.5, 0.35, 0.22))
+	var rings: Array[Vector2] = [Vector2(0.02, 0.82), Vector2(0.22, 0.78), Vector2(0.40, 0.68), Vector2(0.52, 0.54)]
+	for r in 3:
+		for i in 10:
+			var a := TAU * i / 10.0
+			var b := TAU * (i + 1) / 10.0
+			var p := [Vector3(0.08 + cos(a) * rings[r].x, 0.03 + sin(a) * rings[r].x, rings[r].y), Vector3(0.08 + cos(b) * rings[r].x, 0.03 + sin(b) * rings[r].x, rings[r].y),
+				Vector3(0.08 + cos(b) * rings[r + 1].x, 0.03 + sin(b) * rings[r + 1].x, rings[r + 1].y), Vector3(0.08 + cos(a) * rings[r + 1].x, 0.03 + sin(a) * rings[r + 1].x, rings[r + 1].y)]
+			var tint := cloth.lightened(0.05 * (i % 2))
+			kit.corners("cloth", p[0], p[1], p[2], p[3], tint)
+			kit.corners("cloth", p[3], p[2], p[1], p[0], tint.darkened(0.3))
 
 
 static func _draw_phone(kit: MeshKit) -> void:

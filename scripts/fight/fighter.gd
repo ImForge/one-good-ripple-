@@ -111,11 +111,8 @@ func grab() -> void:
 
 
 func throw() -> void:
-	var way := -_model.global_basis.z
-	var view := _player.get_view_direction()
-	if view.dot(way) > -0.2:
-		way = view
-		_model.rotation.y = atan2(-way.x, -way.z)
+	var way := _player.get_view_direction()
+	_model.rotation.y = atan2(-way.x, -way.z)
 	_model.do("punch_heavy", 1.5, 0.08)
 	Sounds.play("whoosh", _player, _player.global_position + Vector3.UP * 1.5, -5.0, 18.0, 0.8)
 	_release(way * 7.0 + Vector3.UP * 3.6 + _player.velocity * 0.5)

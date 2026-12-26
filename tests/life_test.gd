@@ -124,6 +124,7 @@ func _test_helicopter() -> void:
 	await _wait(3.0)
 	_check("the pilot lets you fly", helicopter.get_handle().can_use(_player))
 	helicopter.enter(_player)
+	await _wait(1.6)
 	Input.action_press("jump")
 	await _wait(9.0)
 	Input.action_release("jump")

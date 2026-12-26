@@ -24,7 +24,8 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	var here := player.global_position
-	player.is_indoors = buildings.any(func(building: EnterableBuilding) -> bool: return building.contains(here))
+	player.is_indoors = buildings.any(func(building: EnterableBuilding) -> bool: return building.contains(here)) \
+		or get_tree().get_nodes_in_group(ShopRoom.GROUP).any(func(shop: ShopRoom) -> bool: return shop.contains(here))
 	var nearest := buildings.duplicate()
 	nearest.sort_custom(func(a: EnterableBuilding, b: EnterableBuilding) -> bool:
 		return a.distance_to(here) < b.distance_to(here))

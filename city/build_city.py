@@ -40,6 +40,16 @@ BRICKS = [
 STONES = [(0.77, 0.71, 0.61), (0.69, 0.65, 0.59), (0.62, 0.40, 0.31), (0.72, 0.60, 0.47)]
 
 
+# Places we added ourselves. The real neighborhood has empty lots and very few gas
+# stations, so: [kind, x and z of the middle of its front, direction inward, width, depth].
+PLACES = [
+    ("gas", 116.4, 185.8, -122.1, 28.0, 21.0),
+    ("gas", -16.9, -205.0, -120.8, 24.0, 17.0),
+    ("court", 50.7, -131.9, 151.8, 19.0, 17.0),
+    ("court", -59.5, -185.8, -120.1, 17.0, 15.0),
+]
+
+
 # ---------- Reading ----------
 
 def load(name):
@@ -50,10 +60,52 @@ def load(name):
         return points
 
     data = json.loads((HERE / "source" / f"{name}.geojson").read_text())
-    return [
+    found = [
         (shapely.make_valid(shapely.transform(shape(f["geometry"]), to_meters)), f["properties"])
         for f in data["features"]
     ]
+    if name == "buildings":  # Two small ones make room for the places we added.
+        taken = unary_union([place_shape(p) for p in PLACES])
+        found = [(g, p) for g, p in found if g.intersection(taken).area < 1.0]
+    return found
+
+
+def place_shape(place, front=0.0):
+    """The ground a place covers. "front" makes it stick out toward the street."""
+    _, x, z, angle, width, depth = place
+    inward = (math.cos(math.radians(angle)), math.sin(math.radians(angle)))
+    along = (-inward[1], inward[0])
+    return Polygon([
+        (x + along[0] * a * width / 2 + inward[0] * b, -z + along[1] * a * width / 2 + inward[1] * b)
+        for a, b in ((-1, -front), (1, -front), (1, depth), (-1, depth))])
+
+
+def make_places(road):
+    """What the game needs to build them: the middle, the direction, and how far the curb is."""
+    result = []
+    for place in PLACES:
+        kind, x, z, angle, width, depth = place
+        inward = (math.cos(math.radians(angle)), math.sin(math.radians(angle)))
+        along = (-inward[1], inward[0])
+        curbs = []
+        for side in (-1, 1):  # From the middle of each driveway to the road.
+            start = (x + along[0] * side * width * 0.3, -z + along[1] * side * width * 0.3)
+            line = LineString([start, (start[0] - inward[0] * 25, start[1] - inward[1] * 25)])
+            curbs.append(round(road.intersection(line).distance(Point(start)), 2))
+        result.append({
+            "kind": kind, "x": round(x + inward[0] * depth / 2, 2), "z": round(z - inward[1] * depth / 2, 2),
+            "angle": round(math.atan2(-inward[0], inward[1]), 4), "width": width, "depth": depth, "curbs": curbs,
+        })
+    return result
+
+
+def keep_clear(spots, step, area):
+    """Leaves out the things that would stand in a driveway."""
+    kept = []
+    for i in range(0, len(spots), step):
+        if not area.contains(Point(spots[i], -spots[i + 1])):
+            kept += spots[i:i + step]
+    return kept
 
 
 def merged(name):
@@ -618,9 +670,14 @@ def main():
     crosswalks, crossing_lanes = make_crosswalks(layers["road"])
     things = make_street_things(
         layers["road"], layers["pavement"], layers["path"], layers["grass"], crosswalks, solid, trees)
+    places = make_places(layers["road"])
+    driveways = unary_union([place_shape(p, 11.0 if p[0] == "gas" else 0.5) for p in PLACES])
+    trees = keep_clear(trees, 3, driveways)
+    things = {name: keep_clear(spots, 4 if name == "cars" else 3, driveways) for name, spots in things.items()}
     walkways = make_walkways(layers["pavement"], layers["path"], layers["road"], crossing_lanes, solid, trees, things, fountain)
     lanes, crossings = make_lanes(layers["road"], layers["pavement"], things)
     city = {
+        "places": places,
         "lanes": lanes,
         "crossings": crossings,
         "half_size": HALF_SIZE,

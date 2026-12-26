@@ -104,6 +104,16 @@ func _make_person() -> Person:
 	return person
 
 
+## Someone with this look, who goes on with their day like everyone else.
+func make_known(look: Dictionary) -> Person:
+	var person := Person.new()
+	person.set_meta("look", Looks.ALL.find(look))
+	person.setup(self, _walkways, look)
+	add_child(person)
+	people.append(person)
+	return person
+
+
 ## Someone with a part to play in a scene. The scene decides when they leave.
 func make_actor(file: String, act: Act) -> Person:
 	var person := Person.new()

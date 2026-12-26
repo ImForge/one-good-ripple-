@@ -65,8 +65,8 @@ func get_prompt() -> String:
 	return "Borrow this %s" % ("taxi" if _nearest.is_taxi else _nearest.type.replace("suv", "SUV"))
 
 
-func can_use(_player: Player) -> bool:
-	return _nearest != null
+func can_use(player: Player) -> bool:
+	return _nearest != null and player.fighter.carried == null
 
 
 func use(player: Player) -> void:
@@ -83,6 +83,7 @@ func take(spot: Spot) -> Car:
 	spot.shape.queue_free()
 	var car := Car.new()
 	car.setup(spot.paint, spot.type, spot.is_taxi)
+	car.fuel = randf_range(0.35, 1.0)
 	# Parked cars are drawn facing +X, and real ones face +Z.
 	car.transform = spot.place * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3.UP * 0.05)
 	get_tree().current_scene.add_child(car) if get_tree().current_scene else add_child(car)

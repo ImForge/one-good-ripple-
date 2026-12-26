@@ -2,7 +2,8 @@ class_name Car
 extends Vehicle
 ## A car with real suspension: every wheel has its own spring and its own grip.
 ##
-## W gas, S brake and reverse, A and D steer, Space handbrake, H horn, L lights.
+## W gas, S brake and reverse, A and D steer, Space handbrake, H horn, L lights,
+## Z and X turn signals, R radio.
 
 @export var power := 5200.0        ## How hard the engine pushes, in newtons.
 @export var top_speed := 24.0      ## Meters per second. 24 is about 54 miles an hour.
@@ -20,6 +21,16 @@ var type := "sedan"
 
 var _wheels: Array[VehicleWheel3D] = []
 var _steering_wheel: Node3D
+var _doors := {}               ## -1 for the driver's side, and 1 for the other.
+var _needles: Array[Node3D] = []
+var _screen: Label3D
+var _mirrors: CarMirrors
+var _signals: Array[Node3D] = [] ## Left and right.
+var _signal := 0               ## 1 is left, -1 is right.
+var _signal_turned := false
+var _blink := 0.0
+var _radio: AudioStreamPlayer3D
+var _coughs := 0.0
 var _brake_lights: MeshInstance3D
 var _headlights: Node3D
 var _skid: AudioStreamPlayer3D
@@ -44,8 +55,16 @@ func _ready() -> void:
 	var up := Vector3.UP * lift
 	seat = Vector3(0.38, -0.14, -0.12) + up
 	mass = 1250.0 + lift * 2500.0
+	gallons = 12.0 + lift * 30.0
+	_steering_wheel = CarParts.make_steering_wheel()
+	_steering_wheel.position += up
+	add_child(_steering_wheel)
+	# The hands go along with the wheel for a part of the way.
+	var hands := Node3D.new()
+	hands.name = "Hands"
+	_steering_wheel.add_child(hands)
 	grips = {
-		left_hand = Vector3(0.56, 0.87, 0.36) + up, right_hand = Vector3(0.20, 0.87, 0.36) + up,
+		left_hand = [hands, Vector3(0.175, 0.02, -0.02)], right_hand = [hands, Vector3(-0.175, 0.02, -0.02)],
 		left_foot = Vector3(0.48, 0.34, 0.72) + up, right_foot = Vector3(0.28, 0.34, 0.74) + up,
 	}
 	eye_height = 1.2
@@ -59,21 +78,47 @@ func _ready() -> void:
 	var look := Node3D.new()
 	look.rotation.y = -PI / 2.0
 	add_child(look)
-	look.add_child(CarParts.make_body(type, paint, label == "taxi"))
+	look.add_child(CarParts.make_body(type, paint, label == "taxi", true))
+	for side: float in [-1.0, 1.0]:
+		_doors[side] = CarParts.make_door(type, paint, side)
+		look.add_child(_doors[side])
+	_add_dashboard(look, up)
+	_signals = CarParts.make_signals(type)
+	for lamp in _signals:
+		add_child(lamp)
+	_mirrors = CarMirrors.new()
+	add_child(_mirrors)
+	_mirrors.setup(CarShape.new(null, type, paint))
 	_brake_lights = CarParts.make_brake_lights(type)
 	look.add_child(_brake_lights)
 	_headlights = CarParts.make_headlights(type)
 	_headlights.visible = false
 	add_child(_headlights)
-	_steering_wheel = CarParts.make_steering_wheel()
-	_steering_wheel.position += up
-	add_child(_steering_wheel)
 
 	for z: float in [shape.axle, -shape.axle]:
 		for x: float in [0.80, -0.80]:
 			_add_wheel(Vector3(x, shape.wheel + 0.17, z), z > 0.0, shape.wheel)
 	_loop = _add_loop("engine", 70.0)
 	_skid = _add_loop("skid", 60.0)
+
+
+## The needles and the little screen in the middle, which really work.
+func _add_dashboard(look: Node3D, up: Vector3) -> void:
+	for spot: Vector3 in [CarParts.DIALS[0], CarParts.DIALS[1], CarParts.FUEL_DIAL]:
+		var needle := CarParts.make_needle(0.024 if spot == CarParts.FUEL_DIAL else 0.045)
+		needle.position = spot + up
+		look.add_child(needle)
+		_needles.append(needle)
+	_screen = Label3D.new()
+	_screen.font_size = 40
+	_screen.outline_size = 0
+	_screen.pixel_size = 0.00062
+	_screen.shaded = false
+	_screen.modulate = Color(0.75, 0.93, 1.0)
+	_screen.position = Vector3(0.5465, 0.90, 0.0) + up
+	_screen.rotation.y = -PI / 2.0
+	_screen.visibility_range_end = 6.0
+	look.add_child(_screen)
 
 
 func _add_wheel(place: Vector3, is_front: bool, radius: float) -> void:
@@ -100,10 +145,17 @@ func _physics_process(delta: float) -> void:
 	var gas := 0.0
 	var turn := 0.0
 	var handbrake := driver == null
-	if driver:
+	if is_driven():
 		gas = Input.get_axis("move_back", "move_forward")
 		turn = Input.get_axis("move_right", "move_left")
 		handbrake = Input.is_action_pressed("jump")
+		burn(gas, delta)
+		if not can_run():
+			gas = _sputter(gas, delta)
+		_show_dashboard()
+	elif driver:
+		handbrake = true
+	_update_signals(turn, delta)
 	_drive(gas, turn, handbrake, delta)
 	_update_sound(gas, handbrake, delta)
 	# The parking brake. Without it, a car with one wheel on the curb creeps away.
@@ -117,6 +169,82 @@ func _physics_process(delta: float) -> void:
 		_still_for = 0.0
 	if driver == null and _loop.playing and linear_velocity.length() < 0.1:
 		_loop.stop()
+
+
+## An empty tank: the brakes still work, but the engine only coughs.
+func _sputter(gas: float, delta: float) -> float:
+	_coughs -= delta
+	if gas > 0.0 and _coughs <= 0.0:
+		_coughs = 2.2
+		Sounds.play("engine_start", self, global_position + Vector3.UP, -12.0, 30.0, 0.8)
+		var hud := Hud.find(self)
+		if hud:
+			hud.announce("Out of gas. A gas can from the station would help.")
+	return gas if gas * get_forward_speed() < -0.5 else 0.0
+
+
+func _on_empty() -> void:
+	_loop.stop()
+
+
+func refuel(amount: float) -> void:
+	var was_empty := fuel <= 0.0
+	fuel = clampf(fuel + amount, 0.0, 1.0)
+	if was_empty and is_driven():
+		_loop.play()
+
+
+func _show_dashboard() -> void:
+	var speed := absf(get_forward_speed())
+	var parts := [speed / 45.0, _revs * 0.75 + 0.08 if can_run() else 0.0]
+	for i in 2:
+		_needles[i].rotation.x = deg_to_rad(-220.0 + 260.0 * clampf(parts[i], 0.0, 1.0))
+	_needles[2].rotation.x = deg_to_rad(-160.0 + 140.0 * fuel)
+	if Engine.get_physics_frames() % 12 == 0:
+		_screen.text = "%d mph\n%s\nGas %d%%%s" % [
+			roundi(speed * 2.237), DayTime.get_clock(self), roundi(fuel * 100.0), "\n~ radio ~" if _radio and _radio.playing else ""]
+
+
+## The signal goes off by itself when the corner is over, like in a real car.
+func _update_signals(turn: float, delta: float) -> void:
+	if _signal == 0:
+		return
+	_blink = fmod(_blink + delta, 0.75)
+	var is_lit := _blink < 0.38
+	var lamp := _signals[0 if _signal > 0 else 1]
+	if lamp.visible != is_lit:
+		lamp.visible = is_lit
+		if driver:
+			Sounds.play("click", self, global_transform * (seat + Vector3(0, 0.8, 0.5)), -16.0, 5.0, 1.0 if is_lit else 0.8)
+	if turn * _signal > 0.0 and absf(steering) > 0.12:
+		_signal_turned = true
+	elif _signal_turned and absf(steering) < 0.04:
+		signal_turn(0)
+
+
+## 1 is left, -1 is right, 0 is off.
+func signal_turn(way: int) -> void:
+	_signal = way
+	_signal_turned = false
+	_blink = 0.0
+	for lamp in _signals:
+		lamp.visible = false
+
+
+func _move_door(side: float, open: float) -> void:
+	# The driver's side is +X here, and -Z on the car's own drawing.
+	var door: Node3D = _doors[-side]
+	var before := door.rotation.y
+	door.rotation.y = -side * deg_to_rad(62.0) * open
+	if before == 0.0 and door.rotation.y != 0.0:
+		Sounds.play("click", self, get_driver_door(), -4.0, 15.0, 0.6)
+	elif before != 0.0 and door.rotation.y == 0.0:
+		Sounds.play("car_door", self, get_driver_door(), -4.0, 25.0)
+
+
+func _close_door_behind(side: float) -> void:
+	var tween := create_tween()
+	tween.tween_method(func(open: float) -> void: _move_door(side, open), 1.0, 0.0, 0.4).set_delay(0.15)
 
 
 func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:
@@ -135,6 +263,7 @@ func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:
 	var steer_limit := lerpf(steer_slow, steer_fast, clampf(absf(speed) / 20.0, 0.0, 1.0))
 	steering = move_toward(steering, turn * steer_limit, delta * (1.4 if turn != 0.0 else 2.2))
 	_steering_wheel.get_child(0).rotation.z = -steering * 4.0
+	_steering_wheel.get_node("Hands").rotation.z = clampf(-steering * 4.0, -0.95, 0.95)
 	_brake_lights.visible = driver != null and (slowing or handbrake)
 
 
@@ -165,12 +294,29 @@ func _update_sound(gas: float, handbrake: bool, delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if driver == null or not event is InputEventKey or not event.pressed or event.echo:
+	if not is_driven() or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.physical_keycode == KEY_H:
 		honk()
 	elif event.physical_keycode == KEY_L:
 		_headlights.visible = not _headlights.visible
+	elif event.physical_keycode == KEY_Z:
+		signal_turn(0 if _signal == 1 else 1)
+	elif event.physical_keycode == KEY_X:
+		signal_turn(0 if _signal == -1 else -1)
+	elif event.physical_keycode == KEY_R:
+		toggle_radio()
+
+
+func toggle_radio() -> void:
+	if _radio == null:
+		_radio = _add_loop("shop_radio", 18.0)
+		_radio.position = seat + Vector3(-0.4, 0.9, 0.7)
+		_radio.volume_db = -12.0
+	if _radio.playing:
+		_radio.stop()
+	else:
+		_radio.play()
 
 
 func honk() -> void:
@@ -181,14 +327,19 @@ func honk() -> void:
 func _on_enter() -> void:
 	freeze = false
 	_headlights.visible = DayTime.get_night(self) > 0.4
-	Sounds.play("car_door", self, get_driver_door(), -5.0, 25.0)
-	Sounds.play("engine_start", self, global_position + Vector3.UP, -7.0, 40.0)
+	_mirrors.is_on = true
 	_revs = 0.2
+	if not can_run():
+		return
+	Sounds.play("engine_start", self, global_position + Vector3.UP, -7.0, 40.0)
 	_loop.play()
 
 
 func _on_leave() -> void:
-	Sounds.play("car_door", self, get_driver_door(), -3.0, 25.0)
+	_mirrors.is_on = false
+	signal_turn(0)
+	if _radio:
+		_radio.stop()
 
 
 func get_driver_door() -> Vector3:
@@ -197,4 +348,4 @@ func get_driver_door() -> Vector3:
 
 ## Drivers sit on the left. The front is +Z, so their left is +X.
 func can_leave() -> bool:
-	return linear_velocity.length() < 3.0
+	return _moving == Moving.NOT and linear_velocity.length() < 3.0

@@ -20,8 +20,15 @@ const THUMB_BEND := deg_to_rad(22.0)
 var bend := 0.0
 
 ## A hit throws the upper body around for a moment. x bends it back, y twists it.
+## Makes the head tiny, for looking through these eyes.
+var hide_head := false:
+	set(value):
+		hide_head = value
+		active = true
+
 var _flinch := Vector2.ZERO
 var _holds := {}
+var _reaches := {}             ## limb: [where, seconds so far, seconds in all].
 
 
 ## "where" is measured from "thing", so the hand follows when the thing moves.
@@ -31,8 +38,14 @@ func hold(limb: String, thing: Node3D, where: Vector3, strength := 1.0, knee := 
 	_holds[limb] = [thing, where, strength, limb.ends_with("hand"), knee]
 
 
+## Reaches out for something and comes back, like taking a can from a shelf.
+func reach_once(limb: String, where: Vector3, seconds := 0.7) -> void:
+	_reaches[limb] = [where, 0.0, seconds]
+	active = true
+
+
 func is_busy() -> bool:
-	return bend != 0.0 or _flinch != Vector2.ZERO or not _holds.is_empty()
+	return not _reaches.is_empty() or hide_head or bend != 0.0 or _flinch != Vector2.ZERO or not _holds.is_empty()
 
 
 func flinch(back: float, twist: float) -> void:
@@ -60,6 +73,15 @@ func _process_modification_with_delta(delta: float) -> void:
 		_flinch = _flinch.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
 		if _flinch.length() < 0.01:
 			_flinch = Vector2.ZERO
+	if hide_head:
+		skeleton.set_bone_pose_scale(skeleton.find_bone("Bip01 Head"), Vector3.ONE * 0.001)
+	for limb: String in _reaches.keys():
+		var reach: Array = _reaches[limb]
+		reach[1] += delta
+		if reach[1] >= reach[2]:
+			_reaches.erase(limb)
+			continue
+		_reach(skeleton, LIMBS[limb], skeleton.global_transform.affine_inverse() * (reach[0] as Vector3), sin(reach[1] / reach[2] * PI), Vector3.ZERO)
 	for limb: String in _holds:
 		if not is_instance_valid(_holds[limb][0]) or not (_holds[limb][0] as Node3D).is_inside_tree():
 			continue

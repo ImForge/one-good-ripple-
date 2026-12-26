@@ -45,11 +45,22 @@ const GYMS: Array[int] = [3, 6, 10]
 
 var enterable: Array[EnterableBuilding] = []
 var park_lamps: Array[Transform3D] = []
+var shops: Array[ShopRoom] = []
+var gas_stations: Array[GasStation] = []
+## How many ordinary buildings get a real shop you can enter, and what they sell.
+const SHOP_COUNT := 20
+const SHOP_KINDS: Array[String] = ["deli", "coffee", "thrift", "books", "pizza", "clothes", "flowers", "hardware"]
+const SHOP_APART := 34.0
+
+var _shop_spots := {}          ## "building ring wall": [first column, columns, kind, depth].
 
 
 func _ready() -> void:
 	city = (load(CITY_FILE) as JSON).data
 	_build_ground()
+	if not Engine.is_editor_hint():
+		_plan_shops()
+		_build_places()
 	_build_buildings()
 	_build_arch()
 	_build_fountain()
@@ -117,12 +128,107 @@ func _add_flat_surface(mesh: ArrayMesh, material: String, points: Array, height:
 	tool.commit(mesh)
 
 
+## The gas stations and courts we put on empty lots.
+func _build_places() -> void:
+	for place: Dictionary in city.places:
+		if place.kind == "gas":
+			var station := GasStation.new()
+			station.name = "GasStation%d" % (gas_stations.size() + 1)
+			station.setup(place)
+			add_child(station)
+			gas_stations.append(station)
+
+
+# ---------- Shops ----------
+
+## Finds walls along the street with enough room behind them for a whole shop.
+func _plan_shops() -> void:
+	var found: Array[Dictionary] = []
+	for number in city.buildings.size():
+		var building: Dictionary = city.buildings[number]
+		if building.entrance:
+			continue
+		for r in building.rings.size():
+			var points: Array = building.rings[r].points
+			var kinds: Array = building.rings[r].walls
+			for i in kinds.size():
+				if kinds[i] != 2:
+					continue
+				var from := Vector3(points[i * 2], 0.0, points[i * 2 + 1])
+				var to := Vector3(points[i * 2 + 2], 0.0, points[i * 2 + 3])
+				var length := from.distance_to(to)
+				var columns := floori(length / WINDOW_SPACING + 0.3)
+				if columns < 2 or length > 60.0:
+					continue
+				var column := length / columns
+				var wide := 2 if column * 2.0 > 4.6 else 3
+				if wide > columns:
+					continue
+				var along := (to - from) / length
+				var out := Vector3(-along.z, 0.0, along.x)
+				for start: int in [(columns - wide) / 2, 0, columns - wide]:
+					var middle := from + along * column * (start + wide / 2.0)
+					var deep := 0.0
+					for depth: float in [7.6, 6.2, 5.2]:
+						if _has_room_behind(building, middle, along, out, column * wide, depth):
+							deep = depth
+							break
+					if deep > 0.0:
+						found.append({key = "%d %d %d" % [number, r, i], middle = middle, start = start, wide = wide, depth = deep})
+						break
+	# The same shops every time, spread out over the whole map.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in range(found.size() - 1, 0, -1):
+		var k := rng.randi() % (i + 1)
+		var other := found[i]
+		found[i] = found[k]
+		found[k] = other
+	# The first ones are close to where the game starts.
+	var start_spot := Vector3(city.fountain.x, 0.0, city.fountain.z)
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return roundi(a.middle.distance_to(start_spot) / 60.0) < roundi(b.middle.distance_to(start_spot) / 60.0))
+	var chosen: Array[Vector3] = []
+	for spot in found:
+		if chosen.size() >= SHOP_COUNT:
+			break
+		if chosen.all(func(other: Vector3) -> bool: return other.distance_to(spot.middle) > SHOP_APART):
+			_shop_spots[spot.key] = [spot.start, spot.wide, SHOP_KINDS[chosen.size() % SHOP_KINDS.size()], spot.depth]
+			chosen.append(spot.middle)
+
+
+func _has_room_behind(building: Dictionary, middle: Vector3, along: Vector3, out: Vector3, wide: float, deep: float) -> bool:
+	var rings: Array[PackedVector2Array] = []
+	for ring: Dictionary in building.rings:
+		var line := PackedVector2Array()
+		for i in range(0, ring.points.size() - 2, 2):
+			line.append(Vector2(ring.points[i], ring.points[i + 1]))
+		rings.append(line)
+	for x: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+		for z: float in [0.3, deep * 0.5, deep + 0.2]:
+			var point := middle + along * x * (wide - 0.04) - out * z
+			for r in rings.size():
+				if Geometry2D.is_point_in_polygon(Vector2(point.x, point.z), rings[r]) != (r == 0):
+					return false
+	return true
+
+
+func _add_shop(plan: Array, from: Vector3, along: Vector3, out: Vector3, column: float, story: float) -> void:
+	var shop := ShopRoom.new()
+	shop.name = "Shop%d" % (shops.size() + 1)
+	shop.setup(plan[2], Vector3(column * plan[1], story * 0.94, plan[3]))
+	shop.transform = Transform3D(Basis(along, Vector3.UP, out), from + along * column * (plan[0] + plan[1] / 2.0) + Vector3.UP * CURB_HEIGHT)
+	add_child(shop)
+	shops.append(shop)
+
+
 # ---------- Buildings ----------
 
 func _build_buildings() -> void:
 	# Sort the buildings into chunks by where their first corner is.
 	var chunks := {}
-	for building: Dictionary in city.buildings:
+	for number in city.buildings.size():
+		var building: Dictionary = city.buildings[number]
 		if building.entrance:
 			var home := EnterableBuilding.new()
 			home.name = "Building%s" % building.bin
@@ -135,7 +241,7 @@ func _build_buildings() -> void:
 		var key := Vector2i(floori(corner[0] / CHUNK_SIZE), floori(corner[1] / CHUNK_SIZE))
 		if not chunks.has(key):
 			chunks[key] = []
-		chunks[key].append(building)
+		chunks[key].append(number)
 
 	var frames := {}
 	for key: Vector2i in chunks:
@@ -144,9 +250,10 @@ func _build_buildings() -> void:
 		var details := MeshKit.new() # Roofs, cornices, awnings and fire escapes.
 		for material: String in walls:
 			walls[material].begin(Mesh.PRIMITIVE_TRIANGLES)
-		for building: Dictionary in chunks[key]:
+		for number: int in chunks[key]:
+			var building: Dictionary = city.buildings[number]
 			var material := "stone" if building.height > 32.0 else "brick"
-			_add_building(building, walls[material], details, solid, frames)
+			_add_building(building, number, walls[material], details, solid, frames)
 		var mesh := ArrayMesh.new()
 		for material: String in walls:
 			walls[material].set_material(_wall_material(material))
@@ -164,7 +271,7 @@ func _build_buildings() -> void:
 		node.visibility_range_end_margin = 5.0
 
 
-func _add_building(building: Dictionary, walls: SurfaceTool, details: MeshKit, solid: PackedVector3Array, frames: Dictionary) -> void:
+func _add_building(building: Dictionary, number: int, walls: SurfaceTool, details: MeshKit, solid: PackedVector3Array, frames: Dictionary) -> void:
 	var height: float = building.height
 	var floors := maxi(1, roundi(height / FLOOR_HEIGHT))
 	var story := height / floors
@@ -179,7 +286,8 @@ func _add_building(building: Dictionary, walls: SurfaceTool, details: MeshKit, s
 	var longest_street := 0.0
 	var escape := []
 
-	for ring: Dictionary in building.rings:
+	for r in building.rings.size():
+		var ring: Dictionary = building.rings[r]
 		var points: Array = ring.points
 		var kinds: Array = ring.walls
 		for i in kinds.size():
@@ -198,7 +306,19 @@ func _add_building(building: Dictionary, walls: SurfaceTool, details: MeshKit, s
 
 			walls.set_color(color)
 			walls.set_uv2(Vector2(column, code if has_windows else -code))
-			_add_wall(walls, solid, from, to, height + PARAPET, Vector2(columns, floors * (height + PARAPET) / height))
+			var tall := height + PARAPET
+			var uv_size := Vector2(columns, floors * tall / height)
+			var shop: Array = _shop_spots.get("%d %d %d" % [number, r, i], [])
+			if shop.is_empty():
+				_add_wall(walls, solid, from, to, Rect2(0, 0, 1, 1), tall, uv_size)
+			else: # Leaves a hole for the shop.
+				var a: float = float(shop[0]) / columns
+				var b: float = float(shop[0] + shop[1]) / columns
+				_add_wall(walls, solid, from, to, Rect2(0, 0, a, 1), tall, uv_size)
+				_add_wall(walls, solid, from, to, Rect2(b, 0, 1.0 - b, 1), tall, uv_size)
+				var top := story * 0.94 / tall
+				_add_wall(walls, solid, from, to, Rect2(a, top, b - a, 1.0 - top), tall, uv_size)
+				_add_shop(shop, from, (to - from) / length, Vector3(-(to - from).z, 0.0, (to - from).x) / length, column, story)
 
 			var along := (to - from) / length
 			var out := Vector3(-along.z, 0.0, along.x)
@@ -229,9 +349,14 @@ func _add_building(building: Dictionary, walls: SurfaceTool, details: MeshKit, s
 					details.box("plain", middle + Vector3.UP * (top - 0.24) + out * deep / 4.0, Vector3(length, 0.32, deep / 2.0), ledge.darkened(0.12), turn)
 				if on_street:
 					details.box("stone", middle + Vector3.UP * (story * 0.97) + out * 0.06, Vector3(length, 0.20, 0.14), Color(0.72, 0.68, 0.60), turn)
-					details.box("stone", middle + Vector3.UP * 0.32 + out * 0.03, Vector3(length, 0.40, 0.07), Color(0.60, 0.57, 0.52), turn)
+					var base: Array[Vector2] = [Vector2(0.0, length)]
+					if not shop.is_empty():
+						base = [Vector2(0.0, shop[0] * column), Vector2((shop[0] + shop[1]) * column, length)]
+					for part in base:
+						if part.y - part.x > 0.05:
+							details.box("stone", from + along * (part.x + part.y) / 2.0 + Vector3.UP * 0.32 + out * 0.03, Vector3(part.y - part.x, 0.40, 0.07), Color(0.60, 0.57, 0.52), turn)
 					if is_shop:
-						_add_awnings(details, from, along, out, turn, columns, column, story, building.seed)
+						_add_awnings(details, from, along, out, turn, columns, column, story, building.seed, shop)
 					if length > longest_street:
 						longest_street = length
 						escape = [from, along, out, turn, columns, column]
@@ -249,15 +374,22 @@ func _add_building(building: Dictionary, walls: SurfaceTool, details: MeshKit, s
 			solid.append(vertex)
 
 
-## Adds one upright rectangle. Seen from outside, "from" is the left end.
-func _add_wall(tool: SurfaceTool, solid: PackedVector3Array, from: Vector3, to: Vector3, height: float, uv_size: Vector2) -> void:
-	var up := Vector3.UP * height
+## Adds an upright rectangle. Seen from outside, "from" is the left end. "part" says
+## which piece of the wall to make: 0, 0, 1, 1 is all of it.
+func _add_wall(tool: SurfaceTool, solid: PackedVector3Array, start: Vector3, end: Vector3, part: Rect2, height: float, uv_size: Vector2) -> void:
+	if part.size.x < 0.001:
+		return
+	var up := Vector3.UP * height * part.size.y
+	var from := start.lerp(end, part.position.x) + Vector3.UP * height * part.position.y
+	var to := start.lerp(end, part.end.x) + Vector3.UP * height * part.position.y
 	var direction := (to - from).normalized()
 	# A rectangle is two triangles, so six corners.
 	var corners: Array[Vector3] = [from, from + up, to + up, from, to + up, to]
+	var low := part.position * uv_size
+	var high := part.end * uv_size
 	var uvs: Array[Vector2] = [
-		Vector2(0, 0), Vector2(0, uv_size.y), uv_size,
-		Vector2(0, 0), uv_size, Vector2(uv_size.x, 0),
+		low, Vector2(low.x, high.y), high,
+		low, high, Vector2(high.x, low.y),
 	]
 	tool.set_normal(Vector3(-direction.z, 0.0, direction.x))
 	for i in 6:
@@ -266,7 +398,7 @@ func _add_wall(tool: SurfaceTool, solid: PackedVector3Array, from: Vector3, to: 
 		solid.append(corners[i])
 
 
-func _add_awnings(kit: MeshKit, from: Vector3, along: Vector3, out: Vector3, turn: Basis, columns: int, column: float, story: float, seed_value: float) -> void:
+func _add_awnings(kit: MeshKit, from: Vector3, along: Vector3, out: Vector3, turn: Basis, columns: int, column: float, story: float, seed_value: float, shop: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(seed_value * 1000.0) + columns
 	var cloth := Color.from_hsv(rng.randf(), 0.65, 0.36)
@@ -274,14 +406,20 @@ func _add_awnings(kit: MeshKit, from: Vector3, along: Vector3, out: Vector3, tur
 	var k := 0
 	while k < columns:
 		var wide := mini(rng.randi_range(1, 3), columns - k)
-		if rng.randf() < 0.6:
+		var has_awning := rng.randf() < 0.6
+		var number := rng.randi()
+		if not shop.is_empty() and k < shop[0] + shop[1] and k + wide > shop[0]:
+			cloth = Color.from_hsv(rng.randf(), 0.65, 0.36) # A real shop is here already.
+			k += wide
+			continue
+		if has_awning:
 			var center := from + along * column * (k + wide / 2.0) + Vector3.UP * story * 0.76
 			var span := column * wide - 0.3
 			kit.box("cloth", center + out * 0.55 + Vector3.DOWN * 0.08, Vector3(span, 0.04, 1.15), cloth, turn * Basis(Vector3.RIGHT, 0.32))
 			kit.box("cloth", center + out * 1.09 + Vector3.DOWN * 0.36, Vector3(span, 0.22, 0.02), cloth.lightened(0.08), turn)
 		if column * wide > 2.4:
 			var name_sign := Label3D.new()
-			name_sign.text = SHOPS[rng.randi() % SHOPS.size()]
+			name_sign.text = SHOPS[number % SHOPS.size()]
 			name_sign.font_size = 72
 			name_sign.outline_size = 0
 			name_sign.pixel_size = minf(0.0052, (column * wide - 0.4) / (name_sign.text.length() * 50.0))

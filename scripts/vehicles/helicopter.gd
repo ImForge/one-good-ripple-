@@ -37,6 +37,9 @@ func _ready() -> void:
 	camera_height = 2.4
 	eye_height = 1.25
 	camera_swings = false
+	gallons = 30.0
+	endurance = 480.0
+	eyes = Vector3(0.0, 1.20, 0.15)
 	seat = Vector3(0.36, 0.36, 0.72)
 	grips = {
 		right_hand = Vector3(0.22, 1.20, 1.18), left_hand = Vector3(0.66, 0.98, 0.98),
@@ -83,13 +86,19 @@ func get_height() -> float:
 
 
 func can_leave() -> bool:
-	return not is_flying() and linear_velocity.length() < 1.5
+	return _moving == Moving.NOT and not is_flying() and linear_velocity.length() < 1.5
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if driver:
+	if is_driven():
 		_read_keys()
+		burn(clampf(wish.length() / top_speed, 0.2, 1.0), delta)
+	if not can_run() and engine_on:
+		# Without an engine the falling air keeps the rotor turning, just enough to land.
+		wish = Vector3(wish.x * 0.4, -climb_speed, wish.z * 0.4)
+		if not is_flying():
+			engine_on = false
 	_spin = move_toward(_spin, 1.0 if engine_on else 0.0, delta / SPIN_UP_TIME)
 	var is_grounded := not is_flying()
 	# Lifting off needs a fast rotor and a wish to go up.
@@ -186,7 +195,13 @@ func _process(delta: float) -> void:
 
 func _on_enter() -> void:
 	Sounds.play("car_door", self, global_position + Vector3.UP, -7.0, 25.0)
-	engine_on = true
+	engine_on = can_run()
+
+
+func _on_empty() -> void:
+	var hud := Hud.find(self)
+	if hud:
+		hud.announce("Out of fuel! It will come down by itself. Look for an open spot.")
 
 
 func _on_leave() -> void:

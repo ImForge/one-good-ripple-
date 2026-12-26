@@ -51,6 +51,11 @@ var is_crouching := false
 ## Set while you carry someone or something heavy. 1 is no burden at all.
 var burden := 1.0
 
+## Money and pockets.
+var wallet := Wallet.new()
+## Seconds of extra speed left from coffee or chocolate.
+var energy := 0.0
+
 var _lean := Vector2.ZERO
 var _velocity_before := Vector3.ZERO
 var _performing := ""          ## A movement like dancing, until you walk away.
@@ -64,6 +69,7 @@ var _start_transform: Transform3D
 @onready var _model: CharacterModel = $Model
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 @onready var fighter: Fighter = $Fighter
+@onready var pockets: Pockets = $Pockets
 
 
 func _ready() -> void:
@@ -160,6 +166,7 @@ func gain_pump(amount: float) -> void:
 
 
 func _process(delta: float) -> void:
+	energy = maxf(energy - delta, 0.0)
 	if _model.pump > 0.0 and station == null:
 		_model.pump -= delta / 600.0
 
@@ -216,15 +223,36 @@ func leave_station(where: Vector3, facing: float) -> void:
 	reset_physics_interpolation()
 
 
-## Sits down behind the wheel.
+## Where your body is and which way it faces.
+func get_body_place() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, _model.global_rotation.y), global_position)
+
+
+## Starts getting in. The vehicle moves us from now on.
 func board(new_vehicle: Vehicle) -> void:
+	if fighter.carried:
+		fighter.put_down()
 	_model.stop_doing()
+	is_crouching = false
+	(_shape.shape as CapsuleShape3D).height = 1.8
+	_shape.position.y = 0.9
+	_camera_rig.lower(0.0)
 	_model.lean = Vector2.ZERO
 	vehicle = new_vehicle
 	collision_layer = 0
 	_shape.disabled = true
 	_frames_to_solid = 0
 	_model.rotation.y = 0.0
+	_model.show_move("walk_busy", 0.8)
+	_camera_rig.follow_vehicle(vehicle)
+
+
+func start_sitting() -> void:
+	_model.show_move("sit")
+
+
+## In the seat, with our hands on the wheel.
+func settle(_vehicle: Vehicle) -> void:
 	_model.show_move("sit")
 	for limb: String in vehicle.grips:
 		var grip: Variant = vehicle.grips[limb]
@@ -232,7 +260,13 @@ func board(new_vehicle: Vehicle) -> void:
 			hold(limb, grip[0], grip[1])
 		else:
 			hold(limb, vehicle, grip)
-	_camera_rig.follow_vehicle(vehicle)
+
+
+## Lets go of the wheel and stands up.
+func unsettle() -> void:
+	_model.hands.let_go()
+	_model.hands.bend = 0.0
+	_model.show_move("idle")
 
 
 ## Puts a hand or foot on something.
@@ -312,6 +346,8 @@ func _apply_walking(delta: float) -> void:
 		top_speed = 1.3
 	elif fighter.is_guarding():
 		top_speed = 1.4
+	elif energy > 0.0 and top_speed == run_speed:
+		top_speed *= 1.18
 	top_speed *= burden
 	if in_water:
 		top_speed *= water_speed

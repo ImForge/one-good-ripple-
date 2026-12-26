@@ -18,7 +18,7 @@ func get_prompt() -> String:
 func can_use(player: Player) -> bool:
 	if vehicle.driver:
 		return vehicle.driver == player and vehicle.can_leave()
-	return vehicle.visible and not vehicle.is_taken
+	return vehicle.visible and not vehicle.is_taken and player.fighter.carried == null
 
 
 func use(player: Player) -> void:
