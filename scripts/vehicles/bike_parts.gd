@@ -5,7 +5,37 @@ const DARK := Color(0.06, 0.06, 0.065)
 const STEEL := Color(0.72, 0.73, 0.75)
 
 
+static var _models := {}
+
+
+## Building one takes a while, so every kind and color is built once and then copied.
 static func make(type: String, paint: Color) -> Dictionary:
+	var key := "%s %s" % [type, paint]
+	if not _models.has(key):
+		_models[key] = _build(type, paint)
+	var model: Dictionary = _models[key]
+	var frame: Node3D = model.frame
+	var copy: Node3D = frame.duplicate()
+	var parts := {}
+	for part: String in model:
+		var path := _get_path(frame, model[part])
+		var node: Node = copy
+		for place in path:
+			node = node.get_child(place)
+		parts[part] = node
+	return parts
+
+
+## The way down from one node to another, as "the third child, then the first".
+static func _get_path(from: Node, to: Node) -> Array[int]:
+	var path: Array[int] = []
+	while to != from:
+		path.push_front(to.get_index())
+		to = to.get_parent()
+	return path
+
+
+static func _build(type: String, paint: Color) -> Dictionary:
 	var parts := _make_motorcycle(paint) if type == "motorcycle" else _make_bicycle(paint)
 	for part: MeshInstance3D in (parts.frame as Node3D).find_children("*", "MeshInstance3D", true, false):
 		part.layers = 1 | EnterableBuilding.INDOOR_LAYER
@@ -129,8 +159,11 @@ static func _make_motorcycle(paint: Color) -> Dictionary:
 	_mudguard(kit, Vector3(0, 0.31, -0.70), 0.345, 0.075, -10.0, 135.0, paint)
 	kit.box("plain", Vector3(0, 0.60, -0.98), Vector3(0.20, 0.13, 0.01), Color(0.93, 0.78, 0.30), Basis(Vector3.RIGHT, 0.25))
 	kit.box("car_red", Vector3(0, 0.71, -0.845), Vector3(0.12, 0.055, 0.04))
-	kit.bar("car_dark", Vector3(0.10, 0.27, -0.05), Vector3(0.25, 0.03, -0.10), 0.011, 0.011, 6)
 	frame.add_child(kit.make_node("Frame"))
+	var stand := MeshKit.new()
+	stand.bar("car_dark", Vector3(0.10, 0.27, -0.05), Vector3(0.25, 0.03, -0.10), 0.011, 0.011, 6)
+	var stand_node := stand.make_node("Stand")
+	frame.add_child(stand_node)
 
 	# Everything that turns with the handlebars.
 	var steering := _node(frame, Vector3(0, 0.0, 0.0))
@@ -177,7 +210,7 @@ static func _make_motorcycle(paint: Color) -> Dictionary:
 	var brake := MeshKit.new()
 	brake.box("brake_glow", Vector3(0, 0.71, -0.868), Vector3(0.115, 0.05, 0.01))
 	return {
-		frame = frame, steering = steering,
+		frame = frame, steering = steering, stand = stand_node,
 		front_wheel = _node(steering, Vector3(0, 0.31, 0.70), tire), back_wheel = _node(frame, Vector3(0, 0.31, -0.70), tire),
 		left_grip = _node(steering, Vector3(0.35, 1.11, 0.25)), right_grip = _node(steering, Vector3(-0.35, 1.11, 0.25)),
 		left_pedal = _node(frame, Vector3(0.21, 0.33, 0.02)), right_pedal = _node(frame, Vector3(-0.21, 0.33, 0.02)),

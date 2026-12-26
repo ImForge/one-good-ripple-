@@ -64,6 +64,7 @@ func _ready() -> void:
 	_player = get_parent().get_node("Player")
 	_graphics = get_parent().get_node("Graphics")
 	_crowd = get_parent().get_node_or_null("Crowd")
+	TrafficCar.prepare()
 	_read_lanes((get_parent().get_node("Neighborhood") as CityBuilder).city)
 
 

@@ -14,6 +14,8 @@ const FOLDER := "res://scripts/life/acts/"
 
 ## room: meters of free space it needs around it. rest: seconds before it returns.
 const ALL := {
+	"food_cart": {rarity = Rarity.COMMON, room = 1.7, rest = 60.0},
+	"street_fight": {rarity = Rarity.UNCOMMON, room = 1.5, rest = 420.0},
 	"smoker": {rarity = Rarity.COMMON, room = 0.8, rest = 60.0},
 	"music_lover": {rarity = Rarity.COMMON, room = 0.8, rest = 60.0},
 	"coffee_break": {rarity = Rarity.COMMON, room = 1.0, rest = 60.0},

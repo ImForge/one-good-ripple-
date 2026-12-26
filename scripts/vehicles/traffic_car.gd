@@ -60,6 +60,25 @@ static func read_path(points: PackedVector3Array, distance: float) -> Vector3:
 	return points[0]
 
 
+## Builds every kind of car in every color while the game loads. Doing that when a car
+## first drives up would stop the picture for a moment.
+static func prepare() -> void:
+	for paint: Color in CityBuilder.CAR_COLORS:
+		for kind: String in CarShape.TYPES:
+			_get_body(kind, paint, false)
+		for kind: String in Bike.TYPES:
+			BikeParts.make(kind, paint).frame.free()
+	_get_body("sedan", CityBuilder.TAXI_YELLOW, true)
+
+
+## Give this a duplicate() before you use it.
+static func _get_body(kind: String, color: Color, taxi: bool) -> Node3D:
+	var key := "%s %s %s" % [kind, color, taxi]
+	if not _bodies.has(key):
+		_bodies[key] = CarParts.make_body(kind, color, taxi)
+	return _bodies[key]
+
+
 func start(new_lane: Traffic.Lane, where: float) -> void:
 	lane = new_lane
 	along = where
@@ -306,6 +325,8 @@ func _build_bike() -> void:
 	add_child(_look)
 	_bike = BikeParts.make(type, paint)
 	_look.add_child(_bike.frame)
+	if _bike.has("stand"):
+		_bike.stand.visible = false
 	_brake_lights = _bike.brake_light if _bike.has("brake_light") else Node3D.new()
 	_headlight = _bike.light
 	var box := BoxShape3D.new()
@@ -352,13 +373,10 @@ func _build() -> void:
 	var lift: float = shape.seat_lift
 	_axle = shape.axle
 	_wheel_size = shape.wheel
-	var key := "%s %s %s" % [type, paint, is_taxi]
-	if not _bodies.has(key):
-		_bodies[key] = CarParts.make_body(type, paint, is_taxi)
 	var look := Node3D.new()
 	look.rotation.y = -PI / 2.0
 	add_child(look)
-	look.add_child((_bodies[key] as Node3D).duplicate())
+	look.add_child(_get_body(type, paint, is_taxi).duplicate())
 	_brake_lights = CarParts.make_brake_lights(type)
 	look.add_child(_brake_lights)
 	for z: float in [_axle, -_axle]:

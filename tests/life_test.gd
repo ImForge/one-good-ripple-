@@ -27,6 +27,8 @@ func _ready() -> void:
 		await _test_city()
 	if only.is_empty() or "scenes" in only:
 		await _test_scenes()
+	if only.is_empty() or "corner" in only:
+		await _test_corner()
 	if only.is_empty() or "helicopter" in only:
 		await _test_helicopter()
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
@@ -93,6 +95,52 @@ func _test_scenes() -> void:
 		_check("kindness makes ripples", _life.ripples - ripples >= 5, _life.ripples - ripples)
 	var actors := _crowd.people.filter(func(p: Person) -> bool: return p.act != null)
 	_check("nobody is stuck in a finished scene", actors.is_empty(), actors.size())
+
+
+## Lunch from a cart, a fight you can stop, and one you lose.
+func _test_corner() -> void:
+	_life.amounts = [0, 0, 0] as Array[int]
+	_life._next_visit = INF
+	for act in _life.acts.duplicate():
+		_life.finish(act)
+	# Lunch from the cart.
+	_player.global_position = PLAZA + Vector3(0.0, 0.1, 3.0)
+	var cart := _life.start("food_cart", PLAZA)
+	await _wait(1.0)
+	_player.wallet.cash = 10.0
+	cart._sell("hotdog", _player, Hud.find(_player))
+	_check("the cart sells hot dogs", _player.wallet.has("hotdog") and is_equal_approx(_player.wallet.cash, 6.0), _player.wallet.cash)
+	cart._sell("falafel", _player, Hud.find(_player))
+	_check("but not for free", not _player.wallet.has("falafel"))
+	Hud.find(_player).panel.close()
+	_life.finish(cart)
+	await _wait(0.5)
+	# Nobody steps in, so they fight.
+	_player.global_position = PLAZA + Vector3(0.0, 0.1, 8.0)
+	var fight := _life.start("street_fight", PLAZA)
+	var they_fight := false
+	for i in 100:
+		await _wait(0.2)
+		they_fight = they_fight or (is_instance_valid(fight) and fight.actors[0].state == Person.State.TROUBLE)
+	_check("an argument turns into a fight", they_fight)
+	_life.finish(fight)
+	await _wait(0.5)
+	# This time you do.
+	fight = _life.start("street_fight", PLAZA)
+	_player.global_position = fight.get_middle() + Vector3(0.0, 0.1, 1.6)
+	await _wait(1.5)
+	var ripples := _life.ripples
+	_check("you can step in", fight._peace.can_use(_player))
+	fight._peace.use(_player)
+	await _wait(9.0)
+	_check("you calmed them down", _life.ripples == ripples + 1 and fight.actors.all(func(p: Person) -> bool: return p.state != Person.State.TROUBLE), _life.ripples - ripples)
+	_life.finish(fight)
+	# Getting knocked out costs a little.
+	_player.wallet.cash = 100.0
+	_player.fighter.take_hit(500.0, Vector3.ZERO, null)
+	_check("a knockout costs some cash", is_equal_approx(_player.wallet.cash, 85.0), _player.wallet.cash)
+	await _wait(7.0)
+	_check("and you get up again", not _player.is_down)
 
 
 func _test_helicopter() -> void:

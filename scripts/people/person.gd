@@ -168,6 +168,13 @@ func watch(where: Vector3, what: Node3D, moves: Array, seconds: float) -> void:
 		_leaves_in = seconds)
 
 
+## Out of a fight and back to standing here, whatever happened before.
+func start_calmly(moves: Array) -> void:
+	state = State.STANDING
+	velocity = Vector3.ZERO
+	start_standing(position, _facing, moves)
+
+
 ## Keeps facing something that moves, like a star walking by.
 func keep_facing(what: Node3D) -> void:
 	_look_at = what

@@ -112,6 +112,8 @@ func _physics_process(delta: float) -> void:
 	_drive(gas, turn, handbrake, delta)
 	_lean_into_corner(delta)
 	_turn_parts(gas, delta)
+	if _parts.has("stand"):
+		_parts.stand.visible = driver == null # Folded away while you ride.
 	super(delta)
 	if driver == null and linear_velocity.length() < 0.25 and absf(_lean + STAND_LEAN) < 0.01:
 		freeze = true

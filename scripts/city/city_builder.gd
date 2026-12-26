@@ -34,9 +34,11 @@ const CAR_TYPES: Array[String] = ["sedan", "suv", "hatchback", "sedan", "suv", "
 const CLOSE_CARS := 48.0 ## Farther away than this, parked cars are drawn simpler.
 const TAXI_YELLOW := Color(1.0, 0.80, 0.10)
 ## Every shop gets one of these over its window. They are all made up.
-const SHOPS: Array[String] = [
-	"BAKERY", "BOOKS", "LAUNDROMAT", "PIZZA", "DELI & GROCERY", "FLOWERS", "BARBER", "COFFEE",
-	"HARDWARE", "TAILOR", "RECORDS", "PHARMACY", "FRUIT MARKET", "SHOE REPAIR", "NOODLES", "THRIFT SHOP",
+## In the same order as "kind" in shaders/rooms.gdshaderinc, so sign and window match.
+const SHOPS: Array[Array] = [
+	["BAKERY", "CAFE", "CAKES & PIES"], ["BOOKS", "RECORDS", "COMICS"], ["TAILOR", "LAUNDROMAT", "THRIFT SHOP", "SHOES"],
+	["FRUIT MARKET", "DELI & GROCERY", "CORNER STORE"], ["PHARMACY", "BARBER", "OPTICIAN"], ["FLOWERS", "PLANTS & POTS"],
+	["PIZZA", "NOODLES", "DINER", "TACOS"],
 ]
 
 var city: Dictionary
@@ -283,7 +285,8 @@ func _add_building(building: Dictionary, number: int, walls: SurfaceTool, detail
 	var floors := maxi(1, roundi(height / FLOOR_HEIGHT))
 	var story := height / floors
 	var seed_value: float = roundf(building.seed * 255.0) / 255.0
-	var color := Color(building.color[0], building.color[1], building.color[2], building.seed)
+	# A quarter more, so it is the same whole number after any kind of rounding.
+	var color := Color(building.color[0], building.color[1], building.color[2], (seed_value * 255.0 + 0.25) / 255.0)
 	var paint := Color(building.color[0], building.color[1], building.color[2])
 	# These must match shaders/facade.gdshader, which draws the flat version.
 	var trim := Color(0.80, 0.78, 0.73) if seed_value < 0.62 else Color(0.25, 0.25, 0.26)
@@ -409,10 +412,10 @@ func _add_awnings(kit: MeshKit, from: Vector3, along: Vector3, out: Vector3, tur
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(seed_value * 1000.0) + columns
 	var cloth := Color.from_hsv(rng.randf(), 0.65, 0.36)
-	# Shops are one to three windows wide. Not every shop has its awning out.
+	# Shops are two windows wide. Not every shop has its awning out.
 	var k := 0
 	while k < columns:
-		var wide := mini(rng.randi_range(1, 3), columns - k)
+		var wide := mini(2, columns - k)
 		var has_awning := rng.randf() < 0.6
 		var number := rng.randi()
 		if not shop.is_empty() and k < shop[0] + shop[1] and k + wide > shop[0]:
@@ -426,7 +429,8 @@ func _add_awnings(kit: MeshKit, from: Vector3, along: Vector3, out: Vector3, tur
 			kit.box("cloth", center + out * 1.09 + Vector3.DOWN * 0.36, Vector3(span, 0.22, 0.02), cloth.lightened(0.08), turn)
 		if column * wide > 2.4:
 			var name_sign := Label3D.new()
-			name_sign.text = SHOPS[number % SHOPS.size()]
+			var names: Array = SHOPS[(roundi(seed_value * 255.0) * 5 + k / 2 * 3) % SHOPS.size()]
+			name_sign.text = names[number % names.size()]
 			name_sign.font_size = 72
 			name_sign.outline_size = 0
 			name_sign.pixel_size = minf(0.0052, (column * wide - 0.4) / (name_sign.text.length() * 50.0))

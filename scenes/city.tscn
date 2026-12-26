@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scripts/shops/finds.gd" id="17"]
 
 [ext_resource type="Script" path="res://scripts/weather/weather.gd" id="18"]
+[ext_resource type="Script" path="res://scripts/preloader.gd" id="19"]
 
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
@@ -122,3 +123,6 @@ script = ExtResource("16")
 
 [node name="Finds" type="Node3D" parent="."]
 script = ExtResource("17")
+
+[node name="Preloader" type="Node" parent="."]
+script = ExtResource("19")

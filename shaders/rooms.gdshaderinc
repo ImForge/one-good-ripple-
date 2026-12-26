@@ -37,8 +37,75 @@ vec3 room_color(vec2 spot, vec2 room_size, vec3 sight, vec2 id) {
 	return color * mix(1.0, 0.25, clamp(hit.z / depth, 0.0, 1.0));
 }
 
-// Like room_color, but with rows of shelves full of things for sale.
-vec3 shop_color(vec2 spot, vec2 room_size, vec3 sight, vec2 id) {
+// What stands along the walls of a shop. "p" is the place on the wall in meters, and
+// "kind" is what they sell, in the same order as SHOPS in city_builder.gd.
+vec3 shop_wall(vec2 p, vec2 id, int kind) {
+	vec3 wall = kind == 4 ? vec3(0.72, 0.78, 0.80) : kind == 6 ? vec3(0.34, 0.15, 0.10) : kind == 0 ? vec3(0.66, 0.55, 0.40) : vec3(0.50, 0.44, 0.36);
+	if (kind == 6) {
+		// A place to eat: lamps, pictures, and tables with people's plates.
+		vec2 cell = vec2(floor(p.x / 1.3), 0.0);
+		vec2 q = vec2(fract(p.x / 1.3), p.y);
+		float pick = room_random(cell + id);
+		vec2 frame = abs(q - vec2(0.5, 1.75)) - vec2(0.17, 0.24);
+		wall = mix(wall, vec3(0.55, 0.42, 0.25) * (0.5 + pick), step(max(frame.x, frame.y), 0.0));
+		wall += vec3(1.0, 0.62, 0.28) * smoothstep(0.42, 0.0, distance(q * vec2(1.3, 1.0), vec2(0.65, 2.35))) * 0.8;
+		wall = mix(wall, vec3(0.86, 0.82, 0.74), step(abs(q.x - 0.5), 0.34) * step(abs(p.y - 0.78), 0.035));
+		return mix(wall, vec3(0.10, 0.06, 0.04), step(p.y, 0.74) * step(abs(abs(q.x - 0.5) - 0.22), 0.07));
+	}
+	if (kind == 2) {
+		// Clothes on two rails.
+		float row = floor(p.y / 1.12);
+		vec2 q = vec2(fract(p.x / 0.11), fract(p.y / 1.12));
+		float pick = room_random(vec2(floor(p.x / 0.11), row) + id);
+		vec3 cloth = mix(vec3(0.10, 0.11, 0.16), 0.40 + 0.30 * cos(6.283 * (vec3(0.05, 0.40, 0.70) + pick * 1.7)), step(0.35, pick));
+		float hangs = step(0.95 - 0.55 - 0.25 * room_random(vec2(pick, row)), q.y) * step(q.y, 0.90) * step(0.08, q.x) * step(p.y, 2.24);
+		wall = mix(wall, cloth * (0.7 + 0.5 * q.x), hangs);
+		return mix(wall, vec3(0.75), step(abs(q.y - 0.92), 0.012) * step(p.y, 2.24));
+	}
+	if (kind == 5) {
+		// Buckets full of flowers, on steps.
+		vec2 size = vec2(0.24, 0.40);
+		vec2 cell = floor(p / size);
+		vec2 q = fract(p / size);
+		float pick = room_random(cell + id);
+		vec3 bloom = pick < 0.25 ? vec3(0.70, 0.10, 0.12) : pick < 0.50 ? vec3(0.88, 0.52, 0.60) : pick < 0.70 ? vec3(0.90, 0.72, 0.18) : pick < 0.86 ? vec3(0.90, 0.88, 0.82) : vec3(0.46, 0.30, 0.62);
+		vec3 color = mix(wall, vec3(0.10, 0.24, 0.08), step(q.y, 0.72));
+		vec2 dots = fract(q * vec2(3.0, 4.0)) - 0.5;
+		color = mix(color, bloom, step(length(dots), 0.42) * step(0.40, q.y));
+		color = mix(color, vec3(0.30, 0.33, 0.35), step(q.y, 0.30) * step(abs(q.x - 0.5), 0.40));
+		return p.y < 2.0 ? color : wall;
+	}
+	// The others have shelves, with very different things on them.
+	vec2 size = kind == 0 ? vec2(0.27, 0.40) : kind == 3 ? vec2(0.36, 0.36) : kind == 4 ? vec2(0.12, 0.30) : vec2(0.07, 0.36);
+	vec2 cell = floor(p / size);
+	vec2 q = fract(p / size);
+	float pick = room_random(cell + id);
+	vec3 wood = kind == 4 ? vec3(0.88, 0.90, 0.92) : kind == 0 ? vec3(0.56, 0.40, 0.25) : vec3(0.34, 0.24, 0.16);
+	vec3 color = kind == 4 ? vec3(0.60, 0.66, 0.70) : vec3(0.15, 0.12, 0.09);
+	vec3 goods;
+	float here;
+	if (kind == 0) { // Bread and cakes.
+		goods = mix(vec3(0.62, 0.36, 0.14), vec3(0.88, 0.70, 0.44), pick);
+		goods = mix(goods, vec3(0.92, 0.66, 0.70), step(0.86, pick));
+		here = step(length((q - vec2(0.5, 0.18)) * vec2(1.0, 1.35)), 0.40) * step(0.05, q.y);
+	} else if (kind == 3) { // Crates of fruit, sorted by color.
+		goods = pick < 0.22 ? vec3(0.62, 0.09, 0.06) : pick < 0.42 ? vec3(0.86, 0.42, 0.07) : pick < 0.60 ? vec3(0.84, 0.70, 0.16) : pick < 0.82 ? vec3(0.30, 0.46, 0.12) : vec3(0.30, 0.13, 0.26);
+		vec2 dots = fract(q * vec2(4.0, 4.0)) - 0.5;
+		here = step(length(dots), 0.48) * step(q.y, 0.62);
+	} else if (kind == 4) { // Small boxes and bottles.
+		goods = mix(vec3(0.92, 0.94, 0.96), 0.5 + 0.4 * cos(6.283 * (vec3(0.55, 0.40, 0.25) + pick)), step(0.45, pick));
+		here = step(0.14, q.x) * step(q.x, 0.86) * step(q.y, 0.35 + 0.4 * room_random(cell + 3.0));
+	} else { // The backs of books and records.
+		goods = 0.27 + 0.17 * cos(6.283 * (vec3(0.0, 0.25, 0.55) + pick * 1.3));
+		here = step(0.08, q.x) * step(q.y, 0.62 + 0.26 * room_random(cell + id + 4.0)) * step(0.06, pick);
+	}
+	color = mix(color, goods, here);
+	color = mix(color, wood, step(0.93, q.y));
+	return p.y < 2.3 ? color : wall;
+}
+
+// Like room_color, but a shop with things for sale.
+vec3 shop_color(vec2 spot, vec2 room_size, vec3 sight, vec2 id, int kind) {
 	float depth = 4.5;
 	vec3 size = vec3(room_size, depth);
 	vec3 start = vec3(spot, 0.0);
@@ -52,17 +119,7 @@ vec3 shop_color(vec2 spot, vec2 room_size, vec3 sight, vec2 id) {
 	} else {
 		// Side walls and the back wall all carry shelves.
 		vec2 p = vec2(reach == away.z ? hit.x : hit.z, hit.y);
-		vec2 cell = vec2(floor(p.x / 0.17), floor(p.y / 0.42));
-		vec2 q = vec2(fract(p.x / 0.17), fract(p.y / 0.42));
-		float pick = room_random(cell + id);
-		color = vec3(0.50, 0.44, 0.36);
-		if (p.y < 2.35) {
-			vec3 goods = 0.45 + 0.35 * cos(6.283 * (vec3(0.0, 0.33, 0.67) + pick));
-			goods = mix(goods, vec3(0.75, 0.70, 0.60), 0.35);
-			float here = step(0.10, q.x) * step(q.x, 0.92) * step(q.y, 0.45 + 0.40 * room_random(cell + id + 4.0)) * step(0.12, pick);
-			color = mix(vec3(0.14, 0.11, 0.09), goods, here);
-			color = mix(color, vec3(0.42, 0.31, 0.21), step(0.92, q.y));
-		}
+		color = shop_wall(p, id, kind);
 	}
 	return color * mix(0.95, 0.45, clamp(hit.z / depth, 0.0, 1.0));
 }

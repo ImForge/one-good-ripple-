@@ -154,6 +154,13 @@ func knock_down(push: Vector3) -> void:
 	_model.lean = Vector2.ZERO
 	_model.do("fall_back", 1.15, 0.08)
 	Sounds.play("hit_body", _player, _player.global_position, 0.0)
+	# Some of your money rolls away while you lie there.
+	var lost := snappedf(minf(_player.wallet.cash * 0.15, 40.0), 0.25)
+	if health <= 0.0 and lost >= 1.0:
+		_player.wallet.pay(lost)
+		var hud := Hud.find(self)
+		if hud:
+			hud.announce("Ouch. %s fell out of your pocket." % Goods.write_price(lost))
 
 
 func heal(amount: float) -> void:

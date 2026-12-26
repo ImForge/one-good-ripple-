@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2o42rg8xtp51"
-path="res://.godot/imported/business_male_03_opacity_color.png-eaa5d7e5990ae0a8324795a068fe44bd.ctex"
+path.s3tc="res://.godot/imported/business_male_03_opacity_color.png-eaa5d7e5990ae0a8324795a068fe44bd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f2647b7812a082118f62462df939c635"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/business_male_03_opacity_color.png"
-dest_files=["res://.godot/imported/business_male_03_opacity_color.png-eaa5d7e5990ae0a8324795a068fe44bd.ctex"]
+dest_files=["res://.godot/imported/business_male_03_opacity_color.png-eaa5d7e5990ae0a8324795a068fe44bd.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -51,6 +51,15 @@ static func get_effect(what: String) -> AudioStreamRandomizer:
 	return _loaded[what]
 
 
+## Every short sound's file, so they can be read before they are needed.
+static func get_files() -> Array[String]:
+	var files: Array[String] = []
+	for what: String in VERSIONS:
+		for i in VERSIONS[what]:
+			files.append("%s%s_%d.ogg" % [FOLDER, what, i + 1])
+	return files
+
+
 ## A long sound that repeats forever without a gap.
 static func get_loop(what: String) -> AudioStreamOggVorbis:
 	var stream: AudioStreamOggVorbis = load("%s%s.ogg" % [FOLDER, what])
