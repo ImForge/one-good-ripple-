@@ -346,7 +346,7 @@ func _forget() -> void:
 # ---------- Finding ----------
 
 func _can_act() -> bool:
-	return not _player.is_down and _player.vehicle == null and _player.station == null
+	return not _player.is_down and _player.vehicle == null and _player.station == null and _player.game == null
 
 
 func _get_people() -> Array:

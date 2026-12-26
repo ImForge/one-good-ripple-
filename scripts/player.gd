@@ -40,6 +40,8 @@ var vehicle: Vehicle
 
 ## The machine or seat you are using, or null.
 var station: Station
+## The basketball game you play in, or null.
+var game: HoopGame
 
 ## After getting out of something, we are moved first and made solid a moment later.
 ## The other way around, our body would sweep through the vehicle and kick it away.

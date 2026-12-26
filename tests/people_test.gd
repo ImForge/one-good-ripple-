@@ -90,7 +90,7 @@ func _test_talking() -> void:
 	var person := await _meet(Person.State.WALKING)
 	await _wait(0.2)
 	var interactor: Interactor = _player.get_node("Interactor")
-	_check("the screen offers to say hello", interactor.target is Greeting and interactor.target.get_prompt() == "Say hello", interactor.target)
+	_check("the screen offers to say hello", interactor.target is Greeting and interactor.target.get_prompt() == "Talk", interactor.target)
 	person.talk()
 	await _wait(0.7)
 	var speech: Label3D = person.get("_speech")

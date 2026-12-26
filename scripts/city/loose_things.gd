@@ -3,7 +3,7 @@ extends Node3D
 ## Things you can push, kick and knock over: trash bags and boxes next to the
 ## bins, and balls in the park. Real physics moves them.
 
-const BALL_COUNT := 14
+const BALL_COUNT := 3
 
 
 func _ready() -> void:
@@ -100,11 +100,4 @@ func _make_box() -> Mesh:
 
 
 func _make_ball() -> Mesh:
-	var ball := SphereMesh.new()
-	ball.radius = 0.12
-	ball.height = 0.24
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.86, 0.38, 0.12)
-	skin.roughness = 0.6
-	ball.material = skin
-	return ball
+	return Basketball.make_mesh()

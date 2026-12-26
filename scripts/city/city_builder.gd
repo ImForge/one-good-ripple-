@@ -47,6 +47,7 @@ var enterable: Array[EnterableBuilding] = []
 var park_lamps: Array[Transform3D] = []
 var shops: Array[ShopRoom] = []
 var gas_stations: Array[GasStation] = []
+var courts: Array[Court] = []
 ## How many ordinary buildings get a real shop you can enter, and what they sell.
 const SHOP_COUNT := 20
 const SHOP_KINDS: Array[String] = ["deli", "coffee", "thrift", "books", "pizza", "clothes", "flowers", "hardware"]
@@ -137,6 +138,12 @@ func _build_places() -> void:
 			station.setup(place)
 			add_child(station)
 			gas_stations.append(station)
+		elif place.kind == "court":
+			var court := Court.new()
+			court.name = "Court%d" % (courts.size() + 1)
+			court.setup(place)
+			add_child(court)
+			courts.append(court)
 
 
 # ---------- Shops ----------

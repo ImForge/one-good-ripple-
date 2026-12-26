@@ -276,7 +276,8 @@ func _rest() -> void:
 		if _on_arrival.is_valid():
 			_on_arrival.call()
 			return
-	_time_left = randf_range(4.0, 14.0)
+	# Someone already stands here? Then only for a moment.
+	_time_left = randf_range(4.0, 14.0) if _crowd.get_near(self, 0.7).is_empty() else randf_range(0.2, 0.8)
 	_model.rest_style = ["idle", "look_around", "wait", "phone", "text", "text", "drink", "music"].pick_random()
 	_model.show_move(_model.rest_style)
 
