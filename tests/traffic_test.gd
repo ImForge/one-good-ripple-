@@ -66,7 +66,7 @@ func _watch_traffic() -> void:
 			for car in _traffic.cars:
 				for other in _traffic.cars:
 					if car != other and _touch(car, other):
-						crashes[[car.lane.street, other.lane.street]] = [car.is_turning, other.is_turning, car.global_position]
+						crashes[[car.lane.street, other.lane.street]] = [car.type, other.type, car.is_turning, other.is_turning, car._detour, car.global_position, other.global_position]
 				for person in (_traffic._crowd as Crowd).people:
 					var spot := car.global_transform.affine_inverse() * person.global_position
 					if absf(spot.x) < 0.8 and absf(spot.z) < 2.3 and car.speed > 1.0:
@@ -89,7 +89,8 @@ func _test_busy_street() -> void:
 		for car in _traffic.cars:
 			if car.global_position.distance_to(_player.global_position) < 35.0:
 				seen[car] = true
-	_check("cars pass by you", seen.size() >= 6, seen.size())
+	_check("cars pass by you", seen.size() >= 6, [seen.size(), _player.global_position, _traffic.cars.map(func(car: TrafficCar) -> Array:
+		return [car.lane.street, roundi(car.along), roundi(car.speed), roundi(car.global_position.distance_to(_player.global_position))])])
 
 
 ## Somebody left a car in the middle of the road. Life goes on around it.

@@ -16,6 +16,7 @@ const GONE := 150.0
 const HIDDEN := 95.0          ## ...nor in view, unless it is this far away.
 const APART := 13.0
 const TO_CROSS := 9.0          ## Seconds people need to get to the other side.
+const ROOM_EACH := 20.0        ## New cars only start where every car has this much street.
 const PASSES_BY := 60.0        ## Streets this close to you get most of the cars.
 
 enum Light { GREEN, YELLOW, RED }
@@ -78,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	_wait = 0.25
 	for car: TrafficCar in cars.duplicate():
 		var distance := car.global_position.distance_to(_player.global_position)
-		if distance > GONE or (car.blocked_for > 30.0 and not _is_seen(car.global_position)):
+		if distance > GONE or ((car.blocked_for > 30.0 or (car.slow_for > 25.0 and distance > 45.0)) and not _is_seen(car.global_position)):
 			remove(car)
 	var wanted := roundi(amounts[_graphics.level] * DayTime.get_busyness(self))
 	if not _is_started:
@@ -139,6 +140,11 @@ func may_enter(car: TrafficCar) -> bool:
 		if other != car and other.is_turning and other.turn.next == car.turn.next:
 			return false
 	return true
+
+
+## A street with a queue on it doesn't need more cars.
+func _is_full(lane: Lane) -> bool:
+	return cars.filter(func(car: TrafficCar) -> bool: return car.lane == lane).size() >= maxi(1, int(lane.length / ROOM_EACH))
 
 
 ## Puts a new car on a lane. Returns null if there is no room.
@@ -227,7 +233,7 @@ func warn_people(car: TrafficCar) -> void:
 ## Is something standing here that will not drive on by itself?
 func is_abandoned(spot: Vector3) -> bool:
 	for vehicle: Vehicle in get_tree().get_nodes_in_group(Vehicle.GROUP):
-		if vehicle.driver == null and vehicle.linear_velocity.length() < 0.3 and vehicle.global_position.distance_to(spot) < 5.5:
+		if vehicle.driver == null and vehicle.linear_velocity.length() < 0.3 and vehicle.global_position.distance_to(spot) < 2.4:
 			return true
 	return false
 
@@ -258,7 +264,7 @@ func _add_on_the_way() -> void:
 			var along := randf_range(3.0, maxf(lane.length - 8.0, 3.0))
 			var spot := TrafficCar.read_path(lane.points, along)
 			var distance := spot.distance_to(here)
-			if distance > CLOSEST and distance < FARTHEST and not _is_seen(spot):
+			if distance > CLOSEST and distance < FARTHEST and not _is_full(lane) and not _is_seen(spot):
 				var car := add(lane, along)
 				if car:
 					route.remove_at(0)

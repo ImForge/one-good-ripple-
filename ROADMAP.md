@@ -8,60 +8,71 @@ someone has looked at it. Something that only looks right is "partly done".
 
 ## Done
 
-- **City:** 500 x 500 m of Greenwich Village from real map data, 327 buildings,
-  20 of them with stairs, apartments and a roof.
-- **People:** 29 different neighbors who walk, rest, sit, chat in pairs, step around
-  each other, look at you, talk with a voice, and complain when you run into them.
-- **Water:** a fountain with jets, ripples, wading and floating balls.
-- **Loose things:** balls, boxes and bags with real physics and hit sounds.
-- **Sound:** footsteps on three surfaces, doors, splashes, city, birds and voices.
-- **Vehicles:** every parked car can be borrowed (sedan, SUV, hatchback, van, taxi),
-  plus motorcycles, bicycles and a helicopter. Suspension, brakes, handbrake, horn,
-  lights, engine sound, seats, dials, hands on the wheel. People jump aside.
-- **Street life:** 18 scenes that start and end by themselves, with rarity and
-  cooldowns: streamer, street makeup, dates, a star with photographers, a movie-style
-  mafia crew, a dancer, a workout class, someone arguing with a pigeon, and more.
-- **Animals:** dogs on leashes that sniff and bark, sparrows that fly off.
-- **Helicopter:** lands near you after about a minute, and you may fly it.
-- **Gyms:** three, with a real mirror, six exercises, regulars and a coach. Training
-  gives you a visible pump that fades over ten minutes.
-- **Phone:** 10 people text you, with 41 different ways to answer. Some answers start
-  something: a date, the way to the gym.
-- **Quests:** Biscuit the lost beagle, a nurse who is late for work, a date with Maya.
-- **Benches:** sit on any free bench, and hold Space to watch the day go by.
-- **Day and night:** one day takes 48 minutes. Sun, moon, stars, rooms that light up,
-  street and park lamps, a lit arch and fountain, quieter streets at night.
-- **Traffic:** cars with drivers on the real one-way streets, traffic lights,
-  indicators, turns, braking for people, honking.
+**The neighborhood**
+- 500 x 500 m of Greenwich Village from real map data, 324 buildings. 20 have stairs,
+  apartments and a roof, 20 have a real shop, 3 have a gym.
+- Shop windows show what the sign above them says they sell.
+- Day and night (48 minutes), with rooms, street lamps and headlights that go on.
+- Weather: sunny, cloudy, rain, thunderstorms and fog, with wet roads, puddles, wind in
+  the trees, umbrellas, and tires that slip more in the wet. F6 shows the next one.
+- A fountain, balls and boxes with real physics, dogs, sparrows, pigeons.
+
+**You**
+- Walking, running, jumping, landing and crouching with recorded movements.
+- Punching, blocking, kicking, grabbing, carrying and throwing, with sounds. You can be
+  knocked out, which costs some cash.
+- Pockets, cash, food that heals, and things you can give away.
+- A phone with 10 people and 41 ways to answer, three quests, a date.
+
+**Vehicles**
+- Every parked car, motorcycle and bicycle can be used, and so can the helicopter.
+- Cars in traffic too: stop one and ask. Some drivers say no.
+- Doors that open, getting in and out, an inside with moving dials and working mirrors.
+- Fuel that runs out, gas cans, and two gas stations with pumps and a mini mart.
+- Turn signals, radio, horn, lights.
+
+**People**
+- 39 different neighbors with names, jobs and moods. They remember what you did, tell
+  each other, ask for favors, give directions, and like some presents more than others.
+- They fall, run away, fight back or shout, depending on who they are.
+- 21 street scenes, among them a hot dog cart you can buy from and an argument that
+  becomes a fight unless you calm them down.
+- Eight kinds of shops with cashiers. You can buy, sell, get caught stealing, and make
+  up for it.
+
+**Traffic and basketball**
+- Cars, taxis, motorcycles and cyclists that follow the real one-way streets, stop at
+  red lights, signal, and drive around abandoned cars. They come past where you are.
+- People wait at the curb until it is safe to cross.
+- Two basketball courts with three against three. Watch, or join a team.
 
 ## Partly done
 
-- **Voices:** Maya, the nurse, and a few quest lines only have text, no voice yet.
+- **Most buildings are only a front.** The 20 homes, 20 shops and 3 gyms are real
+  inside. The other windows are painted by a shader, and those doors don't open.
+- **New conversations are text only.** Greetings, complaints and older scenes have voices.
+- **Speed:** measured without a graphics card. Everything the processor does takes 3 to
+  5 of the 16.7 milliseconds that 60 pictures a second allow. What a GTX 1650 makes of
+  the rain, the mirrors and the streets at night still has to be tried.
+- **Quiet corners:** the paths inside the park are far from any road, so few cars are
+  seen there.
+- **Cars don't get dented.** They crash and stop, but keep their shape.
+- **No police.** People run, shout and remember, but nobody comes to arrest you.
+- **Nothing is saved.** Cash, pockets and ripples start over with every game.
 - **Pigeons** are gray, enlarged sparrows, until there is a real pigeon model.
-- **Getting into vehicles:** you appear in the seat. No door opens yet.
-- **Dials and mirrors in cars:** they are there, but needles and reflections don't move.
-- **Vehicle classes:** they look different, but mostly weigh the difference.
-- **Indicators:** cars in traffic have them, the car you drive does not.
-- **Interiors:** apartments and gyms only. No shops or offices.
-- **Traffic lights:** cars obey them. People cross whenever they like, and cars stop.
-- **Speed:** measured on a server without a graphics card only. It still has to be
-  tried on a GTX 1650, most of all the gym mirror and the streets at night.
 - **Sound levels:** nobody has listened to all of it together yet.
 
 ## Next, in this order
 
-1. **Interaction framework:** pick up, carry, throw, drawers, lights, TVs, taps,
-   vending machines, with animation and sound for each.
-2. **Movement:** crouching, landing, stopping, stairs, car doors that open for real.
-3. **Weather:** rain, umbrellas, wet roads. Then shop hours.
-4. **Buildings and shops:** air conditioners, posters, signs, wear, real shop insides.
-5. **Vehicle depth:** damage, surfaces, windows, trunks, moving dials.
-6. **NPC routines and memory:** homes, jobs, schedules, reacting to each other.
-7. **More quests and texts**, a taxi you can hail, buses, parking.
+1. **Saving** cash, things, ripples and what people think of you.
+2. **Speed on a GTX 1650**, once it has been tried there.
+3. **Homes and daily routines** for neighbors, and shop hours.
+4. **More real insides:** offices, a diner to sit in, a laundromat.
+5. **Dents, scratches and broken lights.**
+6. **Voices** for shopkeepers and conversations.
+7. **More quests**, a taxi you can hail, buses.
 8. **Secrets.** Not listed here, because then they would not be secrets.
 9. **More of New York**, block by block. Playing with friends comes last.
-
-Always running alongside: speed, sound levels, and details on streets.
 
 ## Missing pieces
 

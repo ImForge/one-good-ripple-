@@ -1,9 +1,10 @@
 # One Good Ripple
 
-**Milestone 3, in progress: a living neighborhood.** 500 by 500 meters of Greenwich
-Village, New York, built from the city's own map data, with 20 buildings to explore,
-neighbors who talk, traffic, day and night, three gyms, a phone, small quests, and cars,
-motorcycles, bicycles and a helicopter to borrow. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
+**Milestone 4: a neighborhood you can really use.** 500 by 500 meters of Greenwich
+Village, New York, built from the city's own map data. Drive any car, shop with real
+money, talk to neighbors who remember you, play basketball, get caught in the rain, and
+leave the place a little better than you found it. See [ROADMAP.md](ROADMAP.md) for
+what is done, what is only partly done, and what comes next.
 
 ## Run it
 
@@ -17,26 +18,51 @@ motorcycles, bicycles and a helicopter to borrow. See [ROADMAP.md](ROADMAP.md) f
 
 ## Controls
 
+Press **F1** at any time: the game shows the keys for what you are doing right now.
+
+**On foot**
+
 | Action | Key |
 | --- | --- |
-| Walk | W A S D or the arrow keys |
-| Run | Hold Shift |
-| Jump | Space |
-| Look around | Mouse |
-| Doors, saying hello, sitting, training, getting in and out of vehicles | E |
-| Take out your phone, or put it away | P |
-| Answer a text or a question | 1, 2, 3 |
-| Next chat on the phone | Tab |
-| In the gym: one more repetition | Space |
-| On a bench: make time fly | Hold Space |
-| Drive or ride | W gas, S brake, A D steer, Space handbrake, H horn, L lights |
-| Fly the helicopter | W A S D, Space up, Shift down |
-| Sound on or off | M |
+| Walk, run, jump, crouch | W A S D, hold Shift, Space, C |
+| Use what the screen says: doors, people, shelves, cars, seats | E |
+| Choose an answer | 1, 2, 3 and so on |
+| Phone, next chat | P, Tab |
+| Your pockets: eat, drink, give, see what you carry | I |
+| Punch, block, kick | Left click, hold right click, F |
+| Grab somebody or something, carry it, throw it | G |
 | First-person view and back | V |
-| Free the mouse | Esc, then click the window to go back |
-| Hide or show the help text | F1 |
-| Show frames per second | F3 |
+
+**In vehicles**
+
+| Action | Key |
+| --- | --- |
+| Gas, brake and reverse, steer | W, S, A D |
+| Handbrake | Space |
+| Horn, lights, radio | H, L, R |
+| Turn signals | Z, X |
+| Look from the inside | V |
+| Fly the helicopter | W A S D, Space up, Shift down |
+
+**Basketball** (press E at the court to join)
+
+| Action | Key |
+| --- | --- |
+| Shoot | Hold left click, let go in the green |
+| Pass, or ask for the ball | Right click |
+| Steal, block | Left click, Space |
+| Leave the game | E |
+
+**Everything else**
+
+| Action | Key |
+| --- | --- |
+| Hide or show the help | F1 |
+| Frames per second | F3 |
 | Graphics: low, medium, high | F4 |
+| Next weather | F6 |
+| Sound on or off | M |
+| Free the mouse | Esc, then click the window to go back |
 
 ## What to try
 
@@ -51,8 +77,14 @@ motorcycles, bicycles and a helicopter to borrow. See [ROADMAP.md](ROADMAP.md) f
    way to the gym. If Maya writes, well, that is up to you.
 7. At the gym, look for the **RIPPLE GYM** sign. Go in, open the first door on the
    right, and stand in front of the mirror.
-8. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
-9. Press **F3** and run across the map. Aim for about 60. If it is lower, press
+8. Walk into one of the 20 shops with a real door, take something off a shelf with **E**, and pay
+   the cashier. Then find out what happens if you don't.
+9. Borrow a car, press **V**, and drive to a gas station.
+10. Stop a car in traffic by standing in front of it, and ask the driver for it.
+11. Look for two people arguing. You have a few seconds to calm them down.
+12. Press **F6** until it rains.
+13. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
+14. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
 The test level from milestone 1 is still here: open `scenes/test_level.tscn` and
@@ -100,6 +132,13 @@ city.tscn                  the game
 | `scripts/gym/mirror.gd` | The real mirror |
 | `scripts/vehicles/traffic.gd` | Lanes, crossings and traffic lights |
 | `scripts/city/day_time.gd` | The time of day |
+| `scripts/weather/weather.gd` | Sun, clouds, rain, storms and fog |
+| `scripts/shops/goods.gd` | Everything you can buy and every kind of shop |
+| `scripts/people/small_talk.gd` | Names, jobs and everything people say |
+| `scripts/people/conversation.gd` | What you can answer, and what they think of you |
+| `scripts/fight/fighter.gd` | Your punches, kicks and grabs. `trouble.gd` is their side of it |
+| `scripts/court/hoop_game.gd` | The rules of a basketball game. `baller.gd` is one player |
+| `scripts/preloader.gd` | Reads files in the background, so the picture never stops |
 | `scripts/city/city_builder.gd` | Turns `city/city.json` into a 3D city |
 | `scripts/city/street_props.gd` | Shapes of lamps, benches, cars, trees |
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
@@ -109,7 +148,7 @@ city.tscn                  the game
 | `scripts/city/mesh_kit.gd` | Joins many small shapes into one fast one |
 | `scripts/city/surfaces.gd` | Every material, by name |
 
-The windows of the other 307 buildings are a trick: `shaders/facade.gdshader` works
+The windows of the ordinary buildings are a trick: `shaders/facade.gdshader` works
 out what a room behind the glass would look like, without building one. How the map
 was made is explained in `city/README.md`.
 
@@ -158,7 +197,11 @@ keyboard alone while they run.
 | `tests/gym_test.tscn` | Every machine in all three gyms | |
 | `tests/phone_test.tscn` | Every answer to every text, benches and the quests | |
 | `tests/day_test.tscn` | The clock, the sun and the lamps | |
-| `tests/traffic_test.tscn` | Crashes, jams and red lights | |
+| `tests/traffic_test.tscn` | Crashes, jams, red lights, and cars that pass by you | |
+| `tests/shop_test.tscn` | Every shop, buying, selling, stealing, gas | |
+| `tests/talk_test.tscn` | Conversations, moods, favors | |
+| `tests/fight_test.tscn` | Punching, kicking, grabbing, throwing | |
+| `tests/court_test.tscn` | Games on both courts | |
 
 ## Credits
 

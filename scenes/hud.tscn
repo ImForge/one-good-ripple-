@@ -12,22 +12,6 @@ offset_right = 420.0
 offset_bottom = 160.0
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_font_sizes/font_size = 18
-text = "W A S D: walk
-Shift: run
-Space: jump
-E: open doors, say hello, sit, train, borrow a car
-P: phone   1 2 3: answer   Tab: next chat
-V: first-person view
-Mouse: look around
-Esc: free the mouse, click to return
-F1: hide or show this help
-F3: show speed
-F4: graphics quality
-M: sound on or off
-
-Car and bike: W gas, S brake, A D steer
-Space: handbrake   H: horn   L: lights
-Helicopter: W A S D fly, Space up, Shift down"
 
 [node name="Stats" type="Label" parent="."]
 visible = false

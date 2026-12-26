@@ -6,6 +6,34 @@ extends CanvasLayer
 const GROUP := "hud"
 const ARRIVED := 6.0           ## Meters. A guide disappears once you are this close.
 
+## The help depends on what you are doing. A new kind shows by itself the first time.
+const HELP := {
+	"walk": """W A S D: walk   Shift: run   Space: jump   C: crouch
+Mouse: look around   V: first-person view
+E: use what the screen says: doors, people, shelves, cars, benches
+1 2 3: answer   P: phone   I: pockets
+
+Left click: punch   Hold right click: block   F: kick
+G: grab, carry and throw
+
+F1: hide or show this help   Esc: free the mouse
+F3: speed   F4: graphics   F6: next weather   M: sound""",
+	"car": """W: gas   S: brake and reverse   A D: steer
+Space: handbrake   V: look from the inside
+H: horn   L: lights   R: radio
+Z X: turn signals   E: get out
+Watch the fuel. Gas stations have a pump you can use.""",
+	"bike": """W: go   S: brake   A D: steer   Space: handbrake
+H: horn or bell   L: light   V: view   E: get off""",
+	"helicopter": """W A S D: fly   Space: up   Shift: down
+V: view   E: get out, once you have landed""",
+	"court": """Hold left click, let go in the green: shoot
+Right click: pass, or ask for the ball
+Left click without the ball: steal   Space: jump and block
+Shift: run   E: leave the game""",
+}
+const HELP_SECONDS := 14.0
+
 @onready var _controls: Label = $Controls
 @onready var _stats: Label = $Stats
 @onready var _prompt: Label = $Prompt
@@ -23,6 +51,9 @@ var _answered := Callable()
 var _choice_count := 0
 var _asked_by: Node3D          ## Walk away from them and the question is gone.
 var _news_tween: Tween
+var _help := ""
+var _seen_help: Array[String] = []
+var _help_tween: Tween
 
 
 static func find(from: Node) -> Hud:
@@ -31,9 +62,7 @@ static func find(from: Node) -> Hud:
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	# The help fades away by itself. F1 brings it back.
-	get_tree().create_timer(14.0).timeout.connect(func() -> void:
-		create_tween().tween_property(_controls, "modulate:a", 0.0, 1.5))
+	_show_help("walk")
 	var graphics := get_parent().get_node_or_null("Graphics") as Graphics
 	if graphics:
 		graphics.changed.connect(_on_quality_changed)
@@ -57,6 +86,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_stats.visible = not _stats.visible
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_F1:
+			if _help_tween:
+				_help_tween.kill()
 			_controls.modulate.a = 0.0 if _controls.modulate.a > 0.5 else 1.0
 		elif is_asking() and event.physical_keycode >= KEY_1 and event.physical_keycode < KEY_1 + _choice_count:
 			choose(event.physical_keycode - KEY_1)
@@ -67,6 +98,7 @@ func _process(_delta: float) -> void:
 		_stats.text = "%d frames per second" % Engine.get_frames_per_second()
 	var player := get_tree().get_first_node_in_group("player") as Player
 	_show_goals(player)
+	_show_help(_get_help(player))
 	if is_asking() and player and _asked_by != null:
 		if not is_instance_valid(_asked_by) or player.vehicle or _asked_by.global_position.distance_to(player.global_position) > Conversation.TOO_FAR:
 			stop_asking()
@@ -77,6 +109,35 @@ func _process(_delta: float) -> void:
 		_prompt.text = "%s\nE   %s" % [player.station.get_status(), player.station.get_leave_prompt()]
 	elif _prompt.visible:
 		_prompt.text = "E   %s" % target.get_prompt()
+
+
+func _get_help(player: Player) -> String:
+	if player == null:
+		return "walk"
+	if player.vehicle is Car:
+		return "car"
+	if player.vehicle is Bike:
+		return "bike"
+	if player.vehicle:
+		return "helicopter"
+	return "court" if player.game else "walk"
+
+
+## New help shows for a while and then fades. F1 brings it back.
+func _show_help(kind: String) -> void:
+	if kind == _help:
+		return
+	_help = kind
+	_controls.text = HELP[kind]
+	if kind in _seen_help:
+		return
+	_seen_help.append(kind)
+	if _help_tween:
+		_help_tween.kill()
+	_controls.modulate.a = 1.0
+	_help_tween = create_tween()
+	_help_tween.tween_interval(HELP_SECONDS)
+	_help_tween.tween_property(_controls, "modulate:a", 0.0, 1.5)
 
 
 ## Lets you choose what to say with the number keys. "answered" gets 0, 1, 2 and so on.

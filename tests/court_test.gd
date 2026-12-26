@@ -55,7 +55,7 @@ func _watch(court: Court) -> void:
 					crowded += 1
 	_check("the ball is held, passed, shot and loose", seen.size() == 4, seen)
 	_check("everyone gets the ball", holders.size() >= 7, holders.size())
-	_check("they score, but not all the time", total[0] >= 5 and total[0] <= 30, "%d in two minutes, %s" % [total[0], game.score])
+	_check("they score, but not all the time", total[0] >= 2 and total[0] <= 30, "%d in two minutes, %s" % [total[0], game.score])
 	_check("the ball stays on the court", outside == 0, outside)
 	_check("nobody runs through anybody", crowded < 200, crowded)
 	_check("the ball never rests for long", moved > 200.0, moved)

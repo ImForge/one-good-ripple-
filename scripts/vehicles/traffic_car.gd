@@ -29,6 +29,8 @@ var paint := Color.WHITE
 
 var _before: PackedVector3Array ## What it drove on last, for the back wheels.
 var _gap := INF
+var slow_for := 0.0           ## Seconds since it last really drove.
+var _is_going := false         ## The light turned yellow too late to stop.
 var _detour := 0.0             ## Meters to the side, to get around something in the way.
 var _detour_from := 0.0
 var _route: Array[Traffic.Lane] = []
@@ -127,12 +129,15 @@ func _physics_process(delta: float) -> void:
 		# Slow down in time for the turn, and stop at the line if we may not go.
 		var left := lane.length - along
 		goal = minf(goal, sqrt(_get_turn_speed() ** 2 + 2.0 * SLOW_DOWN * maxf(left, 0.0)))
-		if left < 34.0 and not traffic.may_enter(self) and not (traffic.get_light(lane) == Traffic.Light.YELLOW and left < speed * speed / (2.0 * SLOW_DOWN)):
+		if traffic.get_light(lane) == Traffic.Light.YELLOW and left < speed * speed / (2.0 * SLOW_DOWN):
+			_is_going = true
+		if left < 34.0 and not _is_going and not traffic.may_enter(self):
 			goal = minf(goal, _get_safe_speed(left - 0.3))
 	var brake := EMERGENCY if _gap < speed * speed / (2.0 * SLOW_DOWN) else SLOW_DOWN * 1.4
 	_brake_lights.visible = goal < speed - 0.25 or speed < 0.2
 	speed = move_toward(speed, goal, (SPEED_UP if goal > speed else brake) * delta)
 	blocked_for = blocked_for + delta if speed < 0.1 else 0.0
+	slow_for = slow_for + delta if speed < 3.0 else 0.0
 	_honk_if_stuck(delta)
 	if blocked_for > 4.0 and not is_turning:
 		_try_detour()
@@ -176,6 +181,7 @@ func _advance(distance: float) -> void:
 		_before = lane.points
 		entered_from = lane
 		is_turning = true
+		_is_going = false
 		traffic.crossings[lane.to].inside.append(self)
 
 
@@ -226,10 +232,13 @@ func _get_point(offset: float) -> Vector3:
 func _try_detour() -> void:
 	if _gap > 2.5 or lane.length - along < 24.0 or (_detour != 0.0 and along - _detour_from < 22.0):
 		return
-	if not traffic.is_abandoned(global_position + global_basis.z * 5.0):
+	if not range(3, 8).any(func(ahead: int) -> bool: return traffic.is_abandoned(_get_point(float(ahead)))):
 		return
 	_detour_from = along
 	for side: float in [-2.7, 2.7]:
+		var beside := global_position + global_basis.x * -side
+		if traffic.cars.any(func(other: TrafficCar) -> bool: return other != self and other.global_position.distance_to(beside) < 10.0 and absf(global_basis.x.dot(other.global_position - global_position)) > 1.2):
+			continue # Somebody is driving there.
 		_detour = side
 		if _look_ahead() > 9.0:
 			return
