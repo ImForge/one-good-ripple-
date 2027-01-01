@@ -7,6 +7,9 @@ extends Object
 ## in front of its door. Small ones become homes, and big ones office towers.
 
 const BOX := 0.88              ## How much of its surrounding box it must fill.
+## Only this far from the middle of the map. All 790 on the big map would take a phone
+## too much memory: the game needed 720 MB instead of 370 MB.
+const REACH := 250.0
 const CELL := 8.0              ## The sidewalk is sorted into squares this wide.
 
 var _city: Dictionary
@@ -25,6 +28,8 @@ static func open(city: Dictionary, taken: Array[int]) -> void:
 	for number in city.buildings.size():
 		var building: Dictionary = city.buildings[number]
 		if building.entrance or number in taken or building.rings.size() != 1:
+			continue
+		if maxf(absf(building.rings[0].points[0]), absf(building.rings[0].points[1])) > REACH:
 			continue
 		var entrance := finder._find_entrance(building, number)
 		if entrance:
