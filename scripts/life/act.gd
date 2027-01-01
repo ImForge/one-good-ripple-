@@ -17,6 +17,8 @@ var age := 0.0
 var must_stay := false
 ## Longer than this and it is over, as soon as nobody is looking.
 var duration := 240.0
+## Nobody does this in the rain, so it ends when the rain starts.
+var needs_dry := false
 
 var _beat := 0
 var _next_beat := 1.0
@@ -55,7 +57,7 @@ func get_goal() -> Dictionary:
 
 ## True once it is over early, like a quest that is done.
 func is_over() -> bool:
-	return age > duration
+	return not must_stay and (age > duration or (needs_dry and Weather.get_rain(self) > 0.3))
 
 
 ## Where the scene is now. Some scenes walk around.
@@ -81,6 +83,33 @@ func cast_sitting(file: String, where: Vector3, facing: Vector3, moves: Array) -
 	person.get_model().start_anywhere(moves.pick_random())
 	actors.append(person)
 	return person
+
+
+## Still here and not busy with something else, like being shoved or talking to you.
+func is_ready(person: Person) -> bool:
+	return is_instance_valid(person) and person.state in [Person.State.STANDING, Person.State.SITTING]
+
+
+## Something good you can do only once in this scene.
+func make_ripple_once(why: String) -> void:
+	if not has_meta("helped"):
+		set_meta("helped", true)
+		life.make_ripple(why)
+
+
+## Words on a sign, readable from the -Z side.
+func add_sign(words: String, where: Vector3, size: float, color: Color, tilt := 0.0) -> Label3D:
+	var text := Label3D.new()
+	text.text = words
+	text.font_size = 48
+	text.outline_size = 0
+	text.pixel_size = size / 48.0
+	text.modulate = color
+	text.position = where
+	text.rotation = Vector3(-tilt, PI, 0.0)
+	text.visibility_range_end = 30.0
+	add_child(text)
+	return text
 
 
 ## Asks people who happen to walk by to come and watch, in a half circle.

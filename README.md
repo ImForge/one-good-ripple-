@@ -82,9 +82,11 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 9. Borrow a car, press **V**, and drive to a gas station.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
 11. Look for two people arguing. You have a few seconds to calm them down.
-12. Press **F6** until it rains.
-13. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
-14. Press **F3** and run across the map. Aim for about 60. If it is lower, press
+12. Look for people you can join: a cup game, a chess table, a portrait painter, a guitarist,
+    a frisbee in the park, a stoop sale, or neighbors picking up litter.
+13. Press **F6** until it rains.
+14. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
+15. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
 The test level from milestone 1 is still here: open `scenes/test_level.tscn` and
@@ -208,5 +210,6 @@ keyboard alone while they run.
 - Map data: NYC Open Data. See `city/README.md`.
 - The people and their movements: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
   MIT License. See `assets/people/LICENSE.txt`.
-- Sounds and voices were generated with ElevenLabs. See `tools/sounds`.
+- Sounds and voices were generated with ElevenLabs. See `tools/sounds`. The guitar is pure
+  math: `tools/sounds/make_guitar.py`.
 - The textures were made for this game by `tools/make_textures.py`.
