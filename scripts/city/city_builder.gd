@@ -81,8 +81,7 @@ func _ready() -> void:
 	_build_signs()
 	_build_map_edge()
 	if not Engine.is_editor_hint():
-		add_child(StreetDetails.new(city))
-		add_child(BuildingDetails.new(city, _shop_spots))
+		add_child(StreetDetails.new(city, _shop_spots))
 
 
 # ---------- Ground ----------

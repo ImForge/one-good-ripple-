@@ -6,6 +6,9 @@ extends Node3D
 ## Nothing here is in the map data. It is placed by rules, like "a mailbox stands at the
 ## curb, not in front of a hydrant, and at least 95 meters from the next one". The random
 ## numbers always start the same way, so the street looks the same every time you play.
+##
+## Another processor core makes the plan while the game starts. detail_stream.gd then builds
+## only what is close to you.
 
 const CURB := CityBuilder.CURB_HEIGHT
 ## Meters between two places along the curb where something may stand.
@@ -27,7 +30,8 @@ const CURB_THINGS: Array[Array] = [
 	["parking_sign", 21.0, 0.4, Vector3(0.08, 2.8, 0.08)],
 	["trash_pile", 34.0, 1.3, Vector3.ZERO],
 ]
-const SIGN_CELLS: Array[DetailShapes.Cell] = [DetailShapes.Cell.NO_STANDING, DetailShapes.Cell.TWO_HOURS, DetailShapes.Cell.CLEANING]
+## The things above that come in three versions.
+const VARIED: Array[String] = ["planter", "trash_pile", "parking_sign"]
 
 const TUFTS_PER_METER := 5.0       ## Tufts of grass on every square meter.
 const GRASS_CHUNK := 24.0
@@ -35,6 +39,9 @@ const GRASS_SEEN: Array[float] = [0.0, 20.0, 32.0] ## Meters, for low, medium an
 
 ## Where each kind of thing ended up. For the tests.
 var placed := {}
+
+var stream := DetailStream.new()
+var houses: HouseDetails
 
 var _city: Dictionary
 var _pavement: GroundMap
@@ -44,6 +51,10 @@ var _rng := RandomNumberGenerator.new()
 var _spots: Array[CurbSpot] = []
 var _spot_squares := {}      ## Vector2i: the curb spots in this square.
 var _taken := {}             ## Vector2i: [[place, radius], ...]
+var _batches: Array[DetailBatch] = []
+var _solid := {}             ## Kind: where its solid boxes are.
+var _steam: Array[Vector3] = []
+var _tufts := {}             ## Vector2i: the numbers for all grass in this square.
 var _grass: Array[MultiMeshInstance3D] = []
 var _grass_look: ShaderMaterial
 
@@ -58,37 +69,78 @@ class CurbSpot:
 		return Transform3D(Basis(Vector3.UP.cross(road), Vector3.UP, road), edge + inward * from_edge)
 
 
-func _init(city: Dictionary) -> void:
+func _init(city: Dictionary, shop_spots: Dictionary) -> void:
 	name = "StreetDetails"
 	_city = city
+	houses = HouseDetails.new(city, shop_spots)
 
 
 func _ready() -> void:
+	# Made here once, so that two processor cores never make the same one.
+	DetailBatch.prepare()
+	for material: String in ["road_paint", "yellow_paint", "trim_stone", "stone", "plain", "painted_metal"]:
+		Surfaces.find(material)
+	stream.name = "Stream"
+	add_child(stream)
+	stream.begin_with(_make_plan, _use_plan)
+
+
+func _make_plan() -> void:
 	_rng.seed = 2027
 	_pavement = GroundMap.new(_city.ground.pavement)
 	_road = GroundMap.new(_city.ground.road)
 	_walkways = GroundMap.new(_city.walkways)
 	_remember_what_is_there()
 	_find_curb_spots()
-
-	var close := DetailBatch.new(25.0, 52.0, false)  # Flat and tiny things.
-	var middle := DetailBatch.new(50.0, 95.0, true)  # Things as big as a mailbox.
-	_paint_lanes()
+	var close := DetailBatch.new("Small", 25.0, 52.0, false)        # Flat and tiny things.
+	var middle := DetailBatch.new("Curbside", 50.0, 95.0, true)     # As big as a mailbox.
+	var paint := DetailBatch.new("RoadPaint", 100.0, 170.0, false)
+	_batches = [paint, middle, close]
+	_paint_lanes(paint)
 	_add_manholes(close)
 	_add_ground_pictures(close)
 	_add_tree_beds(middle)
 	_add_curb_things(middle)
 	_dress_lamps(middle)
 	_add_litter(close)
-	close.make_nodes(self, "Small")
-	middle.make_nodes(self, "Curbside")
 	# A phone has no memory to spare for a hundred thousand tufts.
 	if not OS.has_feature("mobile"):
+		_plan_grass()
+
+
+func _use_plan() -> void:
+	for batch in _batches:
+		stream.add_batch(batch)
+	houses.add_to(stream)
+	for thing in CURB_THINGS:
+		if _solid.has(thing[0]):
+			add_child(DetailStream.make_boxes(thing[0] + "Body", thing[3], _solid[thing[0]]))
+	var puff := _make_steam()
+	for place in _steam:
+		var steam := MeshInstance3D.new()
+		steam.mesh = puff
+		steam.position = place
+		steam.visibility_range_end = 110.0
+		steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(steam)
+	if not _tufts.is_empty():
 		_grow_grass()
-		DetailBatch.follow_graphics(self, _apply_quality)
+		var graphics := get_tree().get_first_node_in_group("graphics") as Graphics
+		if graphics:
+			graphics.changed.connect(func(_level_name: String) -> void: _trim_grass(graphics.level))
+		_trim_grass(stream.level)
+	# The plan is made. None of this is needed again.
+	_taken.clear()
+	_solid.clear()
+	_tufts.clear()
+	_spots.clear()
+	_spot_squares.clear()
+	_pavement = null
+	_road = null
+	_walkways = null
 
 
-func _apply_quality(level: int) -> void:
+func _trim_grass(level: int) -> void:
 	for patch in _grass:
 		patch.visible = level > 0
 		patch.visibility_range_end = GRASS_SEEN[level] + GRASS_CHUNK * 0.75
@@ -190,8 +242,7 @@ func _find_nearest_spot(place: Vector3, within: float) -> CurbSpot:
 
 ## Dashed lines next to the lane that cars use, yellow ones between two directions, and
 ## a stop line and an arrow before every crossing.
-func _paint_lanes() -> void:
-	var batch := DetailBatch.new(CityBuilder.CHUNK_SIZE, 170.0, false)
+func _paint_lanes(batch: DetailBatch) -> void:
 	var high := Vector3.UP * 0.010
 	for lane: Dictionary in _city.lanes:
 		var curve := Curve3D.new()
@@ -226,10 +277,9 @@ func _paint_lanes() -> void:
 				var right := room.y - 0.35
 				kit.quad("road_paint", stop * Vector3((left + right) / 2.0, 0, -0.7) + high, stop.basis.x * (right - left) / 2.0, -stop.basis.z * 0.2)
 			if _city.crossings[lane.to].lights:
-				batch.add("arrow", DetailShapes.flat.bind(DetailShapes.Cell.ARROW, Vector2(1.9, 3.4)), _on_lane(curve, length - 5.0).translated(high))
+				batch.add("arrow", _on_lane(curve, length - 5.0).translated(high))
 		if not kit.is_empty():
 			batch.add_kit(kit, _on_lane(curve, length / 2.0).origin)
-	batch.make_nodes(self, "RoadPaint")
 
 
 ## A place on a lane. -Z is where its cars are going, and +X is on their right.
@@ -251,8 +301,6 @@ func _measure_road(place: Transform3D) -> Vector2:
 
 
 func _add_manholes(batch: DetailBatch) -> void:
-	var steaming := 0
-	var puff := _make_steam()
 	for lane: Dictionary in _city.lanes:
 		var points: Array = lane.points
 		var wait := _rng.randf_range(6.0, 18.0)
@@ -267,17 +315,10 @@ func _add_manholes(batch: DetailBatch) -> void:
 			var place := (from + to) / 2.0 + side * _rng.randf_range(-1.4, 1.4)
 			if not _road.has(place) or not _is_free(place, 0.0):
 				continue
-			batch.add("manhole", DetailShapes.flat.bind(DetailShapes.Cell.MANHOLE, Vector2(0.78, 0.78), 0.006, 0.6), Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), place))
+			batch.add("manhole", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), place))
 			_count("manhole", place)
 			if _placed("manhole").size() % 7 == 3:
-				steaming += 1
-				var steam := MeshInstance3D.new()
-				steam.name = "Steam%d" % steaming
-				steam.mesh = puff
-				steam.position = place
-				steam.visibility_range_end = 110.0
-				steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(steam)
+				_steam.append(place)
 
 
 ## One upright card. The shader turns it toward you and draws clouds on it.
@@ -312,20 +353,20 @@ func _add_ground_pictures(batch: DetailBatch) -> void:
 				for stripe: Vector3 in stripes.get(square + Vector2i(x, z), PackedVector3Array()):
 					crosses = crosses or stripe.distance_to(near) < 1.25
 		if crosses:
-			batch.add("domes", DetailShapes.flat.bind(DetailShapes.Cell.DOMES, Vector2(STEP, PAD_LENGTH), 0.006, 0.72), spot.stand(0.20 + PAD_LENGTH / 2.0))
+			batch.add("domes", spot.stand(0.20 + PAD_LENGTH / 2.0))
 			_count("domes", spot.edge)
 		until_drain -= 1
 		if until_drain <= 0 and not crosses:
 			until_drain = _rng.randi_range(18, 34)
 			var place := spot.stand(-0.34)
 			place.origin.y = 0.0
-			batch.add("drain", DetailShapes.flat.bind(DetailShapes.Cell.DRAIN, Vector2(1.0, 0.46), 0.006, 0.6), place)
+			batch.add("drain", place)
 			_count("drain", place.origin)
 		elif _rng.randf() < 0.012:
 			var place := spot.stand(-_rng.randf_range(0.8, 2.0))
 			place.origin.y = 0.0
 			if _road.has(place.origin):
-				batch.add("spray", DetailShapes.flat.bind(DetailShapes.Cell.SPRAY, Vector2(1.3, 1.3)), place)
+				batch.add("spray", place)
 
 
 # ---------- The sidewalk ----------
@@ -340,7 +381,7 @@ func _add_tree_beds(batch: DetailBatch) -> void:
 		var place := spot.stand(0.0)
 		place.origin = base + spot.inward * maxf(0.0, 0.85 - (base - spot.edge).dot(spot.inward))
 		var variant := _rng.randi() % 3
-		batch.add("tree_bed%d" % variant, DetailShapes.tree_bed.bind(variant), place)
+		batch.add("tree_bed%d" % variant, place)
 		_count("tree_bed", base)
 
 
@@ -366,38 +407,12 @@ func _add_curb_things(batch: DetailBatch) -> void:
 			_take(place.origin, thing[2])
 			_count(kind, place.origin)
 			solid.append(place.translated_local(Vector3.UP * size.y / 2.0))
-			var make: Callable
-			var variant := _rng.randi() % 3
-			match kind:
-				"signal_box": make = DetailShapes.signal_box
-				"kiosk": make = DetailShapes.kiosk
-				"news_boxes": make = DetailShapes.news_boxes
-				"mailbox": make = DetailShapes.mailbox
-				"fire_alarm": make = DetailShapes.fire_alarm
-				"parking_meter": make = DetailShapes.parking_meter
-				"planter": make = DetailShapes.planter.bind(variant)
-				"trash_pile": make = DetailShapes.trash_pile.bind(variant)
-				"parking_sign":
-					make = DetailShapes.parking_sign.bind(SIGN_CELLS[variant])
-					# Signs are read from along the street, not from across it.
-					place.basis = place.basis * Basis(Vector3.UP, PI / 2.0 * (1.0 if _rng.randf() < 0.5 else -1.0))
-			batch.add(kind + str(variant), make, place)
+			if kind == "parking_sign":
+				# Signs are read from along the street, not from across it.
+				place.basis = place.basis * Basis(Vector3.UP, PI / 2.0 * (1.0 if _rng.randf() < 0.5 else -1.0))
+			batch.add(kind + str(_rng.randi() % 3) if kind in VARIED else kind, place)
 		if size != Vector3.ZERO:
-			add_child(make_boxes(kind + "Body", size, solid))
-
-
-## One body with many solid boxes.
-static func make_boxes(node_name: String, size: Vector3, places: Array[Transform3D]) -> StaticBody3D:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var body := StaticBody3D.new()
-	body.name = node_name
-	for place in places:
-		var collision := CollisionShape3D.new()
-		collision.shape = shape
-		collision.transform = place
-		body.add_child(collision)
-	return body
+			_solid[kind] = solid
 
 
 func _dress_lamps(batch: DetailBatch) -> void:
@@ -405,9 +420,9 @@ func _dress_lamps(batch: DetailBatch) -> void:
 		var place := Transform3D(Basis(Vector3.UP, _city.lamps[i + 2]), Vector3(_city.lamps[i], CURB, _city.lamps[i + 1]))
 		var number := i / 3
 		if number % 3 != 2:
-			batch.add("lamp_basket%d" % (number % 4), DetailShapes.lamp_basket.bind(number % 4), place)
+			batch.add("lamp_basket%d" % (number % 4), place)
 		if number % 2 == 0:
-			batch.add("lamp_banner", DetailShapes.lamp_banner, place)
+			batch.add("lamp_banner", place)
 
 
 func _add_litter(batch: DetailBatch) -> void:
@@ -425,29 +440,25 @@ func _add_litter(batch: DetailBatch) -> void:
 			place.basis = Basis(Vector3.UP, _rng.randf() * TAU)
 			if pick < 0.15:
 				place.basis = place.basis.scaled(Vector3.ONE * _rng.randf_range(0.7, 1.3))
-				batch.add("leaves", DetailShapes.flat.bind(DetailShapes.Cell.LEAVES, Vector2(0.9, 0.9), 0.008), place)
+				batch.add("leaves", place)
 			elif pick < 0.18:
-				batch.add("paper", DetailShapes.flat.bind(DetailShapes.Cell.PAPER, Vector2(0.24, 0.24), 0.009), place)
+				batch.add("paper", place)
 			elif pick < 0.20:
-				batch.add("cup", DetailShapes.cup, place)
+				batch.add("cup", place)
 			elif pick < 0.215:
-				batch.add("can", DetailShapes.can, place)
+				batch.add("can", place)
 			else:
 				var variant := _rng.randi() % 2
 				place = spot.stand(0.17) # In the gap behind the curbstone.
 				place.origin += place.basis.x * _rng.randf_range(-0.7, 0.7)
-				batch.add("weeds%d" % variant, DetailShapes.weeds.bind(variant), place.scaled_local(Vector3.ONE * 0.6))
+				batch.add("weeds%d" % variant, place.scaled_local(Vector3.ONE * 0.6))
 
 
 # ---------- Grass ----------
 
 ## Real blades on all the lawns. They only exist close to you; farther away the picture
 ## on the ground is enough.
-func _grow_grass() -> void:
-	_grass_look = ShaderMaterial.new()
-	_grass_look.shader = load("res://shaders/grass_blades.gdshader")
-	var tuft := _make_tuft()
-	var chunks := {}
+func _plan_grass() -> void:
 	var points: Array = _city.ground.grass
 	var owed := 0.0
 	for i in range(0, points.size(), 6):
@@ -464,24 +475,30 @@ func _grow_grass() -> void:
 				v = 1.0 - v
 			var place := a + b * u + c * v
 			var key := Vector2i(floori(place.x / GRASS_CHUNK), floori(place.y / GRASS_CHUNK))
-			if not chunks.has(key):
-				chunks[key] = PackedFloat32Array()
+			if not _tufts.has(key):
+				_tufts[key] = PackedFloat32Array()
 			var turn := _rng.randf() * TAU
 			var size := _rng.randf_range(0.7, 1.35)
 			var s := sin(turn) * size
 			var t := cos(turn) * size
 			var dry := _rng.randf()
 			# Twelve numbers for where it stands and how it is turned, four for its color.
-			chunks[key].append_array(PackedFloat32Array([
+			_tufts[key].append_array(PackedFloat32Array([
 				t, 0.0, s, place.x, 0.0, size, 0.0, CURB, -s, 0.0, t, place.y,
 				lerpf(0.045, 0.115, dry), lerpf(0.105, 0.155, dry), lerpf(0.020, 0.035, dry), 1.0]))
-	for key: Vector2i in chunks:
+
+
+func _grow_grass() -> void:
+	_grass_look = ShaderMaterial.new()
+	_grass_look.shader = load("res://shaders/grass_blades.gdshader")
+	var tuft := _make_tuft()
+	for key: Vector2i in _tufts:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.use_colors = true
 		many.mesh = tuft
-		many.instance_count = chunks[key].size() / 16
-		many.buffer = chunks[key]
+		many.instance_count = _tufts[key].size() / 16
+		many.buffer = _tufts[key]
 		var patch := MultiMeshInstance3D.new()
 		patch.name = "Grass_%d_%d" % [key.x, key.y]
 		patch.multimesh = many

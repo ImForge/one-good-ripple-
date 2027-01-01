@@ -1,14 +1,15 @@
-class_name BuildingDetails
-extends Node3D
+class_name HouseDetails
+extends RefCounted
 ## Everything that sticks to the ordinary buildings: stone trim, air conditioners, flower
 ## boxes, drainpipes, shop signs, posters, graffiti, flags, and the machines on the roofs.
 ##
 ## The walls and windows are made in city_builder.gd. This walks along the same walls with
-## the same sums, so that an air conditioner lands exactly in a window.
+## the same sums, so that an air conditioner lands exactly in a window. It works on one block
+## at a time, when detail_stream.gd asks for it.
 
 const CURB := CityBuilder.CURB_HEIGHT
-const POSTERS: Array[DetailShapes.Cell] = [DetailShapes.Cell.LOST_CAT, DetailShapes.Cell.GIG, DetailShapes.Cell.THEATER, DetailShapes.Cell.STOOP_SALE]
-const TAGS: Array[DetailShapes.Cell] = [DetailShapes.Cell.TAG_A, DetailShapes.Cell.TAG_B, DetailShapes.Cell.TAG_C, DetailShapes.Cell.TAG_D, DetailShapes.Cell.HEART]
+const BLOCK := 100.0
+const VISIBLE_TO := 220.0
 ## name: [free space around it, size of its solid box]
 const ROOF_THINGS := {
 	"roof_house": [2.1, Vector3(2.5, 2.5, 2.9)],
@@ -19,46 +20,59 @@ const ROOF_THINGS := {
 	"roof_antenna": [0.9, Vector3.ZERO],
 }
 
-## How many of each thing there are. For the tests.
+## How many of each thing there are so far. For the tests.
 var counts := {}
 
 var _city: Dictionary
 var _shop_spots: Dictionary
+var _blocks := {}            ## Vector2i: the numbers of the houses in this block.
 var _rng := RandomNumberGenerator.new()
-var _trim := DetailBatch.new(CityBuilder.CHUNK_SIZE, 260.0, false)  # Stone bands: big and flat.
-var _walls := DetailBatch.new(CityBuilder.SMALL_CHUNK, 105.0, true)
-var _small := DetailBatch.new(CityBuilder.SMALL_CHUNK, 75.0, false)
-var _roofs := DetailBatch.new(CityBuilder.CHUNK_SIZE, 300.0, true)
+var _trim: DetailBatch       ## Stone bands: big and flat.
+var _walls: DetailBatch
+var _small: DetailBatch
+var _roofs: DetailBatch
 var _solid := {}             ## Size: where solid boxes of that size are.
 
 
 func _init(city: Dictionary, shop_spots: Dictionary) -> void:
-	name = "BuildingDetails"
 	_city = city
 	_shop_spots = shop_spots
-
-
-func _ready() -> void:
-	for number in _city.buildings.size():
-		var building: Dictionary = _city.buildings[number]
+	for number in city.buildings.size():
+		var building: Dictionary = city.buildings[number]
 		if building.entrance:
 			continue # These have real rooms, and look after themselves.
-		# Each building has its own luck, so changing one never changes the others.
+		var corner: Array = building.rings[0].points
+		var key := Vector2i(floori(corner[0] / BLOCK), floori(corner[1] / BLOCK))
+		if not _blocks.has(key):
+			_blocks[key] = []
+		_blocks[key].append(number)
+
+
+func add_to(stream: DetailStream) -> void:
+	stream.add_layer(BLOCK, VISIBLE_TO, _blocks.keys(), make_block)
+
+
+## Runs on another processor core, and never twice at the same time.
+func make_block(key: Vector2i) -> Dictionary:
+	_trim = DetailBatch.new("Trim", BLOCK, VISIBLE_TO, false)
+	_walls = DetailBatch.new("OnWalls", 50.0, 105.0, true)
+	_small = DetailBatch.new("SmallOnWalls", 50.0, 75.0, false)
+	_roofs = DetailBatch.new("OnRoofs", BLOCK, VISIBLE_TO, true)
+	_solid = {}
+	for number: int in _blocks[key]:
+		# Each house has its own luck, so changing one never changes the others.
 		_rng.seed = 5000 + number
-		_dress_building(building, number)
-		_fill_roof(building)
-	_trim.make_nodes(self, "Trim")
-	_walls.make_nodes(self, "OnWalls")
-	_small.make_nodes(self, "SmallOnWalls")
-	_roofs.make_nodes(self, "OnRoofs")
-	var body := 0
-	for size: Vector3 in _solid:
-		body += 1
-		add_child(StreetDetails.make_boxes("Solid%d" % body, size, _solid[size]))
+		_dress_building(_city.buildings[number], number)
+		_fill_roof(_city.buildings[number])
+	var nodes: Array[GeometryInstance3D] = []
+	for batch: DetailBatch in [_trim, _walls, _small, _roofs]:
+		for square: Vector2i in batch.get_squares():
+			nodes.append_array(batch.make(square))
+	return {nodes = nodes, boxes = _solid}
 
 
-func _add(batch: DetailBatch, kind: String, make: Callable, place: Transform3D, size := Vector3.ZERO) -> void:
-	batch.add(kind, make, place)
+func _add(batch: DetailBatch, kind: String, place: Transform3D, size := Vector3.ZERO) -> void:
+	batch.add(kind, place)
 	counts[kind] = counts.get(kind, 0) + 1
 	if size != Vector3.ZERO:
 		if not _solid.has(size):
@@ -144,17 +158,16 @@ func _dress_building(building: Dictionary, number: int) -> void:
 				_dress_ground_floor(wall)
 		elif wall.length > 4.0 and _rng.randf() < 0.35:
 			var size := minf(wall.length * 0.5, _rng.randf_range(1.6, 2.8))
-			var cell := TAGS[_rng.randi() % TAGS.size()]
-			_add(_small, "graffiti%d_%.0f" % [cell, size * 2.0], DetailShapes.on_wall.bind(cell, Vector2.ONE * roundf(size * 2.0) / 2.0),
-				wall.at(_rng.randf_range(size / 2.0, wall.length - size / 2.0), 1.45))
+			_add(_small, "graffiti%d" % (_rng.randi() % 5),
+				wall.at(_rng.randf_range(size / 2.0, wall.length - size / 2.0), 1.45).scaled_local(Vector3(size, size, 1.0)))
 	if longest and longest.length > 6.0:
 		if floors >= 5 and not longest.has_shop_at(0):
-			_add(_small, "standpipe", DetailShapes.standpipe, longest.at(longest.column * 0.06 + 0.25, CURB))
+			_add(_small, "standpipe", longest.at(longest.column * 0.06 + 0.25, CURB))
 		if (is_tall and _rng.randf() < 0.7) or (not has_escape and _rng.randf() < 0.10):
 			for k: int in [0, 1] if is_tall else [0]:
 				var middle := longest.columns / 2 + k * 2
 				if middle < longest.columns:
-					_add(_walls, "wall_flag", DetailShapes.wall_flag, longest.at(longest.column * middle, story * 1.18))
+					_add(_walls, "wall_flag", longest.at(longest.column * middle, story * 1.18))
 	if not kit.is_empty():
 		_trim.add_kit(kit, walls[0].from)
 
@@ -224,10 +237,10 @@ func _dress_windows(wall: Wall, floors: int, story: float, coolers: float, garde
 			var sill := wall.at(wall.column * (k + 0.5), story * (level + 0.515 - 0.26))
 			var luck := _rng.randf()
 			if luck < coolers:
-				_add(_walls, "air_conditioner", DetailShapes.air_conditioner, sill.translated(Vector3.UP * 0.02))
+				_add(_walls, "air_conditioner", sill.translated(Vector3.UP * 0.02))
 			elif wall.on_street and level <= 4 and luck < coolers + gardeners:
 				var variant := _rng.randi() % 3
-				_add(_small, "flower_box%d" % variant, DetailShapes.flower_box.bind(variant), sill.translated(Vector3.DOWN * 0.03))
+				_add(_small, "flower_box%d" % variant, sill.translated(Vector3.DOWN * 0.03))
 
 
 func _dress_shops(wall: Wall, story: float, building_seed: float) -> void:
@@ -239,17 +252,17 @@ func _dress_shops(wall: Wall, story: float, building_seed: float) -> void:
 			# The same sum as for the name over the window, so sign and name match.
 			var kind := (roundi(roundf(building_seed * 255.0)) * 5 + k / 2 * 3) % 7
 			if _rng.randf() < 0.6:
-				_add(_walls, "shop_sign%d" % kind, DetailShapes.shop_sign.bind(kind), wall.at(k * wall.column + 0.1, story * 1.13))
+				_add(_walls, "shop_sign%d" % kind, wall.at(k * wall.column + 0.1, story * 1.13))
 			var front := wall.at((k + 1) * wall.column, CURB)
 			if kind in [3, 5] and _rng.randf() < 0.8:
-				_add(_walls, "shop_stand%d" % kind, DetailShapes.shop_stand.bind(kind), front, Vector3(1.7, 0.7, 0.9) if kind == 3 else Vector3(1.7, 0.5, 0.7))
+				_add(_walls, "shop_stand%d" % kind, front, Vector3(1.7, 0.7, 0.9) if kind == 3 else Vector3(1.7, 0.5, 0.7))
 			elif kind in [0, 6] and _rng.randf() < 0.7:
-				_add(_walls, "menu_board", DetailShapes.menu_board, front.translated_local(Vector3(wall.column * 0.8, 0, 0)))
+				_add(_walls, "menu_board", front.translated_local(Vector3(wall.column * 0.8, 0, 0)))
 			elif _rng.randf() < 0.4:
-				_add(_small, "hatch", DetailShapes.flat.bind(DetailShapes.Cell.HATCH, Vector2(1.5, 1.3)), front.translated_local(Vector3(0, 0, 0.95)))
+				_add(_small, "hatch", front.translated_local(Vector3(0, 0, 0.95)))
 			for side: float in [0.10, 0.90]:
 				if _rng.randf() < 0.35:
-					_add(_small, "wall_lamp", DetailShapes.wall_lamp, wall.at((k + side * 2.0) * wall.column, story * 0.985))
+					_add(_small, "wall_lamp", wall.at((k + side * 2.0) * wall.column, story * 0.985))
 		k += 2
 
 
@@ -259,19 +272,17 @@ func _dress_ground_floor(wall: Wall) -> void:
 		var spot := wall.at(k * wall.column, 0.0)
 		var luck := _rng.randf()
 		if luck < 0.16:
-			_add(_small, "wall_lamp", DetailShapes.wall_lamp, spot.translated(Vector3.UP * 2.35))
+			_add(_small, "wall_lamp", spot.translated(Vector3.UP * 2.35))
 		elif luck < 0.25:
 			for i in _rng.randi_range(1, 2):
-				var cell := POSTERS[_rng.randi() % POSTERS.size()]
 				var place := spot.translated_local(Vector3((i - 0.5) * 0.44 - 0.22, 1.60 + _rng.randf_range(-0.08, 0.08), 0))
 				place.basis = place.basis * Basis(Vector3.BACK, _rng.randf_range(-0.05, 0.05))
-				_add(_small, "poster%d" % cell, DetailShapes.on_wall.bind(cell, Vector2(0.40, 0.60), Rect2(0.168, 0, 0.664, 1)), place)
+				_add(_small, "poster%d" % (_rng.randi() % 4), place)
 		elif luck < 0.29:
-			var cell := TAGS[2 + _rng.randi() % 3]
-			_add(_small, "tag%d" % cell, DetailShapes.on_wall.bind(cell, Vector2(0.9, 0.9)), spot.translated(Vector3.UP * 1.25))
+			_add(_small, "graffiti%d" % (2 + _rng.randi() % 3), spot.translated(Vector3.UP * 1.25).scaled_local(Vector3(0.9, 0.9, 1.0)))
 		if _rng.randf() < 0.35:
 			var variant := _rng.randi() % 2
-			_add(_small, "weeds%d" % variant, DetailShapes.weeds.bind(variant), spot.translated_local(Vector3(_rng.randf_range(-0.8, 0.8), CURB, 0.06)))
+			_add(_small, "weeds%d" % variant, spot.translated_local(Vector3(_rng.randf_range(-0.8, 0.8), CURB, 0.06)))
 
 
 # ---------- Roofs ----------
@@ -327,7 +338,7 @@ func _fill_roof(building: Dictionary) -> void:
 				continue
 			taken.append(Vector3(spot.x, spot.y, space))
 			var place := Transform3D(Basis(Vector3.UP, angle + PI / 2.0 * (_rng.randi() % 4)), Vector3(spot.x, height, spot.y))
-			_add(_roofs, kind, Callable(DetailShapes, kind), place, ROOF_THINGS[kind][1])
+			_add(_roofs, kind, place, ROOF_THINGS[kind][1])
 			break
 
 

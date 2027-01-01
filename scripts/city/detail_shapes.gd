@@ -24,6 +24,44 @@ const BLOOMS: Array[Color] = [
 static var _decals: ShaderMaterial
 
 
+## Every shape by name, and how to make it. DetailBatch.prepare() makes each one once.
+static func get_all() -> Dictionary:
+	var all := {
+		"parking_meter": parking_meter, "mailbox": mailbox, "news_boxes": news_boxes, "kiosk": kiosk,
+		"fire_alarm": fire_alarm, "signal_box": signal_box, "cup": cup, "can": can, "lamp_banner": lamp_banner,
+		"air_conditioner": air_conditioner, "wall_lamp": wall_lamp, "standpipe": standpipe, "wall_flag": wall_flag,
+		"menu_board": menu_board, "shop_stand3": shop_stand.bind(3), "shop_stand5": shop_stand.bind(5),
+		"roof_house": roof_house, "roof_cooler": roof_cooler, "roof_pipes": roof_pipes,
+		"roof_chimney": roof_chimney, "roof_antenna": roof_antenna, "roof_skylight": roof_skylight,
+		"manhole": flat.bind(Cell.MANHOLE, Vector2(0.78, 0.78), 0.006, 0.6),
+		"drain": flat.bind(Cell.DRAIN, Vector2(1.0, 0.46), 0.006, 0.6),
+		"domes": flat.bind(Cell.DOMES, Vector2(1.5, 0.7), 0.006, 0.72),
+		"spray": flat.bind(Cell.SPRAY, Vector2(1.3, 1.3)),
+		"arrow": flat.bind(Cell.ARROW, Vector2(1.9, 3.4)),
+		"hatch": flat.bind(Cell.HATCH, Vector2(1.5, 1.3)),
+		"leaves": flat.bind(Cell.LEAVES, Vector2(0.9, 0.9), 0.008),
+		"paper": flat.bind(Cell.PAPER, Vector2(0.24, 0.24), 0.009),
+		"parking_sign0": parking_sign.bind(Cell.NO_STANDING), "parking_sign1": parking_sign.bind(Cell.TWO_HOURS),
+		"parking_sign2": parking_sign.bind(Cell.CLEANING),
+	}
+	for i in 3:
+		all["planter%d" % i] = planter.bind(i)
+		all["trash_pile%d" % i] = trash_pile.bind(i)
+		all["tree_bed%d" % i] = tree_bed.bind(i)
+		all["flower_box%d" % i] = flower_box.bind(i)
+	for i in 2:
+		all["weeds%d" % i] = weeds.bind(i)
+	for i in 4:
+		all["lamp_basket%d" % i] = lamp_basket.bind(i)
+		# The paper itself is only in the middle of its square.
+		all["poster%d" % i] = on_wall.bind((Cell.LOST_CAT + i) as Cell, Vector2(0.40, 0.60), Rect2(0.168, 0, 0.664, 1))
+	for i in 5: # One meter wide. They are stretched to fit.
+		all["graffiti%d" % i] = on_wall.bind((Cell.TAG_A + i) as Cell, Vector2.ONE)
+	for i in 7:
+		all["shop_sign%d" % i] = shop_sign.bind(i)
+	return all
+
+
 static func decal_material() -> ShaderMaterial:
 	if _decals == null:
 		_decals = ShaderMaterial.new()

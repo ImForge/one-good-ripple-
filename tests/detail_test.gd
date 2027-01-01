@@ -9,6 +9,7 @@ const CITY := preload("res://scenes/city.tscn")
 
 var _failures := 0
 var _builder: CityBuilder
+var _details: StreetDetails
 
 
 func _ready() -> void:
@@ -17,14 +18,37 @@ func _ready() -> void:
 		scene.get_node(busy).free()
 	add_child(scene)
 	_builder = scene.get_node("Neighborhood")
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_test_street(_builder.get_node("StreetDetails"))
-	_test_buildings(_builder.get_node("BuildingDetails"))
+	_details = _builder.get_node("StreetDetails")
+	await _settle("the small things appear")
+	_test_street(_details)
 	_test_trees()
-	_test_quality(scene.get_node("Graphics"))
+	await _test_quality(scene.get_node("Graphics"))
+	await _test_moving(scene.get_node("Player"))
+	_test_buildings(_details.houses)
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _settle(what: String) -> void:
+	var start := Time.get_ticks_msec()
+	while not _details.stream.is_settled() and Time.get_ticks_msec() - start < 60000:
+		await get_tree().process_frame
+	_check(what, _details.stream.is_settled(), "%.1f seconds" % ((Time.get_ticks_msec() - start) / 1000.0))
+
+
+## Counts the squares that exist right now.
+func _count_squares() -> int:
+	return _details.stream.get_children().filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).size()
+
+
+## Far away from the start, other squares are made and the old ones are thrown away.
+func _test_moving(player: Player) -> void:
+	var before := _count_squares()
+	var old: Node = _details.stream._layers[2].ready.values()[0] # One of the small squares close by.
+	player.global_position = Vector3(-200, 0.3, -215)
+	await get_tree().create_timer(1.0).timeout
+	await _settle("they also appear where you go")
+	_check("and the old ones are gone", not is_instance_valid(old) and _count_squares() < before * 3, "%d squares, then %d" % [before, _count_squares()])
 
 
 func _test_street(details: StreetDetails) -> void:
@@ -47,9 +71,12 @@ func _test_street(details: StreetDetails) -> void:
 	_check("every manhole is on the road", dry.is_empty(), "%d are not" % dry.size())
 
 
-func _test_buildings(details: BuildingDetails) -> void:
+func _test_buildings(houses: HouseDetails) -> void:
+	for key: Vector2i in houses._blocks: # All of the city, not only what is close.
+		for node: Node in houses.make_block(key).nodes:
+			node.free()
 	for kind: String in ["air_conditioner", "standpipe", "drainpipe", "wall_flag", "roof_house", "roof_cooler"]:
-		_check("buildings have a %s" % kind, details.counts.get(kind, 0) > 20, details.counts.get(kind, 0))
+		_check("buildings have a %s" % kind, houses.counts.get(kind, 0) > 20, houses.counts.get(kind, 0))
 
 
 ## Looks at every leaf near a house. Leaves may touch a wall, but not hang in a room.
@@ -84,15 +111,14 @@ func _test_trees() -> void:
 ## On low, which phones use, there is no grass and small things are only drawn close by.
 func _test_quality(graphics: Graphics) -> void:
 	var before := graphics.level
-	var details := _builder.get_node("StreetDetails")
 	var seen := []
 	for level in 3:
 		graphics.set_level(level)
-		var grass := details.get_children().filter(func(node: Node) -> bool: return node.name.begins_with("Grass_") and node.visible)
-		var close := details.get_children().filter(func(node: Node) -> bool: return node.name.begins_with("Small_"))
-		seen.append([grass.size(), close[0].visibility_range_end])
+		await _settle("graphics level %d is ready" % level)
+		var grass := _details.get_children().filter(func(node: Node) -> bool: return node.name.begins_with("Grass_") and node.visible)
+		seen.append([grass.size(), _count_squares()])
 	graphics.set_level(before)
-	_check("low graphics draw less", seen[0][0] == 0 and seen[1][0] > 0 and seen[0][1] < seen[1][1] and seen[1][1] < seen[2][1], seen)
+	_check("low graphics have no grass and fewer squares", seen[0][0] == 0 and seen[1][0] > 0 and seen[0][1] < seen[1][1] and seen[1][1] < seen[2][1], seen)
 
 
 func _check(what: String, passed: bool, measured: Variant) -> void:
