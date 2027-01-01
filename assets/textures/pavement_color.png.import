@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfq22k5qe5in0"
 path.s3tc="res://.godot/imported/pavement_color.png-db0f4aeef7984bb25716ee0881015413.s3tc.ctex"
+path.etc2="res://.godot/imported/pavement_color.png-db0f4aeef7984bb25716ee0881015413.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pavement_color.png"
-dest_files=["res://.godot/imported/pavement_color.png-db0f4aeef7984bb25716ee0881015413.s3tc.ctex"]
+dest_files=["res://.godot/imported/pavement_color.png-db0f4aeef7984bb25716ee0881015413.s3tc.ctex", "res://.godot/imported/pavement_color.png-db0f4aeef7984bb25716ee0881015413.etc2.ctex"]
 
 [params]
 

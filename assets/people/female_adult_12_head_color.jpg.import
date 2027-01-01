@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://knlwejwvq4sd"
 path.s3tc="res://.godot/imported/female_adult_12_head_color.jpg-22e9b0ec8cd5b6c16f8e88e86dbef19c.s3tc.ctex"
+path.etc2="res://.godot/imported/female_adult_12_head_color.jpg-22e9b0ec8cd5b6c16f8e88e86dbef19c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/female_adult_12_head_color.jpg"
-dest_files=["res://.godot/imported/female_adult_12_head_color.jpg-22e9b0ec8cd5b6c16f8e88e86dbef19c.s3tc.ctex"]
+dest_files=["res://.godot/imported/female_adult_12_head_color.jpg-22e9b0ec8cd5b6c16f8e88e86dbef19c.s3tc.ctex", "res://.godot/imported/female_adult_12_head_color.jpg-22e9b0ec8cd5b6c16f8e88e86dbef19c.etc2.ctex"]
 
 [params]
 

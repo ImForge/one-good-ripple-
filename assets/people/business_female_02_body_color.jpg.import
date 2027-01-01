@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvo5s177dtoqm"
 path.s3tc="res://.godot/imported/business_female_02_body_color.jpg-040168e6a4ef6e3c2de42c18e1dfd420.s3tc.ctex"
+path.etc2="res://.godot/imported/business_female_02_body_color.jpg-040168e6a4ef6e3c2de42c18e1dfd420.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/business_female_02_body_color.jpg"
-dest_files=["res://.godot/imported/business_female_02_body_color.jpg-040168e6a4ef6e3c2de42c18e1dfd420.s3tc.ctex"]
+dest_files=["res://.godot/imported/business_female_02_body_color.jpg-040168e6a4ef6e3c2de42c18e1dfd420.s3tc.ctex", "res://.godot/imported/business_female_02_body_color.jpg-040168e6a4ef6e3c2de42c18e1dfd420.etc2.ctex"]
 
 [params]
 
