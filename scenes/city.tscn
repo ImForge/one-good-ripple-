@@ -24,6 +24,9 @@
 [ext_resource type="Script" path="res://scripts/weather/weather.gd" id="18"]
 [ext_resource type="Script" path="res://scripts/preloader.gd" id="19"]
 
+[ext_resource type="Script" path="res://scripts/mobile/light_load.gd" id="light_load"]
+[ext_resource type="Script" path="res://scripts/mobile/touch_controls.gd" id="touch_controls"]
+
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
 
@@ -76,6 +79,9 @@ script = ExtResource("5")
 world = NodePath("../WorldEnvironment")
 sun = NodePath("../Sun")
 
+[node name="LightLoad" type="Node" parent="."]
+script = ExtResource("light_load")
+
 [node name="Neighborhood" type="Node3D" parent="."]
 script = ExtResource("1")
 
@@ -126,3 +132,6 @@ script = ExtResource("17")
 
 [node name="Preloader" type="Node" parent="."]
 script = ExtResource("19")
+
+[node name="TouchControls" type="CanvasLayer" parent="."]
+script = ExtResource("touch_controls")

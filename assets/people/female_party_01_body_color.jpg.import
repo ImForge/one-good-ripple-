@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bltveowcker5c"
 path.s3tc="res://.godot/imported/female_party_01_body_color.jpg-82d1f9feee96916c1ef8494047e1335c.s3tc.ctex"
+path.etc2="res://.godot/imported/female_party_01_body_color.jpg-82d1f9feee96916c1ef8494047e1335c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/female_party_01_body_color.jpg"
-dest_files=["res://.godot/imported/female_party_01_body_color.jpg-82d1f9feee96916c1ef8494047e1335c.s3tc.ctex"]
+dest_files=["res://.godot/imported/female_party_01_body_color.jpg-82d1f9feee96916c1ef8494047e1335c.s3tc.ctex", "res://.godot/imported/female_party_01_body_color.jpg-82d1f9feee96916c1ef8494047e1335c.etc2.ctex"]
 
 [params]
 

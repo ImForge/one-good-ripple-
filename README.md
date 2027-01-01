@@ -64,6 +64,35 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Sound on or off | M |
 | Free the mouse | Esc, then click the window to go back |
 
+## On a phone
+
+The same game runs on a phone, held sideways. The keys become buttons:
+
+- **Left thumb:** a stick appears wherever you touch. Push it all the way to run. In a car
+  it only steers, and the gas and the brake are on the right.
+- **Right thumb:** drag to look around, and tap the round buttons.
+- **The yellow button** in the middle is E. It always says what it will do.
+- Questions, shops and texts are answered by tapping them. **Menu** has the view, the
+  weather, the sound, the graphics, the help and the frames per second.
+
+**Try it on the computer first.** In Godot, open **Debug > Customize Run Instances**, write
+`-- --phone` into **Main Run Args** and press F5. The mouse is now one finger.
+
+**Put it on an Android phone.**
+
+1. In Godot, open **Editor > Manage Export Templates** and download them (once).
+2. Install [Android Studio](https://developer.android.com/studio). Godot needs the Android
+   SDK that comes with it. Then open **Editor > Editor Settings > Export > Android** and
+   choose the folders of the **Java SDK** and the **Android SDK**.
+3. Open **Project > Export**, pick **Android** and click **Export Project**. The settings are
+   already in `export_presets.cfg`.
+4. Copy the `.apk` file to the phone and open it. Android asks once whether you allow it.
+
+An iPhone needs a Mac with Xcode and an Apple account. The controls are the same there, but
+there is no iPhone export setting yet.
+
+If the phone gets slow, the 3D picture becomes a little less sharp by itself.
+
 ## What to try
 
 1. You start in the park, facing the Arch. Walk through it and up Fifth Avenue.
@@ -99,6 +128,7 @@ is a saved tree of nodes. A **script** adds behavior to a node.
 city.tscn                  the game
 ├── WorldEnvironment, Sun  sky, haze and light
 ├── Graphics               the F4 quality setting
+├── LightLoad              makes the city lighter on a phone
 ├── Neighborhood           builds the whole city when the game starts
 ├── Interiors              loads the inside of buildings near you
 ├── Player                 an instance of player.tscn
@@ -112,7 +142,8 @@ city.tscn                  the game
 ├── Crowd                  the neighbors around you
 ├── StreetLife             scenes and quests on the street
 ├── Traffic                moving cars and traffic lights
-└── DayTime                the sun, the lamps and the clock
+├── DayTime                the sun, the lamps and the clock
+└── TouchControls          the stick and the buttons on a phone
 ```
 
 | Script | Its one job |
@@ -121,6 +152,9 @@ city.tscn                  the game
 | `scripts/camera_rig.gd` | Follows the player and avoids walls |
 | `scripts/character_model.gd` | Plays the walking, running and jumping animations |
 | `scripts/graphics.gd` | The three graphics levels |
+| `scripts/mobile/handheld.gd` | Knows whether this is a phone |
+| `scripts/mobile/touch_controls.gd` | Turns fingers into the same keys a keyboard has |
+| `scripts/mobile/light_load.gd` | Keeps a phone fast |
 | `scripts/hud.gd` | The help text, the "E Open door" prompt and the F3 counter |
 | `scripts/interaction/interactable.gd` | The base for anything you can use with E |
 | `scripts/interaction/door.gd` | A door that swings open |
@@ -202,6 +236,7 @@ keyboard alone while they run.
 | `tests/talk_test.tscn` | Conversations, moods, favors | |
 | `tests/fight_test.tscn` | Punching, kicking, grabbing, throwing | |
 | `tests/court_test.tscn` | Games on both courts | |
+| `tests/touch_test.tscn` | The phone version, played with pretend fingers | |
 
 ## Credits
 

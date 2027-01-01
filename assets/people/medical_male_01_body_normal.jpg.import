@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b750xmdliu5bs"
 path.s3tc="res://.godot/imported/medical_male_01_body_normal.jpg-70def2d49e4b75dbb937ec817c4872a5.s3tc.ctex"
+path.etc2="res://.godot/imported/medical_male_01_body_normal.jpg-70def2d49e4b75dbb937ec817c4872a5.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/medical_male_01_body_normal.jpg"
-dest_files=["res://.godot/imported/medical_male_01_body_normal.jpg-70def2d49e4b75dbb937ec817c4872a5.s3tc.ctex"]
+dest_files=["res://.godot/imported/medical_male_01_body_normal.jpg-70def2d49e4b75dbb937ec817c4872a5.s3tc.ctex", "res://.godot/imported/medical_male_01_body_normal.jpg-70def2d49e4b75dbb937ec817c4872a5.etc2.ctex"]
 
 [params]
 
