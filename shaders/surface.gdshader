@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/street_wear.gdshaderinc"
 // Wraps a repeating texture around anything flat-sided, measured in real meters.
 // No hand-made texture coordinates needed: it looks at which way each face points.
 
@@ -18,6 +19,8 @@ global uniform float night;
 uniform bool use_vertex_color = true;
 uniform float floor_turn = 0.0;       // Turns floor patterns to line up with the streets.
 uniform float large_variation = 0.0;  // Hides the repeating on big areas.
+
+uniform float wear = 0.0;              // 1 for roads and 2 for sidewalks. See street_wear.gdshaderinc.
 
 uniform float gets_wet = 0.0;          // 1 for the streets, 0 for everything under a roof.
 global uniform float wet;
@@ -73,6 +76,11 @@ void fragment() {
 		vec3 broad = texture(color_map, surface_uv * 0.083 + 0.37).rgb;
 		vec3 usual = textureLod(color_map, surface_uv, 9.0).rgb;
 		color *= mix(vec3(1.0), clamp(broad / max(usual, vec3(0.01)), 0.5, 1.6), large_variation);
+	}
+	if (wear > 0.5 && ground.z > 0.7) {
+		vec2 blur = fwidth(ground.xy);
+		// A sidewalk picture has two by two squares on it.
+		color *= wear > 1.5 ? sidewalk_wear(surface_uv * 2.0, ground.xy, blur) : vec3(road_wear(ground.xy, blur));
 	}
 	ALBEDO = color;
 	ROUGHNESS = clamp(surface.a * dullness, 0.03, 1.0);

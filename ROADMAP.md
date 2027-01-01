@@ -19,6 +19,10 @@ someone has looked at it. Something that only looks right is "partly done".
 - Day and night (48 minutes), with rooms, street lamps and headlights that go on.
 - Weather: sunny, cloudy, rain, thunderstorms and fog, with wet roads, puddles, wind in
   the trees, umbrellas, and tires that slip more in the wet. F6 shows the next one.
+- Streets that look used: patched and cracked roads, lane lines, steaming manholes, tree
+  beds, mailboxes, newspaper boxes, parking signs, trash bags, litter. Houses with air
+  conditioners, flower boxes, drainpipes, round shop signs, flags, posters and graffiti,
+  and machines on the roofs. Real blades of grass in the park, except on low graphics.
 - A fountain, balls and boxes with real physics, dogs, sparrows, pigeons.
 
 **You**

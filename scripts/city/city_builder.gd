@@ -57,6 +57,15 @@ const SHOP_APART := 34.0
 const SHOP_APART_OUTSIDE := 70.0
 
 var _far_wall: ShaderMaterial
+## A tree as street_props.gd makes it, 10 m tall: how far its leaves reach, and where they
+## begin. Trunks stay at least TRUNK_ROOM away from a wall.
+const CROWN_RADIUS := 4.5
+const CROWN_BOTTOM := 3.8
+const TRUNK_ROOM := 0.9
+const HOUSE_SQUARE := 20.0
+
+var tree_places: Array[Array] = [] ## [where and how it stands, which of the shapes]
+var _houses_in := {}           ## Square of HOUSE_SQUARE meters: the houses a tree there could touch.
 var _shop_spots := {}          ## "building ring wall": [first column, columns, kind, depth].
 
 
@@ -78,6 +87,8 @@ func _ready() -> void:
 	add_child(Backdrop.make(city.backdrop, _wall_material("brick")))
 	for mark: Dictionary in city.landmarks:
 		add_child(Landmark.make(mark))
+	if not Engine.is_editor_hint():
+		add_child(StreetDetails.new(city, _shop_spots))
 
 
 # ---------- Ground ----------
@@ -516,22 +527,53 @@ func _build_trees() -> void:
 	body.name = "TreeTrunksBody"
 	add_child(body)
 
+	# Which houses are near each square of the map, so a tree only checks those.
+	_houses_in.clear()
+	for building: Dictionary in city.buildings:
+		var points: Array = building.rings[0].points
+		var area := Rect2(points[0], points[1], 0.0, 0.0)
+		for i in range(0, points.size(), 2):
+			area = area.expand(Vector2(points[i], points[i + 1]))
+		area = area.grow(CROWN_RADIUS * 1.9)
+		for x in range(floori(area.position.x / HOUSE_SQUARE), floori(area.end.x / HOUSE_SQUARE) + 1):
+			for z in range(floori(area.position.y / HOUSE_SQUARE), floori(area.end.y / HOUSE_SQUARE) + 1):
+				var square := Vector2i(x, z)
+				if not _houses_in.has(square):
+					_houses_in[square] = []
+				_houses_in[square].append(building)
+
 	# A fixed seed: every player must see the same trees.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1892
 	var trees: Array = city.trees
 	for i in range(0, trees.size(), 3):
+		var wall := _find_wall(Vector2(trees[i], trees[i + 1]))
+		if wall.z < TRUNK_ROOM:
+			# Too close to a house. Written back, so everything else knows it too.
+			trees[i] += wall.x * (TRUNK_ROOM - wall.z)
+			trees[i + 1] += wall.y * (TRUNK_ROOM - wall.z)
+			wall.z = TRUNK_ROOM
 		var base := Vector3(trees[i], CURB_HEIGHT, trees[i + 1])
 		var trunk_radius: float = trees[i + 2] / 200.0 # From centimeters across.
 		var tall := clampf(5.0 + trunk_radius * 28.0, 5.5, 17.0) * rng.randf_range(0.9, 1.1)
 		var scale_up := tall / 10.0
 		var wide := scale_up * rng.randf_range(0.9, 1.1)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, scale_up, wide))
+		var turn := rng.randf() * TAU
+		# Next to a house, a tree leans toward the light and its crown stays slim.
+		var too_wide := maxf(0.0, CROWN_RADIUS * wide - wall.z)
+		var lean := minf(too_wide / (CROWN_BOTTOM * scale_up), 0.22)
+		wide = minf(wide, (wall.z + lean * CROWN_BOTTOM * scale_up) / CROWN_RADIUS)
+		# In a corner or a narrow gap, leaning can bring the top close to another house.
+		var top := Vector2(trees[i] + wall.x * lean * tall, trees[i + 1] + wall.y * lean * tall)
+		wide = maxf(minf(wide, _find_wall(top).z / CROWN_RADIUS), 0.3 * scale_up)
+		var basis := Basis(Vector3.UP, turn).scaled(Vector3(wide, scale_up, wide))
+		basis.y += Vector3(wall.x, 0.0, wall.y) * lean * scale_up
 
 		var key := Vector3i(floori(base.x / CHUNK_SIZE), floori(base.z / CHUNK_SIZE), rng.randi() % VARIANTS)
 		if not groups.has(key):
 			groups[key] = [[] as Array[Transform3D], PackedColorArray()]
 		groups[key][0].append(Transform3D(basis, base))
+		tree_places.append([Transform3D(basis, base), key.z])
 		var warm := rng.randf()
 		groups[key][1].append(Color(0.92 + 0.28 * warm, 1.0, 0.85 + 0.15 * rng.randf()))
 
@@ -546,6 +588,21 @@ func _build_trees() -> void:
 		far.visibility_range_begin = CLOSE_TREES
 		far.visibility_range_end = 380.0
 		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The closest house to a tree: x and y point away from its wall, and z says how many
+## meters it is. Only looks as far as the crown of a big tree can reach.
+func _find_wall(spot: Vector2) -> Vector3:
+	var best := Vector3(0.0, 0.0, CROWN_RADIUS * 1.9)
+	for building: Dictionary in _houses_in.get(Vector2i((spot / HOUSE_SQUARE).floor()), []):
+		for ring: Dictionary in building.rings:
+			var points: Array = ring.points
+			for i in range(0, points.size() - 2, 2):
+				var on_wall := Geometry2D.get_closest_point_to_segment(spot, Vector2(points[i], points[i + 1]), Vector2(points[i + 2], points[i + 3]))
+				var away := spot - on_wall
+				if away.length() < best.z and away.length() > 0.001:
+					best = Vector3(away.x / away.length(), away.y / away.length(), away.length())
+	return best
 
 
 func _build_water_towers() -> void:

@@ -151,6 +151,12 @@ city.tscn                  the game
 | `scripts/city/backdrop.gd` | The buildings past the edge of the map |
 | `scripts/city/nearby.gd` | Finds what is close to you without checking the whole map |
 | `scripts/city/street_props.gd` | Shapes of lamps, benches, cars, trees |
+| `scripts/city/street_details.gd` | Lane lines, manholes, tree beds, mailboxes, trash, litter and grass |
+| `scripts/city/house_details.gd` | Air conditioners, flower boxes, shop signs, flags, graffiti, rooftop machines |
+| `scripts/city/detail_shapes.gd` | The shapes of all those small things |
+| `scripts/city/detail_batch.gd` | Joins thousands of small things into a few fast meshes |
+| `scripts/city/detail_stream.gd` | Builds them only around you, and removes them again |
+| `scripts/city/ground_map.gd` | Answers "is this spot road, sidewalk or grass?" |
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
 | `scripts/city/interior_builder.gd` | Its floors, walls, stairs and rooms |
 | `scripts/city/open_houses.gd` | Picks which other buildings get a real inside |
@@ -205,6 +211,7 @@ keyboard alone while they run.
 | `tests/city_test.tscn` | Every roof and wall, running across the map, and the landmarks | About 5 minutes |
 | `tests/interior_test.tscn` | Every door, room and staircase in a sample of 30 buildings, up to the roof. Add `-- 0 130` for all of them | About 20 minutes |
 | `tests/lift_test.tscn` | Every lift: calling it, riding, the buttons, the doors. Takes numbers too | |
+| `tests/detail_test.tscn` | Nothing small stands in the way, and no tree grows into a house | |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |
@@ -223,4 +230,5 @@ keyboard alone while they run.
 - The people and their movements: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
   MIT License. See `assets/people/LICENSE.txt`.
 - Sounds and voices were generated with ElevenLabs. See `tools/sounds`.
-- The textures were made for this game by `tools/make_textures.py`.
+- The textures were made for this game by `tools/make_textures.py`, and the signs, posters
+  and graffiti by `tools/make_decals.py`. Every name on them is made up.

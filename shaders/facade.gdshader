@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/rooms.gdshaderinc"
+#include "res://shaders/facade_wear.gdshaderinc"
 // Draws the walls of buildings: brick or stone, windows with rooms behind them,
 // front doors and shopfronts.
 //
@@ -58,6 +59,8 @@ void fragment() {
 	tint = mix(vec3(dot(tint, vec3(0.3, 0.5, 0.2))), tint, 0.62);
 	vec3 wall = surface.rgb * tint * 2.3 * mix(0.80, 1.12, smoothstep(0.3, 0.7, grime));
 	wall *= mix(0.72, 1.0, smoothstep(0.0, 1.6, height));
+
+	wall = facade_wear(wall, vec2(wall_uv.x, -wall_uv.y) * meters, p, floors - UV.y, seed, UV2.y > 0.0 && UV.y < floors);
 
 	vec3 color = wall;
 	float rough = surface.a;
