@@ -57,8 +57,8 @@ const SHOP_APART := 34.0
 
 ## A tree as street_props.gd makes it, 10 m tall: how far its leaves reach, and where they
 ## begin. Trunks stay at least TRUNK_ROOM away from a wall.
-const CROWN_RADIUS := 3.95
-const CROWN_BOTTOM := 4.6
+const CROWN_RADIUS := 4.5
+const CROWN_BOTTOM := 3.8
 const TRUNK_ROOM := 0.9
 const HOUSE_SQUARE := 20.0
 
@@ -579,7 +579,10 @@ func _build_trees() -> void:
 		# Next to a house, a tree leans toward the light and its crown stays slim.
 		var too_wide := maxf(0.0, CROWN_RADIUS * wide - wall.z)
 		var lean := minf(too_wide / (CROWN_BOTTOM * scale_up), 0.22)
-		wide = maxf(minf(wide, (wall.z + lean * CROWN_BOTTOM * scale_up) / CROWN_RADIUS), 0.3 * scale_up)
+		wide = minf(wide, (wall.z + lean * CROWN_BOTTOM * scale_up) / CROWN_RADIUS)
+		# In a corner or a narrow gap, leaning can bring the top close to another house.
+		var top := Vector2(trees[i] + wall.x * lean * tall, trees[i + 1] + wall.y * lean * tall)
+		wide = maxf(minf(wide, _find_wall(top).z / CROWN_RADIUS), 0.3 * scale_up)
 		var basis := Basis(Vector3.UP, turn).scaled(Vector3(wide, scale_up, wide))
 		basis.y += Vector3(wall.x, 0.0, wall.y) * lean * scale_up
 

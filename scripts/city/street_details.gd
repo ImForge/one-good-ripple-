@@ -397,15 +397,21 @@ func _add_curb_things(batch: DetailBatch) -> void:
 		var size: Vector3 = thing[3]
 		var solid: Array[Transform3D] = []
 		var from_edge := maxf(FROM_EDGE, size.z / 2.0 + 0.14)
+		var apart: float = thing[1]
+		var same := {} # Square as wide as "apart": where the same things already stand.
 		for number: int in order:
 			var spot := _spots[number]
 			var place := spot.stand(from_edge)
-			if not _placed(kind).all(func(other: Vector3) -> bool: return other.distance_to(place.origin) > thing[1]):
+			var square := Vector2i(floori(place.origin.x / apart), floori(place.origin.z / apart))
+			if _has_closer(same, square, place.origin, apart):
 				continue
 			if not _is_free(place.origin, thing[2]) or _walkways.has(place.origin) or not _pavement.has(place.origin):
 				continue
 			_take(place.origin, thing[2])
 			_count(kind, place.origin)
+			if not same.has(square):
+				same[square] = []
+			same[square].append(place.origin)
 			solid.append(place.translated_local(Vector3.UP * size.y / 2.0))
 			if kind == "parking_sign":
 				# Signs are read from along the street, not from across it.
@@ -413,6 +419,16 @@ func _add_curb_things(batch: DetailBatch) -> void:
 			batch.add(kind + str(_rng.randi() % 3) if kind in VARIED else kind, place)
 		if size != Vector3.ZERO:
 			_solid[kind] = solid
+
+
+## True if one of these stands within "apart" meters. Only looks in the squares around it.
+func _has_closer(places: Dictionary, square: Vector2i, place: Vector3, apart: float) -> bool:
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for other: Vector3 in places.get(square + Vector2i(x, z), []):
+				if other.distance_to(place) <= apart:
+					return true
+	return false
 
 
 func _dress_lamps(batch: DetailBatch) -> void:
