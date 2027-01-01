@@ -105,7 +105,7 @@ void fragment() {
 			// Two windows make one shop. city_builder.gd does the same sum for the signs.
 			int kind = (int(round(COLOR.a * 255.0)) * 5 + int(floor(UV.x)) / 2 * 3) % 7;
 			inside = shop ? shop_color(p * room, room, sight, id, kind) : room_color(p * room, room, sight, id);
-			vec4 cloth = curtains(pane, id);
+			vec4 cloth = curtains(pane, id, TIME);
 			if (!shop) {
 				inside = mix(inside, cloth.rgb * 0.8, cloth.a);
 			} else {

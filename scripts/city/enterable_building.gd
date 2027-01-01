@@ -316,7 +316,10 @@ func _add_opening(kit: MeshKit, glass: SurfaceTool, side: String, index: int, ho
 			kit.box("plain", pane + half_tall * y, Vector3(hole.size.x, 0.055, 0.07), trim, turn)
 		glass.set_normal(out)
 		glass.set_uv2(hole.size)
-		glass.set_color(Color8(seed_value % 251, (index * 37 + side.length() * 11) % 251, 0))
+		# Blue and alpha say which curtains to paint while the real ones aren't loaded.
+		var curtains := Curtains.pick(self, side, index, hole)
+		glass.set_color(Color8(seed_value % 251, (index * 37 + side.length() * 11) % 251,
+			0 if curtains.is_empty() else curtains.color + 1, roundi(curtains.get("drawn", 0.0) * 255.0)))
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]:
 			glass.set_uv(corner * 0.5 + Vector2(0.5, 0.5))
 			glass.add_vertex(pane + half_wide * corner.x + half_tall * corner.y)
@@ -419,6 +422,7 @@ static func _get_far_glass() -> ShaderMaterial:
 	if _far_glass == null:
 		_far_glass = ShaderMaterial.new()
 		_far_glass.shader = load("res://shaders/window_glass.gdshader")
+		_far_glass.set_shader_parameter("cloths", PackedColorArray(Curtains.COLORS))
 	return _far_glass
 
 
