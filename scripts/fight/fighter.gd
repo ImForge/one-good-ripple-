@@ -235,6 +235,10 @@ func _land(move: String) -> void:
 	if hit_any:
 		_rig.shake(0.05 if damage < 25.0 else 0.09)
 		return
+	var breakables := Breakables.find(_player)
+	if breakables and breakables.strike(_player.global_position + Vector3.UP * 0.9, ahead, REACH, damage):
+		_rig.shake(0.06)
+		return
 	# A wall, a car or a lamp post. That one hurts you more than it.
 	var from := _player.global_position + Vector3.UP * 1.25
 	var query := PhysicsRayQueryParameters3D.create(from, from + ahead * 1.05, CityBuilder.LAYER_WORLD)

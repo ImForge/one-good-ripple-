@@ -128,6 +128,11 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
 17. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
+**Break things, look closely:** hydrants, lamps, benches, mailboxes and shop windows break when you
+drive into them, punch them or throw something. Lawns have deep snow in winter that keeps your tracks, and
+there is a blizzard. [scripts/craft/README.md](scripts/craft/README.md) explains the eleven
+graphics techniques behind it, with a tour that takes five minutes.
+
 **Ripple Pass:** use the wooden signpost near the start to visit a snowy mountain road with
 an old bridge and a steam train. [scripts/mountain/README.md](scripts/mountain/README.md)
 explains what to do there and how its eleven graphics techniques work.
@@ -254,6 +259,7 @@ keyboard alone while they run.
 
 | Test | What it checks | Time in the editor |
 | --- | --- | --- |
+| `tests/craft_test.tscn` | The eleven graphics techniques in the city: bolts, snow tracks, smoke, breaking and repairing | |
 | `tests/mountain_test.tscn` | Ripple Pass: driving, the breaking bridge, the train, the trip there and back | |
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
 | `tests/city_test.tscn` | Every roof and wall, running across the map, and the landmarks | About 5 minutes |

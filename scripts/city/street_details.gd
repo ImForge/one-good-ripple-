@@ -42,6 +42,7 @@ var placed := {}
 
 var stream := DetailStream.new()
 var houses: HouseDetails
+var lawns: Lawns
 
 var _city: Dictionary
 var _pavement: GroundMap
@@ -53,6 +54,8 @@ var _spot_squares := {}      ## Vector2i: the curb spots in this square.
 var _taken := {}             ## Vector2i: [[place, radius], ...]
 var _batches: Array[DetailBatch] = []
 var _solid := {}             ## Kind: where its solid boxes are.
+var _standing := {}          ## Kind: [name of its shape, where it stands], in the same order.
+var _curbside: DetailBatch
 var _steam: Array[Vector3] = []
 var _tufts := {}             ## Vector2i: the numbers for all grass in this square.
 var _grass: Array[MultiMeshInstance3D] = []
@@ -73,12 +76,13 @@ func _init(city: Dictionary, shop_spots: Dictionary) -> void:
 	name = "StreetDetails"
 	_city = city
 	houses = HouseDetails.new(city, shop_spots)
+	lawns = Lawns.new(city.ground.grass)
 
 
 func _ready() -> void:
 	# Made here once, so that two processor cores never make the same one.
 	DetailBatch.prepare()
-	for material: String in ["road_paint", "yellow_paint", "trim_stone", "stone", "plain", "painted_metal"]:
+	for material: String in ["road_paint", "yellow_paint", "trim_stone", "stone", "plain", "painted_metal", "iron", "enamel", "steel", "brick"]:
 		Surfaces.find(material)
 	stream.name = "Stream"
 	add_child(stream)
@@ -100,9 +104,11 @@ func _make_plan() -> void:
 	_add_manholes(close)
 	_add_ground_pictures(close)
 	_add_tree_beds(middle)
+	_curbside = middle
 	_add_curb_things(middle)
 	_dress_lamps(middle)
 	_add_litter(close)
+	lawns.plan()
 	# A phone has no memory to spare for a hundred thousand tufts.
 	if not OS.has_feature("mobile"):
 		_plan_grass()
@@ -112,12 +118,16 @@ func _use_plan() -> void:
 	for batch in _batches:
 		stream.add_batch(batch)
 	houses.add_to(stream)
+	lawns.add_to(stream)
 	for thing in CURB_THINGS:
 		if _solid.has(thing[0]):
-			add_child(DetailStream.make_boxes(thing[0] + "Body", thing[3], _solid[thing[0]]))
+			var body := DetailStream.make_boxes(thing[0] + "Body", thing[3], _solid[thing[0]])
+			add_child(body)
+			_let_it_break(thing[0], thing[3], body)
 	var puff := _make_steam()
 	for place in _steam:
 		var steam := MeshInstance3D.new()
+		steam.add_to_group("manhole_steam") # Close to you, city_smoke.gd puts real smoke there.
 		steam.mesh = puff
 		steam.position = place
 		steam.visibility_range_end = 110.0
@@ -132,12 +142,30 @@ func _use_plan() -> void:
 	# The plan is made. None of this is needed again.
 	_taken.clear()
 	_solid.clear()
+	_standing.clear()
 	_tufts.clear()
 	_spots.clear()
 	_spot_squares.clear()
 	_pavement = null
 	_road = null
 	_walkways = null
+
+
+## Some of the things at the curb can be smashed. breakables.gd does that.
+func _let_it_break(kind: String, size: Vector3, body: StaticBody3D) -> void:
+	var breakables := Breakables.find(self)
+	if breakables == null or not Breakables.KINDS.has(kind):
+		return
+	for i in _standing[kind].size():
+		var shape_name: String = _standing[kind][i][0]
+		var place: Transform3D = _standing[kind][i][1]
+		var shape: CollisionShape3D = body.get_child(i)
+		breakables.add(kind, DetailBatch.get_mesh(shape_name), place, size, func(is_broken: bool) -> void:
+			shape.set_deferred("disabled", is_broken)
+			if is_broken:
+				_curbside.take_away(shape_name, place)
+			else:
+				_curbside.put_back(shape_name, place))
 
 
 func _trim_grass(level: int) -> void:
@@ -416,7 +444,10 @@ func _add_curb_things(batch: DetailBatch) -> void:
 			if kind == "parking_sign":
 				# Signs are read from along the street, not from across it.
 				place.basis = place.basis * Basis(Vector3.UP, PI / 2.0 * (1.0 if _rng.randf() < 0.5 else -1.0))
-			batch.add(kind + str(_rng.randi() % 3) if kind in VARIED else kind, place)
+			var shape_name := kind + str(_rng.randi() % 3) if kind in VARIED else kind
+			batch.add(shape_name, place)
+			if size != Vector3.ZERO:
+				_standing.get_or_add(kind, []).append([shape_name, place])
 		if size != Vector3.ZERO:
 			_solid[kind] = solid
 

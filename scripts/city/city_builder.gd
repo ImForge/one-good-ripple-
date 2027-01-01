@@ -45,6 +45,7 @@ var city: Dictionary
 const GYMS: Array[String] = ["1008849", "1008813", "1008671", "1008775", "1009562", "1010233"]
 
 var enterable: Array[EnterableBuilding] = []
+var breakables: Breakables     ## Not in the editor.
 var park_lamps: Array[Transform3D] = []
 var shops: Array[ShopRoom] = []
 var gas_stations: Array[GasStation] = []
@@ -71,6 +72,10 @@ var _shop_spots := {}          ## "building ring wall": [first column, columns, 
 
 func _ready() -> void:
 	city = (load(CITY_FILE) as JSON).data
+	add_to_group("city_builder")
+	if not Engine.is_editor_hint():
+		breakables = Breakables.new()
+		add_child(breakables)
 	_build_ground()
 	if not Engine.is_editor_hint():
 		_plan_shops()
@@ -490,7 +495,7 @@ func _build_arch() -> void:
 		var c := Vector3(points[i + 6], points[i + 7], points[i + 8])
 		var normal := (c - a).cross(b - a).normalized()
 		for vertex: Vector3 in [a, b, c]:
-			kit.add_vertex("stone", vertex, normal, Color(0.97, 0.95, 0.90))
+			kit.add_vertex("dry_stone", vertex, normal, Color(0.97, 0.95, 0.90))
 			solid.append(vertex)
 	add_child(kit.make_node("WashingtonArch"))
 	add_child(MeshKit.solid_body("WashingtonArchBody", solid))
@@ -607,16 +612,16 @@ func _find_wall(spot: Vector2) -> Vector3:
 func _build_water_towers() -> void:
 	var kit := MeshKit.new()
 	var iron := Color(0.16, 0.16, 0.17)
-	kit.bar("wood", Vector3(0, 2.4, 0), Vector3(0, 5.6, 0), 1.6, 1.5, 18, Color(0.75, 0.70, 0.66))
+	kit.bar("slats", Vector3(0, 2.4, 0), Vector3(0, 5.6, 0), 1.6, 1.5, 18, Color(0.75, 0.70, 0.66))
 	for y: float in [2.7, 3.4, 4.2, 5.1]:
-		kit.bar("painted_metal", Vector3(0, y, 0), Vector3(0, y + 0.05, 0), 1.62, 1.61, 18, iron, false)
-	kit.bar("wood", Vector3(0, 5.6, 0), Vector3(0, 6.8, 0), 1.8, 0.02, 18, Color(0.45, 0.42, 0.40))
-	kit.block("painted_metal", Vector3(0, 2.25, 0), Vector3(3.0, 0.15, 3.0), iron)
+		kit.bar("iron", Vector3(0, y, 0), Vector3(0, y + 0.05, 0), 1.62, 1.61, 18, iron, false)
+	kit.bar("slats", Vector3(0, 5.6, 0), Vector3(0, 6.8, 0), 1.8, 0.02, 18, Color(0.45, 0.42, 0.40))
+	kit.block("iron", Vector3(0, 2.25, 0), Vector3(3.0, 0.15, 3.0), iron)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
-			kit.block("painted_metal", Vector3(x, 0, z), Vector3(0.16, 2.3, 0.16), iron)
-		kit.bar("painted_metal", Vector3(x, 0.1, -1), Vector3(x, 2.2, 1), 0.03, 0.03, 4, iron)
-		kit.bar("painted_metal", Vector3(-1, 0.1, x), Vector3(1, 2.2, x), 0.03, 0.03, 4, iron)
+			kit.block("iron", Vector3(x, 0, z), Vector3(0.16, 2.3, 0.16), iron)
+		kit.bar("iron", Vector3(x, 0.1, -1), Vector3(x, 2.2, 1), 0.03, 0.03, 4, iron)
+		kit.bar("iron", Vector3(-1, 0.1, x), Vector3(1, 2.2, x), 0.03, 0.03, 4, iron)
 	var groups := {}
 	var towers: Array = city.water_towers
 	for i in range(0, towers.size(), 3):
@@ -627,11 +632,11 @@ func _build_water_towers() -> void:
 
 
 func _build_street_things() -> void:
-	_scatter("Lamps", StreetProps.lamp(), city.lamps, CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 200.0)
-	_scatter("ParkLamps", StreetProps.park_lamp(), _find_lamp_spots(), CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 160.0)
-	_scatter("Hydrants", StreetProps.hydrant(), city.hydrants, CURB_HEIGHT, Vector3(0.3, 0.9, 0.3), 70.0)
-	_scatter("Bins", StreetProps.bin(), city.bins, CURB_HEIGHT, Vector3(0.6, 0.9, 0.6), 80.0)
-	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0)
+	_scatter("Lamps", StreetProps.lamp(), city.lamps, CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 200.0, "lamp")
+	_scatter("ParkLamps", StreetProps.park_lamp(), _find_lamp_spots(), CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 160.0, "park_lamp")
+	_scatter("Hydrants", StreetProps.hydrant(), city.hydrants, CURB_HEIGHT, Vector3(0.3, 0.9, 0.3), 70.0, "hydrant")
+	_scatter("Bins", StreetProps.bin(), city.bins, CURB_HEIGHT, Vector3(0.6, 0.9, 0.6), 80.0, "bin")
+	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0, "bench")
 
 	_scatter("BikeRacks", BikeStands.make_rack(), city.bike_racks, CURB_HEIGHT, Vector3.ZERO, 80.0)
 	_build_cars()
@@ -678,17 +683,33 @@ func _build_cars() -> void:
 
 
 ## Places one mesh at every [x, z, direction] in a list, with a solid box around it.
-func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float) -> void:
+## "breaks" is its name in breakables.gd, if it can break.
+func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float, breaks := "") -> void:
 	var groups := {}
+	var standing := {}         ## The same squares: [where each one stands, its number].
 	var shapes: Array[Transform3D] = []
 	for i in range(0, spots.size(), 3):
 		var place := Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], height, spots[i + 1]))
 		_put_in_group(groups, place, Color.WHITE)
+		standing.get_or_add(Vector2i(floori(place.origin.x / SMALL_CHUNK), floori(place.origin.z / SMALL_CHUNK)), []).append([place, shapes.size()])
 		shapes.append(place.translated_local(Vector3.UP * size.y / 2.0))
+	var drawn := {}
 	for key: Vector2i in groups:
-		_add_many("%s_%d_%d" % [node_name, key.x, key.y], mesh, groups[key][0]).visibility_range_end = visible_to
-	if size != Vector3.ZERO:
-		_add_boxes(node_name + "Body", size, shapes)
+		drawn[key] = _add_many("%s_%d_%d" % [node_name, key.x, key.y], mesh, groups[key][0])
+		drawn[key].visibility_range_end = visible_to
+	if size == Vector3.ZERO:
+		return
+	var body := _add_boxes(node_name + "Body", size, shapes)
+	if breaks == "" or breakables == null:
+		return
+	for key: Vector2i in standing:
+		var many: MultiMesh = drawn[key].multimesh
+		for i in standing[key].size():
+			var shown := many.get_instance_transform(i)
+			var number: int = standing[key][i][1]
+			breakables.add(breaks, mesh, standing[key][i][0], size, func(is_broken: bool) -> void:
+				many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), shown.origin) if is_broken else shown)
+				body.shape_owner_set_disabled.call_deferred(number, is_broken))
 
 
 func _put_in_group(groups: Dictionary, place: Transform3D, color: Color, size := SMALL_CHUNK) -> void:
@@ -762,7 +783,7 @@ func _add_shape(node_name: String, shape: Shape3D) -> void:
 
 
 ## One body with many boxes of the same size.
-func _add_boxes(node_name: String, size: Vector3, places: Array[Transform3D]) -> void:
+func _add_boxes(node_name: String, size: Vector3, places: Array[Transform3D]) -> StaticBody3D:
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var body := StaticBody3D.new()
@@ -770,6 +791,7 @@ func _add_boxes(node_name: String, size: Vector3, places: Array[Transform3D]) ->
 	for place in places:
 		_give_shape(body, shape, place)
 	add_child(body)
+	return body
 
 
 ## A CollisionShape3D would be a whole node for every lamp post. This is the same

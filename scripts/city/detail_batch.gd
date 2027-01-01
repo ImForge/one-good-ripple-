@@ -12,6 +12,9 @@ extends RefCounted
 ##     batch.add("mailbox", place)          # A name from DetailShapes.get_all().
 ##     var nodes := batch.make(square)      # detail_stream.gd does this when you come close.
 
+## detail_stream.gd listens to this. "work" is what has to be done before the square is remade.
+signal changed(square: Vector2i, work: Callable)
+
 ## Worth one more job for the graphics card: this many corners less to remember.
 const WORTH_IT := 2500
 
@@ -60,6 +63,21 @@ func add(shape_name: String, place: Transform3D) -> void:
 	if not _places[key].has(shape_name):
 		_places[key][shape_name] = [] as Array[Transform3D]
 	_places[key][shape_name].append(place)
+
+
+## Takes one thing away again, or puts it back. The square it stands in is made anew.
+func take_away(shape_name: String, place: Transform3D) -> void:
+	var key := _find_square(place.origin)
+	changed.emit(key, func() -> void: (_places[key][shape_name] as Array[Transform3D]).erase(place))
+
+
+func put_back(shape_name: String, place: Transform3D) -> void:
+	var key := _find_square(place.origin)
+	changed.emit(key, func() -> void: (_places[key][shape_name] as Array[Transform3D]).append(place))
+
+
+static func get_mesh(shape_name: String) -> Mesh:
+	return _meshes.get(shape_name)
 
 
 ## Adds everything in a kit, which already has its shapes at the right places in the city.

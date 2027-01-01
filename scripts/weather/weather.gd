@@ -19,6 +19,7 @@ const KINDS := {
 	"storm": {clouds = 0.99, gloom = 1.0, rain = 1.0, fog = 0.24, wind = 3.0, likely = 0.7, news = "A storm rolls in over the city."},
 	"fog": {clouds = 0.80, gloom = 0.75, rain = 0.0, fog = 1.0, wind = 0.2, likely = 1.2, news = "Fog settles between the buildings."},
 	"snow": {clouds = 0.94, gloom = 0.62, rain = 0.0, fog = 0.12, wind = 0.7, snow = 0.75, likely = 1.5, news = "It is snowing!"},
+	"blizzard": {clouds = 1.0, gloom = 0.9, rain = 0.0, fog = 0.62, wind = 3.2, snow = 1.0, likely = 0.5, news = "A blizzard! Better find a warm room."},
 }
 const VALUES: Array[String] = ["clouds", "gloom", "rain", "fog", "wind", "snow"]
 const TURNS_IN := 28.0         ## Seconds to blend from one kind to the next.
@@ -48,6 +49,7 @@ var _left := 200.0
 var _speed := 1.0
 var _drops: GPUParticles3D
 var _flakes: GPUParticles3D
+var _gale := Gale.new()
 ## The simple renderer, which phones use, can't stop drops at a roof.
 var _has_no_roofs := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var _last_eye := Vector3.INF
@@ -90,6 +92,8 @@ func _ready() -> void:
 	_left = randf_range(stays.x, stays.y) * 0.6
 	_make_rain()
 	_make_snow()
+	_gale.name = "Gale"
+	add_child(_gale)
 	_rain_sound = _add_sound("rain")
 	_wind_sound = _add_sound("wind")
 	_graphics.changed.connect(func(_name: String) -> void: 
@@ -101,7 +105,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F6:
 		var names: Array = KINDS.keys()
 		var next := (names.find(kind) + 1) % names.size()
-		if _get_chance(names[next]) <= 0.0 and names[next] == "snow": # Not in summer.
+		while _get_chance(names[next]) <= 0.0 and names[next] in ["snow", "blizzard"]: # Not in summer.
 			next = (next + 1) % names.size()
 		turn_to(names[next], 5.0)
 
@@ -157,7 +161,8 @@ func _choose() -> String:
 
 func _get_chance(name_of: String) -> float:
 	var seasons := Seasons.find(self)
-	return seasons.get_chance(name_of) if seasons else 1.0
+	# A blizzard is snow with a storm in it.
+	return seasons.get_chance("snow" if name_of == "blizzard" else name_of) if seasons else 1.0
 
 
 func _show() -> void:
@@ -184,6 +189,10 @@ func _show() -> void:
 
 func _show_snow(camera: Camera3D) -> void:
 	var is_snowing := snow > 0.02 and not (_has_no_roofs and _player.is_indoors)
+	# In a real gale gale.gd takes over, and the quiet flakes make room.
+	var is_gale := is_snowing and wind > 1.8
+	_gale.blow(is_gale, camera, wind, snow, _player.vehicle != null)
+	is_snowing = is_snowing and not is_gale
 	_flakes.emitting = is_snowing
 	_flakes.visible = is_snowing
 	if not is_snowing or camera == null:

@@ -79,9 +79,6 @@ someone has looked at it. Something that only looks right is "partly done".
   low setting (about 755 instead of 1,381 draw calls), and the sharpness follows the speed. It
   has not been tried on a real phone yet.
 - **iPhone:** nobody has exported it yet. That needs a Mac.
-
-- **Most buildings are only a front.** The 20 homes, 20 shops and 3 gyms are real
-  inside. The other windows are painted by a shader, and those doors don't open.
 - **New conversations are text only.** Greetings, complaints and older scenes have voices.
 - **Speed:** measured without a graphics card. Everything the processor does takes 3 to
   5 of the 16.7 milliseconds that 60 pictures a second allow. What a GTX 1650 makes of
@@ -90,6 +87,8 @@ someone has looked at it. Something that only looks right is "partly done".
   seen there.
 - **Winter clothes** are only scarves. Some neighbors still walk through the snow in shorts.
 - **Seasons on a phone:** checked in the phone renderer on a computer, not on a real phone.
+- **The new graphics on a real phone:** smoke costs the most. If it is too slow, lower `steps` in
+  `scripts/mountain/ray_smoke.gd` or the number of clouds in `scripts/craft/city_smoke.gd`.
 - **Cars don't get dented.** They crash and stop, but keep their shape.
 - **No police.** People run, shout and remember, but nobody comes to arrest you.
 - **Nothing is saved.** Cash, pockets and ripples start over with every game.

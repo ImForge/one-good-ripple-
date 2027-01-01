@@ -9,18 +9,18 @@ const IRON := Color(0.10, 0.12, 0.11)
 ## A New York "bishop's crook" lamp. Its arm reaches over the road.
 static func lamp() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.bar("painted_metal", Vector3.ZERO, Vector3(0, 0.25, 0), 0.24, 0.20, 10, IRON)
-	kit.bar("painted_metal", Vector3(0, 0.25, 0), Vector3(0, 1.0, 0), 0.15, 0.10, 10, IRON)
-	kit.bar("painted_metal", Vector3(0, 1.0, 0), Vector3(0, 6.4, 0), 0.075, 0.05, 8, IRON, false)
+	kit.bar("iron", Vector3.ZERO, Vector3(0, 0.25, 0), 0.24, 0.20, 10, IRON)
+	kit.bar("iron", Vector3(0, 0.25, 0), Vector3(0, 1.0, 0), 0.15, 0.10, 10, IRON)
+	kit.bar("iron", Vector3(0, 1.0, 0), Vector3(0, 6.4, 0), 0.075, 0.05, 8, IRON, false)
 	# The crook: half a circle, made of short straight pieces.
 	var last := Vector3(0, 6.4, 0)
 	for i in range(1, 9):
 		var angle := PI * i / 8.0
 		var next := Vector3(0, 6.4 + sin(angle) * 0.75, 0.6 - cos(angle) * 0.6)
-		kit.bar("painted_metal", last, next, 0.045, 0.045, 6, IRON, false)
+		kit.bar("iron", last, next, 0.045, 0.045, 6, IRON, false)
 		last = next
-	kit.bar("painted_metal", last, last + Vector3.DOWN * 0.18, 0.05, 0.16, 8, IRON)
-	kit.bar("painted_metal", last + Vector3.DOWN * 0.18, last + Vector3.DOWN * 0.26, 0.24, 0.24, 10, IRON)
+	kit.bar("iron", last, last + Vector3.DOWN * 0.18, 0.05, 0.16, 8, IRON)
+	kit.bar("iron", last + Vector3.DOWN * 0.18, last + Vector3.DOWN * 0.26, 0.24, 0.24, 10, IRON)
 	kit.bar("lamp_glow", last + Vector3.DOWN * 0.26, last + Vector3.DOWN * 0.60, 0.19, 0.09, 10, Color(0.95, 0.93, 0.88))
 	return kit.make_mesh()
 
@@ -28,17 +28,17 @@ static func lamp() -> ArrayMesh:
 ## A park lamp: a slim post with a glass globe.
 static func park_lamp() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.bar("painted_metal", Vector3.ZERO, Vector3(0, 0.12, 0), 0.20, 0.18, 8, IRON)
-	kit.bar("painted_metal", Vector3(0, 0.12, 0), Vector3(0, 0.75, 0), 0.12, 0.07, 8, IRON)
-	kit.bar("painted_metal", Vector3(0, 0.75, 0), Vector3(0, 3.25, 0), 0.05, 0.04, 8, IRON, false)
-	kit.bar("painted_metal", Vector3(0, 3.25, 0), Vector3(0, 3.38, 0), 0.05, 0.13, 10, IRON)
+	kit.bar("iron", Vector3.ZERO, Vector3(0, 0.12, 0), 0.20, 0.18, 8, IRON)
+	kit.bar("iron", Vector3(0, 0.12, 0), Vector3(0, 0.75, 0), 0.12, 0.07, 8, IRON)
+	kit.bar("iron", Vector3(0, 0.75, 0), Vector3(0, 3.25, 0), 0.05, 0.04, 8, IRON, false)
+	kit.bar("iron", Vector3(0, 3.25, 0), Vector3(0, 3.38, 0), 0.05, 0.13, 10, IRON)
 	var rings := []
 	for i in 9:
 		var angle := PI * i / 8.0
 		rings.append([Vector3(0, 3.57 - cos(angle) * 0.21, 0), sin(angle) * 0.19, sin(angle) * 0.19])
 	for i in 8:
 		kit.bar("lamp_glow", rings[i][0], rings[i + 1][0], maxf(rings[i][1], 0.001), maxf(rings[i + 1][1], 0.001), 12, Color(0.95, 0.93, 0.88), false)
-	kit.bar("painted_metal", Vector3(0, 3.77, 0), Vector3(0, 3.90, 0), 0.07, 0.01, 8, IRON)
+	kit.bar("iron", Vector3(0, 3.77, 0), Vector3(0, 3.90, 0), 0.07, 0.01, 8, IRON)
 	return kit.make_mesh()
 
 
@@ -46,13 +46,13 @@ static func hydrant() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var red := Color(0.55, 0.10, 0.08)
 	var silver := Color(0.62, 0.62, 0.62)
-	kit.bar("painted_metal", Vector3.ZERO, Vector3(0, 0.08, 0), 0.19, 0.19, 10, IRON)
-	kit.bar("painted_metal", Vector3(0, 0.08, 0), Vector3(0, 0.58, 0), 0.125, 0.115, 10, red)
-	kit.bar("painted_metal", Vector3(0, 0.58, 0), Vector3(0, 0.63, 0), 0.16, 0.16, 10, silver)
-	kit.bar("painted_metal", Vector3(0, 0.63, 0), Vector3(0, 0.76, 0), 0.14, 0.05, 10, silver)
-	kit.bar("painted_metal", Vector3(0, 0.76, 0), Vector3(0, 0.82, 0), 0.035, 0.035, 5, silver)
-	kit.bar("painted_metal", Vector3(0, 0.42, 0), Vector3(0, 0.42, 0.21), 0.075, 0.075, 8, silver)
-	kit.bar("painted_metal", Vector3(-0.2, 0.44, 0), Vector3(0.2, 0.44, 0), 0.05, 0.05, 8, silver)
+	kit.bar("iron", Vector3.ZERO, Vector3(0, 0.08, 0), 0.19, 0.19, 10, IRON)
+	kit.bar("iron", Vector3(0, 0.08, 0), Vector3(0, 0.58, 0), 0.125, 0.115, 10, red)
+	kit.bar("iron", Vector3(0, 0.58, 0), Vector3(0, 0.63, 0), 0.16, 0.16, 10, silver)
+	kit.bar("iron", Vector3(0, 0.63, 0), Vector3(0, 0.76, 0), 0.14, 0.05, 10, silver)
+	kit.bar("iron", Vector3(0, 0.76, 0), Vector3(0, 0.82, 0), 0.035, 0.035, 5, silver)
+	kit.bar("iron", Vector3(0, 0.42, 0), Vector3(0, 0.42, 0.21), 0.075, 0.075, 8, silver)
+	kit.bar("iron", Vector3(-0.2, 0.44, 0), Vector3(0.2, 0.44, 0), 0.05, 0.05, 8, silver)
 	return kit.make_mesh()
 
 
@@ -63,9 +63,9 @@ static func bin() -> ArrayMesh:
 	const RIBS := 18
 	for i in RIBS:
 		var out := Vector3(cos(TAU * i / RIBS), 0, sin(TAU * i / RIBS))
-		kit.bar("painted_metal", out * 0.24 + Vector3.UP * 0.03, out * 0.31 + Vector3.UP * 0.88, 0.009, 0.009, 4, green, false)
+		kit.bar("iron", out * 0.24 + Vector3.UP * 0.03, out * 0.31 + Vector3.UP * 0.88, 0.009, 0.009, 4, green, false)
 	for ring: Vector2 in [Vector2(0.05, 0.25), Vector2(0.45, 0.28), Vector2(0.88, 0.315)]:
-		kit.bar("painted_metal", Vector3(0, ring.x - 0.025, 0), Vector3(0, ring.x + 0.025, 0), ring.y, ring.y + 0.004, 18, green, ring.x < 0.1)
+		kit.bar("iron", Vector3(0, ring.x - 0.025, 0), Vector3(0, ring.x + 0.025, 0), ring.y, ring.y + 0.004, 18, green, ring.x < 0.1)
 	kit.bar("plain", Vector3(0, 0.06, 0), Vector3(0, 0.60, 0), 0.21, 0.26, 12, Color(0.12, 0.12, 0.13))
 	return kit.make_mesh()
 
@@ -74,16 +74,16 @@ static func bench() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var slat := Color(0.62, 0.66, 0.55)
 	for i in 4:
-		kit.box("wood", Vector3(0, 0.45, -0.12 + i * 0.115), Vector3(1.8, 0.035, 0.09), slat)
+		kit.box("slats", Vector3(0, 0.45, -0.12 + i * 0.115), Vector3(1.8, 0.035, 0.09), slat)
 	for i in 3:
 		var tilt := Basis(Vector3.RIGHT, -0.18)
-		kit.box("wood", Vector3(0, 0.60 + i * 0.13, -0.20 - i * 0.024), Vector3(1.8, 0.10, 0.03), slat, tilt)
+		kit.box("slats", Vector3(0, 0.60 + i * 0.13, -0.20 - i * 0.024), Vector3(1.8, 0.10, 0.03), slat, tilt)
 	for x: float in [-0.75, 0.0, 0.75]:
-		kit.box("painted_metal", Vector3(x, 0.215, 0.20), Vector3(0.05, 0.43, 0.05), IRON)
-		kit.box("painted_metal", Vector3(x, 0.45, -0.20), Vector3(0.05, 0.90, 0.05), IRON, Basis(Vector3.RIGHT, -0.12))
-		kit.box("painted_metal", Vector3(x, 0.42, 0.02), Vector3(0.05, 0.03, 0.44), IRON)
-		kit.box("painted_metal", Vector3(x, 0.66, 0.02), Vector3(0.05, 0.03, 0.44), IRON)
-		kit.box("painted_metal", Vector3(x, 0.55, 0.22), Vector3(0.05, 0.24, 0.03), IRON)
+		kit.box("iron", Vector3(x, 0.215, 0.20), Vector3(0.05, 0.43, 0.05), IRON)
+		kit.box("iron", Vector3(x, 0.45, -0.20), Vector3(0.05, 0.90, 0.05), IRON, Basis(Vector3.RIGHT, -0.12))
+		kit.box("iron", Vector3(x, 0.42, 0.02), Vector3(0.05, 0.03, 0.44), IRON)
+		kit.box("iron", Vector3(x, 0.66, 0.02), Vector3(0.05, 0.03, 0.44), IRON)
+		kit.box("iron", Vector3(x, 0.55, 0.22), Vector3(0.05, 0.24, 0.03), IRON)
 	return kit.make_mesh()
 
 

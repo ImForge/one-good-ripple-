@@ -72,6 +72,7 @@ def groan():
     return sound * np.clip((seconds - time) / 0.8, 0, 1)
 
 
-save("train_chuff", chuff(), 0.7)
-save("train_whistle", whistle(), 0.6)
-save("bridge_groan", groan(), 0.9)
+if __name__ == "__main__":
+    save("train_chuff", chuff(), 0.7)
+    save("train_whistle", whistle(), 0.6)
+    save("bridge_groan", groan(), 0.9)

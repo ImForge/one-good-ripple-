@@ -20,6 +20,8 @@ func _ready() -> void:
 	add_child(_city)
 	_player = _city.get_node("Player")
 	_life = _city.get_node("StreetLife")
+	(_city.get_node("Weather") as Weather).stays = Vector2(1e6, 1e6) # Rain ends the games in the street.
+	(_city.get_node("Weather") as Weather)._left = 1e6
 	_crowd = _city.get_node("Crowd")
 	await _wait(1.0)
 	var only := OS.get_cmdline_user_args()
@@ -117,6 +119,16 @@ func _test_corner() -> void:
 	Hud.find(_player).panel.close()
 	_life.finish(cart)
 	await _wait(0.5)
+	# A chair that disappears with its scene lets you stand, and not fall through the street.
+	_player.global_position = PLAZA + Vector3(0.0, 0.1, 8.0)
+	var chair := Seat.new()
+	_city.add_child(chair)
+	chair.global_position = PLAZA + Vector3(0.0, 0.0, 8.0)
+	chair.use(_player)
+	await _wait(0.5)
+	chair.queue_free()
+	await _wait(1.5)
+	_check("you stand when your chair is gone", _player.is_on_floor() and absf(_player.global_position.y) < 0.5, _player.global_position)
 	# Nobody steps in, so they fight.
 	_player.global_position = PLAZA + Vector3(0.0, 0.1, 8.0)
 	var fight := _life.start("street_fight", PLAZA)
@@ -132,7 +144,7 @@ func _test_corner() -> void:
 	_player.global_position = fight.get_middle() + Vector3(0.0, 0.1, 1.6)
 	await _wait(1.5)
 	var ripples := _life.ripples
-	_check("you can step in", fight._peace.can_use(_player))
+	_check("you can step in", fight._peace.can_use(_player), fight.get_player_distance())
 	fight._peace.use(_player)
 	await _wait(9.0)
 	_check("you calmed them down", _life.ripples == ripples + 1 and fight.actors.all(func(p: Person) -> bool: return p.state != Person.State.TROUBLE), _life.ripples - ripples)

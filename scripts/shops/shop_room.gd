@@ -21,6 +21,7 @@ var is_free_standing := false  ## The gas station's shop has walls outside as we
 var keeper: Shopkeeper
 var basket: Array[String] = []
 
+var _panes: Array[Array] = []  ## [the glass, its solid box, the middle of its lower edge, its size]
 var _inside: Node3D
 var _player: Player
 var _wait := 0.0
@@ -40,6 +41,13 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	_wait = randf() * 0.3
 	_build_shell()
+	var breakables := Breakables.find(self)
+	for glass: Array in _panes if breakables else []:
+		var pane: MeshInstance3D = glass[0]
+		var collision: CollisionShape3D = glass[1]
+		breakables.add("glass", null, global_transform.translated_local(glass[2]), Vector3(glass[3].x, glass[3].y, 0.1), func(is_broken: bool) -> void:
+			pane.visible = not is_broken
+			collision.set_deferred("disabled", is_broken))
 
 
 func get_info() -> Dictionary:
@@ -260,6 +268,7 @@ func _add_glass(middle: Vector3, size: Vector2) -> void:
 	var body := StaticBody3D.new()
 	body.position = middle
 	body.add_child(collision)
+	_panes.append([pane, collision, middle - Vector3.UP * size.y / 2.0, size])
 	add_child(body)
 
 

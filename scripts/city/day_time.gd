@@ -46,6 +46,7 @@ var _lamps := PackedVector3Array() ## The light bulbs of every street lamp.
 var _lights: Array[SpotLight3D] = []
 var _sights: Array[SpotLight3D] = [] ## Lights on the arch and in the fountain.
 var _lamps_near := Nearby.new()
+var _out := {}                 ## The numbers of lamps that somebody drove over.
 var _light_of := {}            ## Which light shines at which lamp.
 
 
@@ -137,6 +138,9 @@ func apply() -> void:
 	_sky.set_shader_parameter("stars", smoothstep(0.7, 1.0, night))
 	_environment.ambient_light_color = look.ambient
 	_environment.ambient_light_energy = look.energy
+	# Image-based lighting: by day two thirds of the light in the shade are the picture of the
+	# sky itself, so its evening red lands on every wall. At night the sky is too dark for that.
+	_environment.ambient_light_sky_contribution = lerpf(0.66, 0.4, night)
 	_environment.fog_light_color = (look.horizon as Color).lerp(look.top, 0.15)
 	RenderingServer.global_shader_parameter_set("night", night)
 	# Lights go on in the evening, and most people sleep after midnight.
@@ -221,6 +225,8 @@ func _place_lights() -> void:
 		_lights.append(_make_light())
 	var eye := _player.global_position
 	var order := Array(_lamps_near.find(eye, LAMPS_SHINE)) if amount > 0 else []
+	if not _out.is_empty():
+		order = order.filter(func(lamp: int) -> bool: return not _out.has(lamp))
 	order.sort_custom(func(a: int, b: int) -> bool: return _lamps[a].distance_squared_to(eye) < _lamps[b].distance_squared_to(eye))
 	var wanted := order.slice(0, amount)
 	for lamp: int in _light_of.keys():
@@ -236,6 +242,22 @@ func _place_lights() -> void:
 		_light_of[lamp].set_meta("goal", 7.0 * smoothstep(0.2, 0.7, night))
 	for light in _lights:
 		light.visible = night > 0.2 and light in _light_of.values()
+
+
+## A lamp that lies on the street doesn't shine. breakables.gd calls this.
+func put_out(foot: Vector3, is_out: bool) -> void:
+	for lamp in _lamps_near.find(foot, 3.0):
+		if Vector2(_lamps[lamp].x - foot.x, _lamps[lamp].z - foot.z).length() < 1.5:
+			if is_out:
+				_out[lamp] = true
+			else:
+				_out.erase(lamp)
+	_place_lights()
+
+
+## The places of the lamps that really shine right now.
+func get_shining() -> Array[SpotLight3D]:
+	return _lights.filter(func(light: SpotLight3D) -> bool: return light.visible and light.light_energy > 0.2)
 
 
 func _make_light() -> SpotLight3D:

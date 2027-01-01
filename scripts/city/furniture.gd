@@ -110,7 +110,7 @@ static func kitchen(kit: MeshKit, length: float) -> void:
 		return
 	var cupboard := Color(0.80, 0.83, 0.80)
 	kit.block("plain", Vector3(0, 0.08, 0.29), Vector3(length, 0.80, 0.58), cupboard)
-	kit.box("stone", Vector3(0, 0.90, 0.31), Vector3(length, 0.04, 0.64), Color(0.35, 0.35, 0.36))
+	kit.box("dry_stone", Vector3(0, 0.90, 0.31), Vector3(length, 0.04, 0.64), Color(0.35, 0.35, 0.36))
 	kit.box("plain", Vector3(0, 1.75, 0.17), Vector3(length, 0.65, 0.34), cupboard)
 	kit.collide = false
 	kit.box("tile", Vector3(0, 1.17, 0.008), Vector3(length, 0.50, 0.012), Color(0.95, 0.95, 0.95))

@@ -22,6 +22,8 @@ const ROOF_THINGS := {
 
 ## How many of each thing there are so far. For the tests.
 var counts := {}
+## Block: the chimneys on its roofs. city_smoke.gd lets the closest ones smoke.
+var chimneys := {}
 
 var _city: Dictionary
 var _shop_spots: Dictionary
@@ -31,6 +33,7 @@ var _trim: DetailBatch       ## Stone bands: big and flat.
 var _walls: DetailBatch
 var _small: DetailBatch
 var _roofs: DetailBatch
+var _found_chimneys: Array[Vector3] = []
 var _solid := {}             ## Size: where solid boxes of that size are.
 
 
@@ -59,6 +62,7 @@ func make_block(key: Vector2i) -> Dictionary:
 	_small = DetailBatch.new("SmallOnWalls", 50.0, 75.0, false)
 	_roofs = DetailBatch.new("OnRoofs", BLOCK, VISIBLE_TO, true)
 	_solid = {}
+	_found_chimneys = []
 	for number: int in _blocks[key]:
 		# Each house has its own luck, so changing one never changes the others.
 		_rng.seed = 5000 + number
@@ -68,7 +72,13 @@ func make_block(key: Vector2i) -> Dictionary:
 	for batch: DetailBatch in [_trim, _walls, _small, _roofs]:
 		for square: Vector2i in batch.get_squares():
 			nodes.append_array(batch.make(square))
+	if not _found_chimneys.is_empty():
+		_remember_chimneys.call_deferred(key, _found_chimneys)
 	return {nodes = nodes, boxes = _solid}
+
+
+func _remember_chimneys(key: Vector2i, found: Array[Vector3]) -> void:
+	chimneys[key] = found
 
 
 func _add(batch: DetailBatch, kind: String, place: Transform3D, size := Vector3.ZERO) -> void:
@@ -215,12 +225,12 @@ func _add_drainpipe(kit: MeshKit, wall: Wall, height: float) -> void:
 	if wall.has_shop_at(0 if x < 1.0 else wall.columns - 1):
 		return
 	var base := wall.at(x, 0.0).origin + wall.out * 0.09
-	kit.bar("painted_metal", base + Vector3.UP * 0.35, base + Vector3.UP * (height + 0.2), 0.05, 0.05, 6, metal, false)
-	kit.bar("painted_metal", base + Vector3.UP * 0.35, base + Vector3.UP * 0.18 + wall.out * 0.14, 0.05, 0.05, 6, metal)
-	kit.box("painted_metal", base + Vector3.UP * (height + 0.25), Vector3(0.24, 0.22, 0.18), metal, wall.turn)
+	kit.bar("enamel", base + Vector3.UP * 0.35, base + Vector3.UP * (height + 0.2), 0.05, 0.05, 6, metal, false)
+	kit.bar("enamel", base + Vector3.UP * 0.35, base + Vector3.UP * 0.18 + wall.out * 0.14, 0.05, 0.05, 6, metal)
+	kit.box("enamel", base + Vector3.UP * (height + 0.25), Vector3(0.24, 0.22, 0.18), metal, wall.turn)
 	var y := 1.6
 	while y < height:
-		kit.box("painted_metal", base + Vector3.UP * y - wall.out * 0.02, Vector3(0.16, 0.05, 0.14), metal, wall.turn)
+		kit.box("enamel", base + Vector3.UP * y - wall.out * 0.02, Vector3(0.16, 0.05, 0.14), metal, wall.turn)
 		y += 2.8
 	counts["drainpipe"] = counts.get("drainpipe", 0) + 1
 
@@ -339,6 +349,8 @@ func _fill_roof(building: Dictionary) -> void:
 			taken.append(Vector3(spot.x, spot.y, space))
 			var place := Transform3D(Basis(Vector3.UP, angle + PI / 2.0 * (_rng.randi() % 4)), Vector3(spot.x, height, spot.y))
 			_add(_roofs, kind, place, ROOF_THINGS[kind][1])
+			if kind == "roof_chimney":
+				_found_chimneys.append(place * Vector3(0.0, 2.05, 0.0))
 			break
 
 

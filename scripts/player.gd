@@ -85,6 +85,9 @@ func _ready() -> void:
 
 ## Runs 60 times a second. "delta" is the time since the last run, in seconds.
 func _physics_process(delta: float) -> void:
+	# A scene in the street can end and take its chair along while you sit on it.
+	if _shape.disabled and not is_instance_valid(station) and vehicle == null and _frames_to_solid == 0:
+		leave_station(global_position + Vector3.UP * 0.05, _model.rotation.y)
 	if vehicle or station:
 		return # The vehicle or the machine moves us.
 	if _frames_to_solid > 0:

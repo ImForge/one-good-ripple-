@@ -134,7 +134,7 @@ func turn_to(new_season: String, seconds := TURNS_IN) -> void:
 	# Winter begins with snow, and no snow falls in any other season.
 	if season == "winter":
 		_weather.turn_to("snow", seconds, false)
-	elif _weather.kind == "snow" or (before == "winter" and _weather.kind != "sunny"):
+	elif _weather.kind in ["snow", "blizzard"] or (before == "winter" and _weather.kind != "sunny"):
 		_weather.turn_to("sunny", seconds, false)
 	_show()
 	changed.emit(season)
@@ -228,7 +228,8 @@ func _leave_prints(model: CharacterModel, who: Node3D) -> void:
 			return
 		if who == _player and (_player.is_indoors or not _player.is_on_floor()):
 			return
-		_tracks.stamp(who.global_position, model.global_rotation.y))
+		if not Lawns.press(who.global_position, 0.20, 0.9):
+			_tracks.stamp(who.global_position, model.global_rotation.y))
 
 
 ## Breath you can see, from you and from whoever is near.

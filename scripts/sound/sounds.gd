@@ -14,7 +14,7 @@ const VERSIONS := {
 	"horn": 1, "bike_bell": 1, "car_door": 1, "crash": 1, "engine_start": 1, "shutter": 3,
 	"bark": 4, "wings": 1, "weights": 1, "cheer": 1, "phone": 1,
 	"punch": 3, "whoosh": 2, "swish": 2, "rim": 1, "cash": 1, "beep": 1, "click": 1, "coins": 1,
-	"bite": 1, "gulp": 1, "shelf": 1, "thunder": 2, "pop": 2,
+	"bite": 1, "gulp": 1, "shelf": 1, "thunder": 2, "pop": 2, "glass": 2,
 }
 
 static var _loaded := {}

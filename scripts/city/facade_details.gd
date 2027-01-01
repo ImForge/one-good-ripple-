@@ -35,7 +35,7 @@ func setup(city: Dictionary, chunks: Dictionary, shop_spots: Dictionary) -> void
 	_shop_spots = shop_spots
 	_frame = StreetProps.window_frame()
 	# Made here once, so that no two tasks ever make the same one at the same time.
-	for material: String in ["stone", "plain", "cloth", "painted_metal"]:
+	for material: String in ["stone", "plain", "awning", "painted_metal", "iron"]:
 		Surfaces.find(material)
 
 
@@ -223,8 +223,8 @@ func _add_awnings(kit: MeshKit, from: Vector3, along: Vector3, out: Vector3, tur
 		if has_awning:
 			var center := from + along * column * (k + wide / 2.0) + Vector3.UP * story * 0.76
 			var span := column * wide - 0.3
-			kit.box("cloth", center + out * 0.55 + Vector3.DOWN * 0.08, Vector3(span, 0.04, 1.15), cloth, turn * Basis(Vector3.RIGHT, 0.32))
-			kit.box("cloth", center + out * 1.09 + Vector3.DOWN * 0.36, Vector3(span, 0.22, 0.02), cloth.lightened(0.08), turn)
+			kit.box("awning", center + out * 0.55 + Vector3.DOWN * 0.08, Vector3(span, 0.04, 1.15), cloth, turn * Basis(Vector3.RIGHT, 0.32))
+			kit.box("awning", center + out * 1.09 + Vector3.DOWN * 0.36, Vector3(span, 0.22, 0.02), cloth.lightened(0.08), turn)
 		if column * wide > 2.4:
 			var names: Array = SHOPS[(roundi(seed_value * 255.0) * 5 + k / 2 * 3) % SHOPS.size()]
 			var text: String = names[number % names.size()]
@@ -250,20 +250,20 @@ func _add_fire_escape(kit: MeshKit, wall: Array, floors: int, story: float) -> v
 	for level in range(1, floors):
 		var deck := start + out * 0.55 + Vector3.UP * (story * level + 0.55)
 		for i in 7:
-			kit.box("painted_metal", deck + out * (i * 0.15 - 0.45), Vector3(span, 0.03, 0.05), iron, turn)
+			kit.box("iron", deck + out * (i * 0.15 - 0.45), Vector3(span, 0.03, 0.05), iron, turn)
 		for y: float in [0.45, 0.9]:
-			kit.box("painted_metal", deck + out * 0.48 + Vector3.UP * y, Vector3(span, 0.03, 0.03), iron, turn)
+			kit.box("iron", deck + out * 0.48 + Vector3.UP * y, Vector3(span, 0.03, 0.03), iron, turn)
 			for side: float in [-1.0, 1.0]:
-				kit.box("painted_metal", deck + along * side * span / 2.0 + Vector3.UP * y, Vector3(0.03, 0.03, 0.98), iron, turn)
+				kit.box("iron", deck + along * side * span / 2.0 + Vector3.UP * y, Vector3(0.03, 0.03, 0.98), iron, turn)
 		var posts := maxi(4, floori(span / 0.28))
 		for i in posts + 1:
-			kit.box("painted_metal", deck + out * 0.48 + along * (float(i) / posts - 0.5) * span + Vector3.UP * 0.45, Vector3(0.018, 0.9, 0.018), iron, turn)
+			kit.box("iron", deck + out * 0.48 + along * (float(i) / posts - 0.5) * span + Vector3.UP * 0.45, Vector3(0.018, 0.9, 0.018), iron, turn)
 		if level < floors - 1:
 			# A steep ladder-stair up to the next deck, on alternating sides.
 			var side := 1.0 if level % 2 else -1.0
 			var foot := deck + along * side * (span / 2.0 - 0.35) + out * 0.18
 			var top := deck - along * side * (span / 2.0 - 0.75) + out * 0.18 + Vector3.UP * story
 			for rail: float in [-0.22, 0.22]:
-				kit.bar("painted_metal", foot + out * rail, top + out * rail, 0.022, 0.022, 4, iron, false)
+				kit.bar("iron", foot + out * rail, top + out * rail, 0.022, 0.022, 4, iron, false)
 			for i in 11:
-				kit.box("painted_metal", foot.lerp(top, (i + 0.5) / 11.0), Vector3(0.18, 0.02, 0.42), iron, turn)
+				kit.box("iron", foot.lerp(top, (i + 0.5) / 11.0), Vector3(0.18, 0.02, 0.42), iron, turn)

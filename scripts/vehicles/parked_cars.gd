@@ -67,6 +67,14 @@ func find_nearest(where: Vector3, farthest := INF) -> Spot:
 	return best
 
 
+func get_near(where: Vector3, distance: float) -> Array[Spot]:
+	var found: Array[Spot] = []
+	for number in _nearby.find(where, distance):
+		if _numbered[number].shape and _numbered[number].place.origin.distance_squared_to(where) < distance * distance:
+			found.append(_numbered[number])
+	return found
+
+
 func get_focus() -> Vector3:
 	return _get_door(_nearest) + Vector3.UP * 0.9 if _nearest else Vector3.INF
 

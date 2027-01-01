@@ -14,16 +14,24 @@ const SETTINGS := {
 	"path": {"gets_snow": 0.70, "gets_leaves": 0.65, "gets_wet": 1.0, "texture": "pavers", "meters": 2.2, "large_variation": 0.35},
 	"grass": {"gets_snow": 1.0, "gets_leaves": 1.0, "is_grass": 1.0, "gets_wet": 0.45, "texture": "grass", "meters": 3.0, "large_variation": 0.6},
 	"lot": {"gets_snow": 0.85, "gets_leaves": 0.25, "gets_wet": 1.0, "texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
-	"roof": {"gets_snow": 1.0, "gets_wet": 1.0, "texture": "roof", "meters": 4.0, "large_variation": 0.5},
+	"roof": {"gets_moss": 0.5, "gets_snow": 1.0, "gets_wet": 1.0, "texture": "roof", "meters": 4.0, "large_variation": 0.5},
 	"court": {"gets_snow": 0.18, "gets_leaves": 0.15, "texture": "asphalt", "meters": 3.0, "tint": Color(1.6, 1.6, 1.6), "texture_color": 0.0, "large_variation": 0.25, "gets_wet": 1.0},
 	"court_line": {"texture": "asphalt", "meters": 3.0, "tint": Color(2.4, 2.4, 2.35), "texture_color": 0.0, "gets_wet": 0.8},
 	"road_paint": {"gets_snow": 0.42, "gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6, "night_glow": 0.04},
 	"yellow_paint": {"gets_snow": 0.42, "gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 0.72, 0.16), "glow": Color(0.52, 0.34, 0.05), "glow_strength": 0.6, "night_glow": 0.04},
-	"brick": {"texture": "brick", "meters": 1.8, "tint": Color(1.45, 1.45, 1.45), "texture_color": 0.30},
-	"stone": {"texture": "stone", "meters": 3.2},
-	"trim_stone": {"texture": "stone", "meters": 3.2, "tint": Color(1.45, 1.45, 1.45)},
+	"brick": {"gets_snow": 0.9, "texture": "brick", "meters": 1.8, "tint": Color(1.45, 1.45, 1.45), "texture_color": 0.30},
+	"stone": {"gets_snow": 0.9, "gets_moss": 0.55, "texture": "stone", "meters": 3.2},
+	"trim_stone": {"gets_snow": 0.9, "gets_moss": 0.35, "texture": "stone", "meters": 3.2, "tint": Color(1.45, 1.45, 1.45)},
+	"awning": {"gets_snow": 0.9, "gets_wet": 0.5, "texture": "plaster", "meters": 0.4, "bumps": 2.0},
+	"slats": {"gets_snow": 0.95, "gets_wet": 0.7, "texture": "wood", "meters": 1.6},
+	# Real iron. "metal" makes light bounce off like a mirror of steel, "dullness" blurs that
+	# mirror, and "rust" eats it. The grain of asphalt is the grain of cast iron, only smaller.
+	"iron": {"gets_snow": 0.95, "rust": 0.20, "metal": 0.55, "dullness": 0.62, "texture": "plaster", "grain": "asphalt", "texture_color": 0.0, "tint": Color(1.08, 1.08, 1.08), "meters": 0.7, "bumps": 0.55},
+	"enamel": {"gets_snow": 0.95, "rust": 0.13, "metal": 0.20, "dullness": 0.45, "texture": "plaster", "grain": "asphalt", "texture_color": 0.0, "tint": Color(1.08, 1.08, 1.08), "meters": 1.1, "bumps": 0.16},
+	"steel": {"gets_snow": 0.95, "rust": 0.06, "metal": 0.95, "dullness": 0.36, "texture": "plaster", "grain": "asphalt", "texture_color": 0.0, "tint": Color(1.08, 1.08, 1.08), "meters": 0.5, "bumps": 0.15},
 	# Inside
 	"wood": {"texture": "wood", "meters": 1.6},
+	"dry_stone": {"texture": "stone", "meters": 3.2},
 	"plaster": {"texture": "plaster", "meters": 3.0},
 	"rubber": {"texture": "asphalt", "meters": 1.4, "tint": Color(0.42, 0.42, 0.45), "large_variation": 0.1},
 	"tile": {"texture": "tile", "meters": 1.6},
@@ -72,12 +80,18 @@ static func add(key: String, material: Material) -> void:
 static func _make(key: String) -> Material:
 	if key == "clear_glass":
 		return _make_glass()
+	if key == "shard":
+		var shard := _make_glass()
+		shard.albedo_color = Color(0.70, 0.88, 0.86, 0.42)
+		return shard
 	var settings: Dictionary = SETTINGS[key]
 	var material := ShaderMaterial.new()
 	material.shader = SURFACE_SHADER if key != "car_paint" or MountainLook.is_phone() else _make_lacquer()
 	for setting: String in settings:
 		if setting == "texture":
-			set_textures(material, settings.texture)
+			set_textures(material, settings.texture, settings.get("grain", settings.texture))
+		elif setting == "grain":
+			continue
 		else:
 			material.set_shader_parameter(setting, settings[setting])
 	return material
@@ -91,9 +105,23 @@ static func _make_lacquer() -> Shader:
 	return shader
 
 
-static func set_textures(material: ShaderMaterial, texture: String) -> void:
+## The same shader again, for lawns whose corners are moved up and down (lawns.gd).
+static func make_lawn() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = SURFACE_SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define LAWN")
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	for setting: String in SETTINGS.grass:
+		if setting != "texture":
+			material.set_shader_parameter(setting, SETTINGS.grass[setting])
+	set_textures(material, SETTINGS.grass.texture)
+	material.set_shader_parameter("use_vertex_color", false) # It means something else here.
+	return material
+
+
+static func set_textures(material: ShaderMaterial, texture: String, grain := texture) -> void:
 	material.set_shader_parameter("color_map", load(TEXTURES + texture + "_color.png"))
-	material.set_shader_parameter("normal_map", load(TEXTURES + texture + "_normal.png"))
+	material.set_shader_parameter("normal_map", load(TEXTURES + grain + "_normal.png"))
 
 
 ## Glass you can see through, for cars and helicopters you can sit in.

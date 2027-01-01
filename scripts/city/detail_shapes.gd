@@ -113,22 +113,22 @@ static func on_wall(cell: Cell, size: Vector2, part := Rect2(0, 0, 1, 1)) -> Arr
 ## The machine where drivers pay for parking, with a small solar panel on top.
 static func parking_meter() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.block("painted_metal", Vector3.ZERO, Vector3(0.34, 1.25, 0.26), Color(0.30, 0.33, 0.36))
-	kit.block("painted_metal", Vector3(0, 1.25, 0), Vector3(0.38, 0.32, 0.30), Color(0.10, 0.42, 0.30))
+	kit.block("enamel", Vector3.ZERO, Vector3(0.34, 1.25, 0.26), Color(0.30, 0.33, 0.36))
+	kit.block("enamel", Vector3(0, 1.25, 0), Vector3(0.38, 0.32, 0.30), Color(0.10, 0.42, 0.30))
 	for side: float in [-1.0, 1.0]:
 		kit.box("screen", Vector3(0, 1.10, side * 0.132), Vector3(0.18, 0.12, 0.01), Color(0.5, 0.6, 0.5))
 		kit.box("plain", Vector3(0, 0.90, side * 0.134), Vector3(0.20, 0.14, 0.012), Color(0.75, 0.76, 0.74))
 		kit.box("car_dark", Vector3(0, 0.66, side * 0.134), Vector3(0.14, 0.05, 0.012))
 		kit.box("plain", Vector3(0, 1.41, side * 0.153), Vector3(0.16, 0.20, 0.008), Color(0.92, 0.92, 0.90))
-	kit.bar("painted_metal", Vector3(0, 1.57, 0), Vector3(0, 1.76, 0), 0.02, 0.02, 6, STEEL)
+	kit.bar("enamel", Vector3(0, 1.57, 0), Vector3(0, 1.76, 0), 0.02, 0.02, 6, STEEL)
 	kit.box("car_dark", Vector3(0, 1.79, 0), Vector3(0.30, 0.02, 0.24), Color.WHITE, Basis(Vector3.RIGHT, 0.35))
 	return kit.make_mesh()
 
 
 static func parking_sign(cell: Cell) -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.bar("painted_metal", Vector3.ZERO, Vector3(0, 2.85, 0), 0.028, 0.028, 6, STEEL)
-	kit.box("painted_metal", Vector3(0, 2.50, 0.032), Vector3(0.32, 0.62, 0.006), STEEL)
+	kit.bar("enamel", Vector3.ZERO, Vector3(0, 2.85, 0), 0.028, 0.028, 6, STEEL)
+	kit.box("enamel", Vector3(0, 2.50, 0.032), Vector3(0.32, 0.62, 0.006), STEEL)
 	var mesh := kit.make_mesh()
 	picture(mesh, cell, Vector3(0, 2.50, 0.038), Vector3.RIGHT * 0.16, Vector3.UP * 0.31, Rect2(0.25, 0, 0.5, 1))
 	return mesh
@@ -139,8 +139,8 @@ static func mailbox() -> ArrayMesh:
 	var blue := Color(0.10, 0.20, 0.46)
 	for x: float in [-0.22, 0.22]:
 		for z: float in [-0.20, 0.20]:
-			kit.block("painted_metal", Vector3(x, 0, z), Vector3(0.05, 0.16, 0.05), blue.darkened(0.3))
-	kit.block("painted_metal", Vector3(0, 0.14, 0), Vector3(0.54, 0.84, 0.50), blue)
+			kit.block("enamel", Vector3(x, 0, z), Vector3(0.05, 0.16, 0.05), blue.darkened(0.3))
+	kit.block("enamel", Vector3(0, 0.14, 0), Vector3(0.54, 0.84, 0.50), blue)
 	# The round top: half a circle, with a flat side at both ends.
 	const STEPS := 8
 	for i in STEPS:
@@ -149,13 +149,13 @@ static func mailbox() -> ArrayMesh:
 		var p := Vector3(0, 0.98 + sin(a) * 0.25, cos(a) * 0.25)
 		var q := Vector3(0, 0.98 + sin(b) * 0.25, cos(b) * 0.25)
 		var half := Vector3.RIGHT * 0.27
-		kit.corners("painted_metal", p - half, q - half, q + half, p + half, blue)
+		kit.corners("enamel", p - half, q - half, q + half, p + half, blue)
 		for side: float in [-1.0, 1.0]:
 			for vertex: Vector3 in [Vector3(0, 0.98, 0), p, q]:
-				kit.add_vertex("painted_metal", vertex + half * side, Vector3.RIGHT * side, blue)
+				kit.add_vertex("enamel", vertex + half * side, Vector3.RIGHT * side, blue)
 	# The flap faces the people on the sidewalk.
-	kit.box("painted_metal", Vector3(0, 1.02, -0.245), Vector3(0.40, 0.16, 0.04), blue.lightened(0.12))
-	kit.box("metal", Vector3(0, 1.00, -0.275), Vector3(0.22, 0.02, 0.03), STEEL)
+	kit.box("enamel", Vector3(0, 1.02, -0.245), Vector3(0.40, 0.16, 0.04), blue.lightened(0.12))
+	kit.box("steel", Vector3(0, 1.00, -0.275), Vector3(0.22, 0.02, 0.03), STEEL)
 	for side: float in [-1.0, 1.0]:
 		kit.box("plain", Vector3(side * 0.273, 0.72, 0), Vector3(0.006, 0.12, 0.34), Color(0.88, 0.89, 0.92))
 		kit.box("plain", Vector3(side * 0.273, 0.60, 0), Vector3(0.006, 0.03, 0.34), Color(0.72, 0.14, 0.16))
@@ -168,9 +168,9 @@ static func news_boxes() -> ArrayMesh:
 	var colors: Array[Color] = [Color(0.72, 0.12, 0.10), Color(0.12, 0.28, 0.55), Color(0.90, 0.68, 0.10)]
 	for i in 3:
 		var x := (i - 1) * 0.50
-		kit.block("painted_metal", Vector3(x, 0, 0), Vector3(0.30, 0.30, 0.28), IRON)
-		kit.block("painted_metal", Vector3(x, 0.30, 0), Vector3(0.45, 0.72, 0.40), colors[i])
-		kit.box("painted_metal", Vector3(x, 1.045, 0.0), Vector3(0.43, 0.05, 0.36), colors[i].darkened(0.2))
+		kit.block("enamel", Vector3(x, 0, 0), Vector3(0.30, 0.30, 0.28), IRON)
+		kit.block("enamel", Vector3(x, 0.30, 0), Vector3(0.45, 0.72, 0.40), colors[i])
+		kit.box("enamel", Vector3(x, 1.045, 0.0), Vector3(0.43, 0.05, 0.36), colors[i].darkened(0.2))
 	var mesh := kit.make_mesh()
 	for i in 3: # The papers look at the sidewalk.
 		picture(mesh, Cell.NEWS, Vector3((i - 1) * 0.50, 0.70, -0.204), Vector3.LEFT * 0.19, Vector3.UP * 0.26)
@@ -180,9 +180,9 @@ static func news_boxes() -> ArrayMesh:
 ## A tall kiosk with a screen on both sides, which glows at night.
 static func kiosk() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.block("painted_metal", Vector3.ZERO, Vector3(0.28, 2.85, 0.82), Color(0.20, 0.21, 0.23))
-	kit.block("metal", Vector3(0, 2.85, 0), Vector3(0.30, 0.06, 0.84), STEEL)
-	kit.block("metal", Vector3.ZERO, Vector3(0.32, 0.10, 0.86), STEEL)
+	kit.block("enamel", Vector3.ZERO, Vector3(0.28, 2.85, 0.82), Color(0.20, 0.21, 0.23))
+	kit.block("steel", Vector3(0, 2.85, 0), Vector3(0.30, 0.06, 0.84), STEEL)
+	kit.block("steel", Vector3.ZERO, Vector3(0.32, 0.10, 0.86), STEEL)
 	for side: float in [-1.0, 1.0]:
 		kit.box("screen", Vector3(0, 1.15, side * 0.412), Vector3(0.16, 0.24, 0.01), Color(0.5, 0.6, 0.7))
 	var mesh := kit.make_mesh()
@@ -195,13 +195,13 @@ static func kiosk() -> ArrayMesh:
 static func fire_alarm() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var red := Color(0.62, 0.09, 0.07)
-	kit.bar("painted_metal", Vector3.ZERO, Vector3(0, 0.22, 0), 0.19, 0.13, 8, red)
-	kit.bar("painted_metal", Vector3(0, 0.22, 0), Vector3(0, 1.05, 0), 0.08, 0.06, 8, red)
-	kit.block("painted_metal", Vector3(0, 1.05, 0), Vector3(0.32, 0.46, 0.22), red)
-	kit.bar("painted_metal", Vector3(0, 1.51, 0), Vector3(0, 1.66, 0), 0.17, 0.02, 4, red.lightened(0.08))
+	kit.bar("enamel", Vector3.ZERO, Vector3(0, 0.22, 0), 0.19, 0.13, 8, red)
+	kit.bar("enamel", Vector3(0, 0.22, 0), Vector3(0, 1.05, 0), 0.08, 0.06, 8, red)
+	kit.block("enamel", Vector3(0, 1.05, 0), Vector3(0.32, 0.46, 0.22), red)
+	kit.bar("enamel", Vector3(0, 1.51, 0), Vector3(0, 1.66, 0), 0.17, 0.02, 4, red.lightened(0.08))
 	kit.box("plain", Vector3(0, 1.28, -0.115), Vector3(0.20, 0.24, 0.02), Color(0.88, 0.87, 0.83))
 	for y: float in [1.34, 1.22]:
-		kit.bar("painted_metal", Vector3(0, y, -0.12), Vector3(0, y, -0.15), 0.04, 0.04, 10, red if y > 1.3 else Color(0.10, 0.20, 0.50))
+		kit.bar("enamel", Vector3(0, y, -0.12), Vector3(0, y, -0.15), 0.04, 0.04, 10, red if y > 1.3 else Color(0.10, 0.20, 0.50))
 	return kit.make_mesh()
 
 
@@ -209,8 +209,8 @@ static func fire_alarm() -> ArrayMesh:
 static func signal_box() -> ArrayMesh:
 	var kit := MeshKit.new()
 	kit.block("stone", Vector3.ZERO, Vector3(0.66, 0.10, 0.46), Color(0.7, 0.7, 0.7))
-	kit.block("painted_metal", Vector3(0, 0.10, 0), Vector3(0.60, 1.15, 0.40), Color(0.50, 0.53, 0.50))
-	kit.block("painted_metal", Vector3(0, 1.25, 0), Vector3(0.64, 0.05, 0.44), Color(0.44, 0.47, 0.44))
+	kit.block("enamel", Vector3(0, 0.10, 0), Vector3(0.60, 1.15, 0.40), Color(0.50, 0.53, 0.50))
+	kit.block("enamel", Vector3(0, 1.25, 0), Vector3(0.64, 0.05, 0.44), Color(0.44, 0.47, 0.44))
 	kit.box("car_dark", Vector3(0.22, 0.70, -0.21), Vector3(0.03, 0.14, 0.03))
 	for y: float in [0.28, 0.33, 0.38, 0.43]:
 		kit.box("car_dark", Vector3(0, y, -0.202), Vector3(0.34, 0.015, 0.006))
@@ -303,10 +303,10 @@ static func tree_bed(variant: int) -> ArrayMesh:
 		if variant == 1:
 			continue # Not every tree has a fence.
 		for y: float in [0.16, 0.38]:
-			kit.bar("painted_metal", turn * Vector3(-HALF, y, HALF), turn * Vector3(HALF, y, HALF), 0.014, 0.014, 3, IRON, false)
+			kit.bar("enamel", turn * Vector3(-HALF, y, HALF), turn * Vector3(HALF, y, HALF), 0.014, 0.014, 3, IRON, false)
 		for k in 6:
 			var foot := turn * Vector3((k / 6.0 - 0.5) * HALF * 2.0, 0.0, HALF)
-			kit.bar("painted_metal", foot, foot + Vector3.UP * 0.42, 0.012, 0.012, 3, IRON, false)
+			kit.bar("enamel", foot, foot + Vector3.UP * 0.42, 0.012, 0.012, 3, IRON, false)
 	if variant != 1:
 		for i in 5:
 			var a := TAU * i / 5.0 + 0.4
@@ -323,7 +323,7 @@ static func cup() -> ArrayMesh:
 
 static func can() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.bar("painted_metal", Vector3(-0.055, 0.032, 0), Vector3(0.055, 0.032, 0), 0.032, 0.032, 8, Color(0.16, 0.44, 0.62))
+	kit.bar("enamel", Vector3(-0.055, 0.032, 0), Vector3(0.055, 0.032, 0), 0.032, 0.032, 8, Color(0.16, 0.44, 0.62))
 	return kit.make_mesh()
 
 
@@ -344,10 +344,10 @@ static func lamp_basket(variant: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20 + variant
 	for side: float in [-1.0, 1.0]:
-		kit.bar("painted_metal", Vector3(0, 3.55, 0), Vector3(side * 0.50, 3.60, 0), 0.014, 0.014, 5, IRON)
+		kit.bar("enamel", Vector3(0, 3.55, 0), Vector3(side * 0.50, 3.60, 0), 0.014, 0.014, 5, IRON)
 		for k in 3:
 			var a := TAU * k / 3.0
-			kit.bar("painted_metal", Vector3(side * 0.46, 3.60, 0), Vector3(side * 0.46 + cos(a) * 0.20, 3.22, sin(a) * 0.20), 0.005, 0.005, 3, IRON, false)
+			kit.bar("enamel", Vector3(side * 0.46, 3.60, 0), Vector3(side * 0.46 + cos(a) * 0.20, 3.22, sin(a) * 0.20), 0.005, 0.005, 3, IRON, false)
 		kit.bar("plain", Vector3(side * 0.46, 3.02, 0), Vector3(side * 0.46, 3.22, 0), 0.10, 0.21, 10, Color(0.30, 0.22, 0.13))
 		_greens(kit, rng, Vector3(side * 0.46, 3.20, 0), Vector2(0.21, 0.21), 44, 0.28, BLOOMS[(variant + int(side > 0.0)) % BLOOMS.size()], 0.5)
 	return kit.make_mesh()
@@ -356,7 +356,7 @@ static func lamp_basket(variant: int) -> ArrayMesh:
 static func lamp_banner() -> ArrayMesh:
 	var kit := MeshKit.new()
 	for y: float in [3.45, 4.95]:
-		kit.bar("painted_metal", Vector3.ZERO + Vector3.UP * y, Vector3(0.80, y, 0), 0.014, 0.014, 5, IRON)
+		kit.bar("enamel", Vector3.ZERO + Vector3.UP * y, Vector3(0.80, y, 0), 0.014, 0.014, 5, IRON)
 	var mesh := kit.make_mesh()
 	for side: float in [-1.0, 1.0]:
 		picture(mesh, Cell.BANNER, Vector3(0.43, 4.20, side * 0.006), Vector3.RIGHT * side * 0.34, Vector3.UP * 0.73, Rect2(0.25, 0, 0.5, 1))
@@ -373,12 +373,12 @@ static func air_conditioner() -> ArrayMesh:
 	var dark := Color(0.16, 0.16, 0.17)
 	_open_box(kit, Vector3(0, 0.21, 0.17), Vector3(0.58, 0.38, 0.44), shell)
 	for i in 5:
-		kit.quad("painted_metal", Vector3(0, 0.08 + i * 0.065, 0.393), Vector3.RIGHT * 0.25, Vector3.UP * 0.014, dark)
+		kit.quad("enamel", Vector3(0, 0.08 + i * 0.065, 0.393), Vector3.RIGHT * 0.25, Vector3.UP * 0.014, dark)
 	for side: float in [-1.0, 1.0]:
 		for i in 2:
-			kit.quad("painted_metal", Vector3(side * 0.293, 0.14 + i * 0.10, 0.24), Vector3.FORWARD * side * 0.10, Vector3.UP * 0.02, dark)
+			kit.quad("enamel", Vector3(side * 0.293, 0.14 + i * 0.10, 0.24), Vector3.FORWARD * side * 0.10, Vector3.UP * 0.02, dark)
 	# The white panel that closes the rest of the window.
-	kit.quad("painted_metal", Vector3(0, 0.20, 0.022), Vector3.RIGHT * 0.45, Vector3.UP * 0.21, Color(0.84, 0.83, 0.79))
+	kit.quad("enamel", Vector3(0, 0.20, 0.022), Vector3.RIGHT * 0.45, Vector3.UP * 0.21, Color(0.84, 0.83, 0.79))
 	return kit.make_mesh()
 
 
@@ -387,11 +387,11 @@ static func _open_box(kit: MeshKit, center: Vector3, size: Vector3, color: Color
 	var x := Vector3.RIGHT * size.x / 2.0
 	var y := Vector3.UP * size.y / 2.0
 	var z := Vector3.BACK * size.z / 2.0
-	kit.quad("painted_metal", center + z, x, y, color)
-	kit.quad("painted_metal", center + x, -z, y, color)
-	kit.quad("painted_metal", center - x, z, y, color)
-	kit.quad("painted_metal", center + y, x, -z, color)
-	kit.quad("painted_metal", center - y, x, z, color)
+	kit.quad("enamel", center + z, x, y, color)
+	kit.quad("enamel", center + x, -z, y, color)
+	kit.quad("enamel", center - x, z, y, color)
+	kit.quad("enamel", center + y, x, -z, color)
+	kit.quad("enamel", center - y, x, z, color)
 
 
 ## A box of flowers under a window. Its top is at y = 0.
@@ -411,11 +411,11 @@ static func flower_box(variant: int) -> ArrayMesh:
 ## An old lantern next to a door.
 static func wall_lamp() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.box("painted_metal", Vector3(0, 0, 0.02), Vector3(0.11, 0.26, 0.04), IRON)
-	kit.bar("painted_metal", Vector3(0, 0.08, 0.03), Vector3(0, 0.15, 0.17), 0.014, 0.014, 5, IRON)
-	kit.bar("painted_metal", Vector3(0, 0.10, 0.17), Vector3(0, 0.19, 0.17), 0.11, 0.03, 6, IRON)
+	kit.box("enamel", Vector3(0, 0, 0.02), Vector3(0.11, 0.26, 0.04), IRON)
+	kit.bar("enamel", Vector3(0, 0.08, 0.03), Vector3(0, 0.15, 0.17), 0.014, 0.014, 5, IRON)
+	kit.bar("enamel", Vector3(0, 0.10, 0.17), Vector3(0, 0.19, 0.17), 0.11, 0.03, 6, IRON)
 	kit.bar("lamp_glow", Vector3(0, -0.12, 0.17), Vector3(0, 0.10, 0.17), 0.055, 0.085, 6, Color(0.95, 0.93, 0.88))
-	kit.bar("painted_metal", Vector3(0, -0.15, 0.17), Vector3(0, -0.12, 0.17), 0.03, 0.065, 6, IRON)
+	kit.bar("enamel", Vector3(0, -0.15, 0.17), Vector3(0, -0.12, 0.17), 0.03, 0.065, 6, IRON)
 	return kit.make_mesh()
 
 
@@ -423,22 +423,22 @@ static func wall_lamp() -> ArrayMesh:
 static func standpipe() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var brass := Color(0.78, 0.58, 0.26)
-	kit.box("metal", Vector3(0, 0.62, 0.02), Vector3(0.44, 0.30, 0.03), brass)
+	kit.box("steel", Vector3(0, 0.62, 0.02), Vector3(0.44, 0.30, 0.03), brass)
 	for side: float in [-1.0, 1.0]:
 		var end := Vector3(side * 0.11, 0.62, 0.26)
-		kit.bar("metal", Vector3(side * 0.07, 0.62, 0.03), end, 0.05, 0.05, 10, brass)
-		kit.bar("painted_metal", end, end + Vector3(side * 0.01, 0, 0.05), 0.065, 0.06, 10, Color(0.56, 0.09, 0.07))
+		kit.bar("steel", Vector3(side * 0.07, 0.62, 0.03), end, 0.05, 0.05, 10, brass)
+		kit.bar("enamel", end, end + Vector3(side * 0.01, 0, 0.05), 0.065, 0.06, 10, Color(0.56, 0.09, 0.07))
 	return kit.make_mesh()
 
 
 ## A round sign that sticks out over the sidewalk, so you can read it while you walk.
 static func shop_sign(kind: int) -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.bar("painted_metal", Vector3(0, 0.42, 0), Vector3(0, 0.42, 0.98), 0.016, 0.016, 6, IRON)
-	kit.bar("painted_metal", Vector3(0, 0.62, 0), Vector3(0, 0.42, 0.62), 0.010, 0.010, 4, IRON)
-	kit.bar("painted_metal", Vector3(-0.022, 0, 0.58), Vector3(0.022, 0, 0.58), 0.345, 0.345, 20, Color(0.80, 0.76, 0.66))
+	kit.bar("enamel", Vector3(0, 0.42, 0), Vector3(0, 0.42, 0.98), 0.016, 0.016, 6, IRON)
+	kit.bar("enamel", Vector3(0, 0.62, 0), Vector3(0, 0.42, 0.62), 0.010, 0.010, 4, IRON)
+	kit.bar("enamel", Vector3(-0.022, 0, 0.58), Vector3(0.022, 0, 0.58), 0.345, 0.345, 20, Color(0.80, 0.76, 0.66))
 	for z: float in [0.42, 0.74]:
-		kit.bar("painted_metal", Vector3(0, 0.28, z), Vector3(0, 0.42, z), 0.007, 0.007, 4, IRON)
+		kit.bar("enamel", Vector3(0, 0.28, z), Vector3(0, 0.42, z), 0.007, 0.007, 4, IRON)
 	var mesh := kit.make_mesh()
 	for side: float in [-1.0, 1.0]:
 		picture(mesh, (Cell.CUP + kind) as Cell, Vector3(side * 0.028, 0, 0.58), Vector3(0, 0, -side) * 0.35, Vector3.UP * 0.35, Rect2(0, 0, 1, 1), 0.0, 0.35)
@@ -449,9 +449,9 @@ static func shop_sign(kind: int) -> ArrayMesh:
 static func wall_flag() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var tip := Vector3(0, 1.35, 1.75)
-	kit.bar("metal", Vector3.ZERO, tip, 0.026, 0.020, 6, Color(0.80, 0.80, 0.78))
-	kit.bar("metal", tip, tip + tip.normalized() * 0.07, 0.045, 0.02, 8, Color(0.85, 0.68, 0.25))
-	kit.box("painted_metal", Vector3(0, 0, 0.02), Vector3(0.14, 0.24, 0.04), IRON)
+	kit.bar("steel", Vector3.ZERO, tip, 0.026, 0.020, 6, Color(0.80, 0.80, 0.78))
+	kit.bar("steel", tip, tip + tip.normalized() * 0.07, 0.045, 0.02, 8, Color(0.85, 0.68, 0.25))
+	kit.box("enamel", Vector3(0, 0, 0.02), Vector3(0.14, 0.24, 0.04), IRON)
 	var mesh := kit.make_mesh()
 	# It hangs from the pole. The free edge, farthest from the pole, moves the most.
 	for side: float in [-1.0, 1.0]:
@@ -481,7 +481,7 @@ static func shop_stand(kind: int) -> ArrayMesh:
 	else:
 		for i in 5:
 			var base := Vector3((i - 2) * 0.33, 0.0, 0.20 + (i % 2) * 0.05)
-			kit.bar("painted_metal", base, base + Vector3.UP * 0.30, 0.11, 0.145, 10, Color(0.42, 0.45, 0.47))
+			kit.bar("enamel", base, base + Vector3.UP * 0.30, 0.11, 0.145, 10, Color(0.42, 0.45, 0.47))
 			_greens(kit, rng, base + Vector3.UP * 0.28, Vector2(0.11, 0.11), 24, 0.34, BLOOMS[i % BLOOMS.size()])
 	return kit.make_mesh()
 
@@ -502,19 +502,19 @@ static func menu_board() -> ArrayMesh:
 static func roof_cooler() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var shell := Color(0.66, 0.67, 0.66)
-	kit.block("painted_metal", Vector3(0, 0.15, 0), Vector3(2.0, 1.15, 1.3), shell)
+	kit.block("enamel", Vector3(0, 0.15, 0), Vector3(2.0, 1.15, 1.3), shell)
 	for x: float in [-0.8, 0.8]:
-		kit.block("painted_metal", Vector3(x, 0, 0), Vector3(0.12, 0.16, 1.3), IRON)
+		kit.block("enamel", Vector3(x, 0, 0), Vector3(0.12, 0.16, 1.3), IRON)
 	for side: float in [-1.0, 1.0]:
 		for i in 9:
 			kit.quad("car_dark", Vector3(0, 0.32 + i * 0.10, side * 0.655), Vector3.RIGHT * side * 0.9, Vector3.UP * 0.022)
 	for x: float in [-0.48, 0.48]:
-		kit.bar("painted_metal", Vector3(x, 1.30, 0), Vector3(x, 1.40, 0), 0.40, 0.40, 16, shell.darkened(0.15))
+		kit.bar("enamel", Vector3(x, 1.30, 0), Vector3(x, 1.40, 0), 0.40, 0.40, 16, shell.darkened(0.15))
 		kit.bar("car_dark", Vector3(x, 1.40, 0), Vector3(x, 1.405, 0), 0.35, 0.35, 16)
 		for k in 4:
-			kit.box("painted_metal", Vector3(x, 1.412, 0), Vector3(0.66, 0.01, 0.09), shell, Basis(Vector3.UP, PI / 4.0 * k))
-	kit.bar("painted_metal", Vector3(1.0, 0.45, 0.3), Vector3(1.9, 0.45, 0.3), 0.09, 0.09, 8, shell)
-	kit.bar("painted_metal", Vector3(1.9, 0.54, 0.3), Vector3(1.9, -0.1, 0.3), 0.09, 0.09, 8, shell)
+			kit.box("enamel", Vector3(x, 1.412, 0), Vector3(0.66, 0.01, 0.09), shell, Basis(Vector3.UP, PI / 4.0 * k))
+	kit.bar("enamel", Vector3(1.0, 0.45, 0.3), Vector3(1.9, 0.45, 0.3), 0.09, 0.09, 8, shell)
+	kit.bar("enamel", Vector3(1.9, 0.54, 0.3), Vector3(1.9, -0.1, 0.3), 0.09, 0.09, 8, shell)
 	return kit.make_mesh()
 
 
@@ -522,9 +522,9 @@ static func roof_cooler() -> ArrayMesh:
 static func roof_house() -> ArrayMesh:
 	var kit := MeshKit.new()
 	kit.block("brick", Vector3.ZERO, Vector3(2.5, 2.4, 2.9), Color(0.55, 0.36, 0.30))
-	kit.block("painted_metal", Vector3(0, 2.4, 0), Vector3(2.8, 0.10, 3.2), Color(0.34, 0.35, 0.36))
-	kit.block("painted_metal", Vector3(0, 0.05, 1.45), Vector3(0.95, 2.05, 0.05), Color(0.36, 0.20, 0.16))
-	kit.box("metal", Vector3(0.36, 1.05, 1.50), Vector3(0.04, 0.16, 0.05), STEEL)
+	kit.block("enamel", Vector3(0, 2.4, 0), Vector3(2.8, 0.10, 3.2), Color(0.34, 0.35, 0.36))
+	kit.block("enamel", Vector3(0, 0.05, 1.45), Vector3(0.95, 2.05, 0.05), Color(0.36, 0.20, 0.16))
+	kit.box("steel", Vector3(0.36, 1.05, 1.50), Vector3(0.04, 0.16, 0.05), STEEL)
 	kit.bar("lamp_glow", Vector3(0, 2.22, 1.46), Vector3(0, 2.22, 1.60), 0.07, 0.05, 8, Color(0.95, 0.93, 0.88))
 	return kit.make_mesh()
 
@@ -533,8 +533,8 @@ static func roof_pipes() -> ArrayMesh:
 	var kit := MeshKit.new()
 	for spot: Vector3 in [Vector3(0, 0.9, 0), Vector3(0.45, 0.6, 0.2), Vector3(-0.2, 0.5, 0.5)]:
 		var base := Vector3(spot.x, 0, spot.z)
-		kit.bar("painted_metal", base, base + Vector3.UP * spot.y, 0.07, 0.07, 8, STEEL)
-		kit.bar("painted_metal", base + Vector3.UP * spot.y, base + Vector3.UP * (spot.y + 0.16), 0.17, 0.03, 8, STEEL.darkened(0.15))
+		kit.bar("enamel", base, base + Vector3.UP * spot.y, 0.07, 0.07, 8, STEEL)
+		kit.bar("enamel", base + Vector3.UP * spot.y, base + Vector3.UP * (spot.y + 0.16), 0.17, 0.03, 8, STEEL.darkened(0.15))
 	return kit.make_mesh()
 
 
@@ -549,23 +549,23 @@ static func roof_chimney() -> ArrayMesh:
 
 static func roof_antenna() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.bar("painted_metal", Vector3.ZERO, Vector3(0, 3.4, 0), 0.025, 0.02, 5, STEEL)
-	kit.bar("painted_metal", Vector3(-0.8, 3.1, 0), Vector3(0.8, 3.1, 0), 0.014, 0.014, 4, STEEL)
+	kit.bar("enamel", Vector3.ZERO, Vector3(0, 3.4, 0), 0.025, 0.02, 5, STEEL)
+	kit.bar("enamel", Vector3(-0.8, 3.1, 0), Vector3(0.8, 3.1, 0), 0.014, 0.014, 4, STEEL)
 	for i in 7:
 		var x := -0.75 + i * 0.25
-		kit.bar("painted_metal", Vector3(x, 3.1, -0.45 + i * 0.04), Vector3(x, 3.1, 0.45 - i * 0.04), 0.009, 0.009, 3, STEEL)
+		kit.bar("enamel", Vector3(x, 3.1, -0.45 + i * 0.04), Vector3(x, 3.1, 0.45 - i * 0.04), 0.009, 0.009, 3, STEEL)
 	var aim := Vector3(0.5, 0.5, 0.7).normalized()
-	kit.bar("painted_metal", Vector3(0, 1.3, 0) + aim * 0.10, Vector3(0, 1.3, 0) + aim * 0.20, 0.08, 0.36, 14, Color(0.80, 0.80, 0.78))
-	kit.bar("painted_metal", Vector3(0, 1.1, 0) + aim * 0.15, Vector3(0, 1.3, 0) + aim * 0.52, 0.012, 0.012, 4, STEEL)
+	kit.bar("enamel", Vector3(0, 1.3, 0) + aim * 0.10, Vector3(0, 1.3, 0) + aim * 0.20, 0.08, 0.36, 14, Color(0.80, 0.80, 0.78))
+	kit.bar("enamel", Vector3(0, 1.1, 0) + aim * 0.15, Vector3(0, 1.3, 0) + aim * 0.52, 0.012, 0.012, 4, STEEL)
 	return kit.make_mesh()
 
 
 static func roof_skylight() -> ArrayMesh:
 	var kit := MeshKit.new()
-	kit.block("painted_metal", Vector3.ZERO, Vector3(2.2, 0.32, 1.4), Color(0.30, 0.34, 0.33))
+	kit.block("enamel", Vector3.ZERO, Vector3(2.2, 0.32, 1.4), Color(0.30, 0.34, 0.33))
 	for side: float in [-1.0, 1.0]:
 		var tilt := Basis(Vector3.RIGHT, side * 0.62)
 		kit.box("car_glass", Vector3(0, 0.54, side * 0.33), Vector3(2.1, 0.02, 0.80), Color.WHITE, tilt)
 		for i in 5:
-			kit.box("painted_metal", Vector3((i - 2) * 0.52, 0.555, side * 0.33), Vector3(0.04, 0.03, 0.82), Color(0.30, 0.34, 0.33), tilt)
+			kit.box("enamel", Vector3((i - 2) * 0.52, 0.555, side * 0.33), Vector3(0.04, 0.03, 0.82), Color(0.30, 0.34, 0.33), tilt)
 	return kit.make_mesh()

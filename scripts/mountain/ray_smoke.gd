@@ -71,7 +71,10 @@ func set_thickness(amount: float) -> void:
 
 
 func _ready() -> void:
-	_sun = get_tree().get_first_node_in_group("mountain").get_node("Sun")
+	var place := get_tree().get_first_node_in_group("mountain") # The city has its own sun.
+	if place == null:
+		place = DayTime.find(self).get_parent()
+	_sun = place.get_node("Sun")
 
 
 func _process(delta: float) -> void:

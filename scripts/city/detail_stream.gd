@@ -21,6 +21,7 @@ var _made := {}                ## What the other core has just built.
 var _making: Layer
 var _making_key: Vector2i
 var _when_done := Callable()
+var _changes: Array[Array] = [] ## [layer, square, what to do first]. See change().
 
 
 ## One kind of detail, with its own squares.
@@ -59,6 +60,13 @@ func add_layer(chunk_size: float, visible_to: float, keys: Array, make: Callable
 
 func add_batch(batch: DetailBatch) -> void:
 	add_layer(batch.chunk_size, batch.visible_to, batch.get_squares(), func(key: Vector2i) -> Dictionary: return {nodes = batch.make(key)})
+	batch.changed.connect(_change.bind(_layers.back()))
+
+
+## Something in this square broke, or was repaired. "work" changes the list of what stands
+## there. It has to wait until the other processor core isn't reading that list.
+func _change(key: Vector2i, work: Callable, layer: Layer) -> void:
+	_changes.append([layer, key, work])
 
 
 ## Runs "work" on another processor core before anything else, and then "done" on this one.
@@ -84,6 +92,15 @@ func _process(delta: float) -> void:
 		else:
 			_show_made()
 		_wait = 0.0
+	if not _changes.is_empty():
+		var change: Array = _changes.pop_front()
+		(change[2] as Callable).call()
+		if change[0].ready.has(change[1]):
+			# The old one stays in sight until the new one is there.
+			_making = change[0]
+			_making_key = change[1]
+			_task = WorkerThreadPool.add_task(_make.bind(_making, _making_key), true, "Change small things")
+		return
 	_wait -= delta
 	if _wait > 0.0:
 		return
@@ -108,6 +125,8 @@ func _show_made() -> void:
 	for size: Vector3 in boxes:
 		holder.add_child(make_boxes("Solid", size, boxes[size]))
 	add_child(holder)
+	if _making.ready.has(_making_key):
+		_making.ready[_making_key].queue_free()
 	_making.ready[_making_key] = holder
 	_made = {}
 

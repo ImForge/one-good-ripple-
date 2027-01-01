@@ -33,9 +33,13 @@ global uniform float autumn;
 global uniform float bare;
 global uniform float blossom;
 
+uniform float rust = 0.0;              // How much of a piece of iron has rusted away.
+uniform float gets_moss = 0.0;         // Moss and dust, on old stone and roofs. Like snow, only where it can rest.
+
 varying vec2 surface_uv;
 varying float faces_up;                // 1 is a floor, 0 a wall and -1 a ceiling.
 varying vec3 ground;                   // Where this is in the world, and how flat it lies.
+varying float luck;                    // Another number for every object, so no two rust the same way.
 
 float spot_noise(vec2 p) {
 	vec2 i = floor(p);
@@ -73,7 +77,36 @@ vec2 rings(vec2 p, float time) {
 	return offset / max(far, 0.001) * ring;
 }
 
+#ifdef LAWN
+// Displacement: these corners are really moved up. lawns.gd makes the net of corners, and
+// writes into COLOR.r how far each one is from the edge of the lawn.
+uniform sampler2D prints : repeat_disable, filter_linear, hint_default_black;
+uniform vec3 prints_at = vec3(0.0, 0.0, 1.0); // The corner of that picture, and how wide it is.
+varying float room;
+
+float pressed(vec2 p) {
+	vec2 at = (p - prints_at.xy) / prints_at.z;
+	return texture(prints, at).r * step(0.0, min(at.x, at.y)) * step(max(at.x, at.y), 1.0);
+}
+
+// How high the ground is here: soft bumps in summer, and deep drifts in winter.
+float pile(vec2 p) {
+	float drift = spot_noise(p * 0.33) * 0.62 + spot_noise(p * 1.15 + 9.0) * 0.38;
+	return drift * 0.050 * (1.0 - snow_cover) + snow_cover * (0.07 + 0.27 * drift);
+}
+#endif
+
 void vertex() {
+#ifdef LAWN
+	{
+		vec2 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+		room = COLOR.r;
+		float here = pile(p);
+		float push = 1.0 - pressed(p) * 0.72 * snow_cover;
+		NORMAL = normalize(vec3((here - pile(p + vec2(0.35, 0.0))) * room, 0.35, (here - pile(p + vec2(0.0, 0.35))) * room));
+		VERTEX.y += here * room * push + mix(-0.02, 0.003, smoothstep(0.0, 0.2, room));
+	}
+#endif
 	if (abs(NORMAL.y) > 0.7) {
 		float c = cos(floor_turn);
 		float s = sin(floor_turn);
@@ -83,11 +116,13 @@ void vertex() {
 	} else {
 		TANGENT = normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL));
 		BINORMAL = normalize(cross(NORMAL, TANGENT));
-		surface_uv = vec2(dot(VERTEX, TANGENT), -VERTEX.y);
+		// Round iron, like a hydrant, has no flat side to measure along.
+		surface_uv = vec2(rust > 0.0 ? VERTEX.x + VERTEX.z : dot(VERTEX, TANGENT), -VERTEX.y);
 	}
 	surface_uv /= meters;
 	faces_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	ground = vec3((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz, abs(NORMAL.y));
+	luck = fract(dot(MODEL_MATRIX[3].xz, vec2(0.731, 0.317))) * 40.0;
 }
 
 void fragment() {
@@ -121,6 +156,22 @@ void fragment() {
 	ALBEDO = color;
 	ROUGHNESS = clamp(surface.a * dullness, 0.03, 1.0);
 	METALLIC = metal;
+	if (rust > 0.0) {
+		// Worn paint shows bare metal, and where water sits it rusts. Rust is no metal anymore.
+		vec2 spot = surface_uv * meters + luck;
+		float worn = spot_noise(spot * 5.0) * 0.6 + spot_noise(spot * 19.0) * 0.4;
+		float speck = spot_noise(spot * 61.0);
+		float rusty = smoothstep(1.0 - rust, 1.16 - rust, worn + (speck - 0.5) * 0.25);
+		ALBEDO = mix(ALBEDO, mix(vec3(0.15, 0.05, 0.02), vec3(0.34, 0.14, 0.05), speck), rusty);
+		METALLIC = mix(METALLIC, 0.1, rusty);
+		ROUGHNESS = mix(clamp(ROUGHNESS + (worn - 0.5) * 0.3, 0.05, 1.0), 0.92, rusty);
+	}
+	if (gets_moss > 0.0 && faces_up > 0.5) {
+		float moss = spot_noise(ground.xy * 0.8) * 0.6 + spot_noise(ground.xy * 5.0) * 0.4;
+		moss = smoothstep(0.52, 0.78, moss) * smoothstep(0.5, 0.9, faces_up) * gets_moss;
+		ALBEDO = mix(ALBEDO, vec3(0.085, 0.105, 0.035) * (0.6 + surface.g), moss);
+		ROUGHNESS = mix(ROUGHNESS, 0.95, moss);
+	}
 #ifdef LACQUER
 	CLEARCOAT = 1.0;
 	CLEARCOAT_ROUGHNESS = 0.06;
@@ -151,11 +202,24 @@ void fragment() {
 		snowy = smoothstep(patches, patches + 0.25, gets_snow * snow_cover * 1.3) * smoothstep(0.45, 0.75, faces_up);
 		// Where it is thin, it turns into gray slush.
 		vec3 white = mix(vec3(0.42, 0.43, 0.45), vec3(0.78, 0.82, 0.88), smoothstep(0.3, 0.95, snowy * (0.45 + 0.55 * gets_snow)));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		white *= 0.74; // This renderer cuts off everything brighter than white, and with it every bump.
+#endif
 		ALBEDO = mix(ALBEDO, white * mix(0.93, 1.04, patches), snowy);
 		ROUGHNESS = mix(ROUGHNESS, 0.85, snowy);
 		METALLIC *= 1.0 - snowy;
 		SPECULAR = mix(SPECULAR, 0.35, snowy);
 		NORMAL_MAP_DEPTH *= 1.0 - snowy * 0.75;
+#ifdef LAWN
+		// The walls of every footprint and wheel track, finer than the net of corners.
+		float e = prints_at.z / 256.0;
+		float deep = pressed(ground.xy);
+		vec2 wall = vec2(pressed(ground.xy + vec2(e, 0.0)) - pressed(ground.xy - vec2(e, 0.0)), pressed(ground.xy + vec2(0.0, e)) - pressed(ground.xy - vec2(0.0, e)));
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(wall.x, 0.0, wall.y, 0.0)).xyz * 0.9 * snowy);
+		// Less of the sky reaches into a hollow, and what gets there is blue.
+		float hollow = smoothstep(0.62, 0.30, spot_noise(ground.xy * 0.33) * 0.62 + spot_noise(ground.xy * 1.15 + 9.0) * 0.38) * room;
+		ALBEDO *= mix(vec3(1.0), vec3(0.62, 0.71, 0.86), max(deep, hollow * 0.45) * snowy);
+#endif
 	}
 	EMISSION = (1.0 - snowy) * glow * glow_strength * mix(1.0, night_glow, night);
 }

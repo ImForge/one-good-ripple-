@@ -28,6 +28,7 @@
 
 [ext_resource type="Script" path="res://scripts/mobile/light_load.gd" id="light_load"]
 [ext_resource type="Script" path="res://scripts/mobile/touch_controls.gd" id="touch_controls"]
+[ext_resource type="Script" path="res://scripts/craft/craft.gd" id="20"]
 
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
@@ -133,6 +134,9 @@ script = ExtResource("18")
 
 [node name="Seasons" type="Node3D" parent="."]
 script = ExtResource("seasons")
+
+[node name="Craft" type="Node3D" parent="."]
+script = ExtResource("20")
 
 [node name="Traffic" type="Node3D" parent="."]
 script = ExtResource("16")
