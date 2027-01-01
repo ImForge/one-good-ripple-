@@ -395,6 +395,8 @@ func _add_top_row() -> void:
 	if not _menu_open:
 		return
 	var entries := [["View", KEY_V], ["Weather", KEY_F6], ["Sound", KEY_M], ["Graphics", KEY_F4], ["Speed", KEY_F3], ["Help", KEY_F1]]
+	if get_parent().has_node("Seasons"):
+		entries.append(["Season", KEY_F7])
 	spot = Vector2(right - 236.0, _inset.position.y + MARGIN + 54.0)
 	for i in entries.size():
 		var place := spot + Vector2((i % 2) * 120.0, (i / 2) * 52.0)
