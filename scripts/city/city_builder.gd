@@ -60,9 +60,10 @@ const SHOP_APART := 34.0
 const CROWN_RADIUS := 3.95
 const CROWN_BOTTOM := 4.6
 const TRUNK_ROOM := 0.9
+const HOUSE_SQUARE := 20.0
 
 var tree_places: Array[Array] = [] ## [where and how it stands, which of the shapes]
-var _house_areas: Array[Rect2] = []
+var _houses_in := {}           ## Square of HOUSE_SQUARE meters: the houses a tree there could touch.
 var _shop_spots := {}          ## "building ring wall": [first column, columns, kind, depth].
 
 
@@ -543,14 +544,20 @@ func _build_trees() -> void:
 	body.name = "TreeTrunksBody"
 	add_child(body)
 
-	# The area around each house, to skip the far ones quickly.
-	_house_areas.clear()
+	# Which houses are near each square of the map, so a tree only checks those.
+	_houses_in.clear()
 	for building: Dictionary in city.buildings:
 		var points: Array = building.rings[0].points
 		var area := Rect2(points[0], points[1], 0.0, 0.0)
 		for i in range(0, points.size(), 2):
 			area = area.expand(Vector2(points[i], points[i + 1]))
-		_house_areas.append(area.grow(CROWN_RADIUS * 1.9))
+		area = area.grow(CROWN_RADIUS * 1.9)
+		for x in range(floori(area.position.x / HOUSE_SQUARE), floori(area.end.x / HOUSE_SQUARE) + 1):
+			for z in range(floori(area.position.y / HOUSE_SQUARE), floori(area.end.y / HOUSE_SQUARE) + 1):
+				var square := Vector2i(x, z)
+				if not _houses_in.has(square):
+					_houses_in[square] = []
+				_houses_in[square].append(building)
 
 	# A fixed seed: every player must see the same trees.
 	var rng := RandomNumberGenerator.new()
@@ -599,10 +606,8 @@ func _build_trees() -> void:
 ## meters it is. Only looks as far as the crown of a big tree can reach.
 func _find_wall(spot: Vector2) -> Vector3:
 	var best := Vector3(0.0, 0.0, CROWN_RADIUS * 1.9)
-	for number in city.buildings.size():
-		if not _house_areas[number].has_point(spot):
-			continue
-		for ring: Dictionary in city.buildings[number].rings:
+	for building: Dictionary in _houses_in.get(Vector2i((spot / HOUSE_SQUARE).floor()), []):
+		for ring: Dictionary in building.rings:
 			var points: Array = ring.points
 			for i in range(0, points.size() - 2, 2):
 				var on_wall := Geometry2D.get_closest_point_to_segment(spot, Vector2(points[i], points[i + 1]), Vector2(points[i + 2], points[i + 3]))
