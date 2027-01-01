@@ -8,15 +8,15 @@ const TEXTURES := "res://assets/textures/"
 ## name: settings for shaders/surface.gdshader. "texture" picks the image pair.
 const SETTINGS := {
 	# Outside
-	"road": {"gets_wet": 1.0, "texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
-	"pavement": {"gets_wet": 1.0, "texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
-	"path": {"gets_wet": 1.0, "texture": "pavers", "meters": 2.2, "large_variation": 0.35},
-	"grass": {"gets_wet": 0.45, "texture": "grass", "meters": 3.0, "large_variation": 0.6},
-	"lot": {"gets_wet": 1.0, "texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
-	"roof": {"gets_wet": 1.0, "texture": "roof", "meters": 4.0, "large_variation": 0.5},
-	"court": {"texture": "asphalt", "meters": 3.0, "tint": Color(1.6, 1.6, 1.6), "texture_color": 0.0, "large_variation": 0.25, "gets_wet": 1.0},
+	"road": {"gets_snow": 0.50, "gets_leaves": 0.12, "gets_wet": 1.0, "texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
+	"pavement": {"gets_snow": 0.72, "gets_leaves": 0.40, "gets_wet": 1.0, "texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
+	"path": {"gets_snow": 0.70, "gets_leaves": 0.65, "gets_wet": 1.0, "texture": "pavers", "meters": 2.2, "large_variation": 0.35},
+	"grass": {"gets_snow": 1.0, "gets_leaves": 1.0, "is_grass": 1.0, "gets_wet": 0.45, "texture": "grass", "meters": 3.0, "large_variation": 0.6},
+	"lot": {"gets_snow": 0.85, "gets_leaves": 0.25, "gets_wet": 1.0, "texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
+	"roof": {"gets_snow": 1.0, "gets_wet": 1.0, "texture": "roof", "meters": 4.0, "large_variation": 0.5},
+	"court": {"gets_snow": 0.18, "gets_leaves": 0.15, "texture": "asphalt", "meters": 3.0, "tint": Color(1.6, 1.6, 1.6), "texture_color": 0.0, "large_variation": 0.25, "gets_wet": 1.0},
 	"court_line": {"texture": "asphalt", "meters": 3.0, "tint": Color(2.4, 2.4, 2.35), "texture_color": 0.0, "gets_wet": 0.8},
-	"road_paint": {"gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6, "night_glow": 0.04},
+	"road_paint": {"gets_snow": 0.42, "gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6, "night_glow": 0.04},
 	"brick": {"texture": "brick", "meters": 1.8, "tint": Color(1.45, 1.45, 1.45), "texture_color": 0.30},
 	"stone": {"texture": "stone", "meters": 3.2},
 	# Inside
@@ -32,7 +32,7 @@ const SETTINGS := {
 	"screen": {"dullness": 0.2, "glow": Color(0.35, 0.45, 0.5), "glow_strength": 0.5},
 	"lamp_glow": {"glow": Color(1.0, 0.86, 0.66), "glow_strength": 1.6, "night_glow": 3.0},
 	# Car parts. "car_paint" takes each car's own color; the others ignore it.
-	"car_paint": {"dullness": 0.22, "metal": 0.25},
+	"car_paint": {"gets_snow": 0.85, "dullness": 0.22, "metal": 0.25},
 	"car_glass": {"tint": Color(0.05, 0.06, 0.07), "dullness": 0.05, "use_vertex_color": false},
 	"car_dark": {"tint": Color(0.07, 0.07, 0.075), "dullness": 0.8, "use_vertex_color": false},
 	"car_chrome": {"tint": Color(0.75, 0.75, 0.77), "dullness": 0.25, "metal": 0.9, "use_vertex_color": false},

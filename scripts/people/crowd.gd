@@ -95,7 +95,7 @@ func get_near(person: Person, distance: float) -> Array[Vector3]:
 
 
 func _add_someone(at_start: bool) -> bool:
-	var bench := _find_bench() if Weather.get_rain(self) < 0.2 and _taken.size() < amounts[_graphics.level] * sitting_share else -1
+	var bench := _find_bench() if Weather.get_rain(self) + Weather.get_snow(self) < 0.2 and _taken.size() < amounts[_graphics.level] * sitting_share else -1
 	var farthest := CLOSE_BY if randf() < 0.6 else APPEAR_FARTHEST
 	var spot := _benches[bench].origin if bench >= 0 else _walkways.find_spot(
 		player.global_position, 6.0 if at_start else APPEAR_CLOSEST, farthest)

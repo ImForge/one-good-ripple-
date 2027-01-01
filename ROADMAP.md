@@ -15,6 +15,9 @@ someone has looked at it. Something that only looks right is "partly done".
 - Day and night (48 minutes), with rooms, street lamps and headlights that go on.
 - Weather: sunny, cloudy, rain, thunderstorms and fog, with wet roads, puddles, wind in
   the trees, umbrellas, and tires that slip more in the wet. F6 shows the next one.
+- Four seasons of 15 minutes each: blossoms, green, falling leaves, and winter with snow
+  that covers the streets and piles up in corners. People wear scarves, build snowmen and
+  throw snowballs, and you can join. F7 shows the next season.
 - A fountain, balls and boxes with real physics, dogs, sparrows, pigeons.
 
 **You**
@@ -56,6 +59,8 @@ someone has looked at it. Something that only looks right is "partly done".
   the rain, the mirrors and the streets at night still has to be tried.
 - **Quiet corners:** the paths inside the park are far from any road, so few cars are
   seen there.
+- **Winter clothes** are only scarves. Some neighbors still walk through the snow in shorts.
+- **Seasons on a phone:** checked in the phone renderer on a computer, not on a real phone.
 - **Cars don't get dented.** They crash and stop, but keep their shape.
 - **No police.** People run, shout and remember, but nobody comes to arrest you.
 - **Nothing is saved.** Cash, pockets and ripples start over with every game.

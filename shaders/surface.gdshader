@@ -22,8 +22,16 @@ uniform float large_variation = 0.0;  // Hides the repeating on big areas.
 uniform float gets_wet = 0.0;          // 1 for the streets, 0 for everything under a roof.
 global uniform float wet;
 global uniform float rain;
+uniform float gets_snow = 0.0;         // 1 lies deep in winter, and 0.5 is half cleared by cars or shovels.
+uniform float gets_leaves = 0.0;       // How many fallen leaves lie here in autumn.
+uniform float is_grass = 0.0;          // Grass has other colors in every season.
+global uniform float snow_cover;       // All four are set by seasons.gd.
+global uniform float autumn;
+global uniform float bare;
+global uniform float blossom;
 
 varying vec2 surface_uv;
+varying float faces_up;                // 1 is a floor, 0 a wall and -1 a ceiling.
 varying vec3 ground;                   // Where this is in the world, and how flat it lies.
 
 float spot_noise(vec2 p) {
@@ -32,6 +40,22 @@ float spot_noise(vec2 p) {
 	vec4 r = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)),
 		dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + vec2(1.0), vec2(127.1, 311.7)))) * 43758.5453);
 	return mix(mix(r.x, r.y, f.x), mix(r.z, r.w, f.x), f.y);
+}
+
+// Fallen leaves: color, and how much of the ground they hide here. Each small square
+// holds one leaf or none. Far away only their average color is left.
+vec4 fallen_leaves(vec2 p, float amount) {
+	float heaps = smoothstep(0.05, 0.75, spot_noise(p * 0.35)) * amount;
+	vec2 square = floor(p * 5.5);
+	vec3 pick = fract(sin(vec3(dot(square, vec2(127.1, 311.7)), dot(square, vec2(269.5, 183.3)), dot(square, vec2(419.2, 371.9)))) * 43758.5453);
+	vec2 spot = fract(p * 5.5) - 0.5 - (pick.xy - 0.5) * 0.4;
+	float turn = pick.z * 6.283;
+	spot = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn))) * spot;
+	float leaf = smoothstep(0.30, 0.24, length(spot * vec2(1.0, 1.9)));
+	float is_far = smoothstep(0.15, 0.6, fwidth(p.x * 5.5) + fwidth(p.y * 5.5));
+	vec3 color = mix(mix(vec3(0.42, 0.20, 0.03), vec3(0.30, 0.07, 0.02), pick.x), vec3(0.20, 0.11, 0.05), pick.y * 0.7);
+	color = mix(color, vec3(0.30, 0.13, 0.03), is_far);
+	return vec4(color, mix(leaf * step(pick.z, heaps), heaps * 0.45, is_far));
 }
 
 // Rings where drops fall into a puddle, as a tilt of the water.
@@ -59,6 +83,7 @@ void vertex() {
 		surface_uv = vec2(dot(VERTEX, TANGENT), -VERTEX.y);
 	}
 	surface_uv /= meters;
+	faces_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	ground = vec3((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz, abs(NORMAL.y));
 }
 
@@ -73,6 +98,15 @@ void fragment() {
 		vec3 broad = texture(color_map, surface_uv * 0.083 + 0.37).rgb;
 		vec3 usual = textureLod(color_map, surface_uv, 9.0).rgb;
 		color *= mix(vec3(1.0), clamp(broad / max(usual, vec3(0.01)), 0.5, 1.6), large_variation);
+	}
+	if (is_grass > 0.0) {
+		color *= mix(vec3(1.0), vec3(1.05, 1.18, 0.85), blossom);
+		color = mix(color, dot(color, vec3(0.3, 0.6, 0.1)) * vec3(1.45, 1.05, 0.50), autumn * 0.45);
+		color = mix(color, dot(color, vec3(0.3, 0.6, 0.1)) * vec3(1.30, 1.10, 0.72), bare * 0.7);
+	}
+	if (gets_leaves * autumn > 0.001 && ground.z > 0.7) {
+		vec4 leaves = fallen_leaves(ground.xy, gets_leaves * autumn);
+		color = mix(color, leaves.rgb, leaves.a);
 	}
 	ALBEDO = color;
 	ROUGHNESS = clamp(surface.a * dullness, 0.03, 1.0);
@@ -92,5 +126,22 @@ void fragment() {
 		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5 + tilt, 1.0), puddle);
 		NORMAL_MAP_DEPTH = mix(bumps, 1.0, puddle);
 	}
-	EMISSION = glow * glow_strength * mix(1.0, night_glow, night);
+	float snowy = 0.0;
+	if (gets_snow * snow_cover > 0.001 && faces_up > 0.45) {
+		// It starts in patches, which grow together until everything is white.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		float patches = spot_noise(ground.xy * 1.3) * 0.7 + surface.g * 0.3; // Phones do with less.
+#else
+		float patches = spot_noise(ground.xy * 0.9) * 0.55 + spot_noise(ground.xy * 4.3) * 0.30 + spot_noise(ground.xy * 17.0) * 0.15;
+#endif
+		snowy = smoothstep(patches, patches + 0.25, gets_snow * snow_cover * 1.3) * smoothstep(0.45, 0.75, faces_up);
+		// Where it is thin, it turns into gray slush.
+		vec3 white = mix(vec3(0.42, 0.43, 0.45), vec3(0.78, 0.82, 0.88), smoothstep(0.3, 0.95, snowy * (0.45 + 0.55 * gets_snow)));
+		ALBEDO = mix(ALBEDO, white * mix(0.93, 1.04, patches), snowy);
+		ROUGHNESS = mix(ROUGHNESS, 0.85, snowy);
+		METALLIC *= 1.0 - snowy;
+		SPECULAR = mix(SPECULAR, 0.35, snowy);
+		NORMAL_MAP_DEPTH *= 1.0 - snowy * 0.75;
+	}
+	EMISSION = (1.0 - snowy) * glow * glow_strength * mix(1.0, night_glow, night);
 }

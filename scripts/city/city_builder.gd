@@ -513,11 +513,10 @@ func _build_fountain() -> void:
 
 func _build_trees() -> void:
 	const VARIANTS := 3
-	var bark := StandardMaterial3D.new()
-	bark.albedo_texture = load("res://assets/textures/bark_color.png")
-	bark.normal_enabled = true
-	bark.normal_texture = load("res://assets/textures/bark_normal.png")
-	bark.roughness = 0.95
+	var bark := ShaderMaterial.new()
+	bark.shader = load("res://shaders/bark.gdshader")
+	bark.set_shader_parameter("color_map", load("res://assets/textures/bark_color.png"))
+	bark.set_shader_parameter("normal_map", load("res://assets/textures/bark_normal.png"))
 	var leaves := ShaderMaterial.new()
 	leaves.shader = load("res://shaders/leaves.gdshader")
 	leaves.set_shader_parameter("leaf_map", load("res://assets/textures/leaves.png"))

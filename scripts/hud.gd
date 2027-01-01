@@ -17,7 +17,7 @@ Left click: punch   Hold right click: block   F: kick
 G: grab, carry and throw
 
 F1: hide or show this help   Esc: free the mouse
-F3: speed   F4: graphics   F6: next weather   M: sound""",
+F3: speed   F4: graphics   F6: next weather   F7: next season   M: sound""",
 	"car": """W: gas   S: brake and reverse   A D: steer
 Space: handbrake   V: look from the inside
 H: horn   L: lights   R: radio

@@ -61,6 +61,7 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Frames per second | F3 |
 | Graphics: low, medium, high | F4 |
 | Next weather | F6 |
+| Next season | F7 |
 | Sound on or off | M |
 | Free the mouse | Esc, then click the window to go back |
 
@@ -82,7 +83,8 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 9. Borrow a car, press **V**, and drive to a gas station.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
 11. Look for two people arguing. You have a few seconds to calm them down.
-12. Press **F6** until it rains.
+12. Press **F6** until it rains, and **F7** until it is winter. Then look for people building
+   a snowman on the grass, and help them with **E**.
 13. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
 14. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
@@ -132,7 +134,9 @@ city.tscn                  the game
 | `scripts/gym/mirror.gd` | The real mirror |
 | `scripts/vehicles/traffic.gd` | Lanes, crossings and traffic lights |
 | `scripts/city/day_time.gd` | The time of day |
-| `scripts/weather/weather.gd` | Sun, clouds, rain, storms and fog |
+| `scripts/weather/weather.gd` | Sun, clouds, rain, storms, fog and falling snow |
+| `scripts/weather/seasons.gd` | The four seasons, and how much snow lies on the ground |
+| `scripts/weather/snow_heaps.gd` | Snow piled up in corners, along walls and next to the road |
 | `scripts/shops/goods.gd` | Everything you can buy and every kind of shop |
 | `scripts/people/small_talk.gd` | Names, jobs and everything people say |
 | `scripts/people/conversation.gd` | What you can answer, and what they think of you |
@@ -197,6 +201,7 @@ keyboard alone while they run.
 | `tests/gym_test.tscn` | Every machine in all three gyms | |
 | `tests/phone_test.tscn` | Every answer to every text, benches and the quests | |
 | `tests/day_test.tscn` | The clock, the sun and the lamps | |
+| `tests/season_test.tscn` | The whole year: leaves, snow, snowmen and the thaw | |
 | `tests/traffic_test.tscn` | Crashes, jams, red lights, and cars that pass by you | |
 | `tests/shop_test.tscn` | Every shop, buying, selling, stealing, gas | |
 | `tests/talk_test.tscn` | Conversations, moods, favors | |
