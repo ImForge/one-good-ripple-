@@ -4,6 +4,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 res://tests/court_test.tscn
 
 var _failures := 0
+var _baskets := 0
 var _city: Node
 var _player: Player
 
@@ -18,9 +19,11 @@ func _ready() -> void:
 	(_city.get_node("Weather") as Weather).turn_to("sunny", 0.0)
 	await _wait(1.0)
 	var courts := (_city.get_node("Neighborhood") as CityBuilder).courts
-	_check("there are two courts", courts.size() == 2)
+	_check("there are six courts", courts.size() == 6)
 	for court in courts:
 		await _watch(court)
+	# One court can have two unlucky minutes. All of them together can't.
+	_check("they score", _baskets >= courts.size() * 2, "%d baskets on %d courts" % [_baskets, courts.size()])
 	await _play(courts[0])
 	await _come_and_go(courts[1])
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
@@ -55,7 +58,8 @@ func _watch(court: Court) -> void:
 					crowded += 1
 	_check("the ball is held, passed, shot and loose", seen.size() == 4, seen)
 	_check("everyone gets the ball", holders.size() >= 7, holders.size())
-	_check("they score, but not all the time", total[0] >= 2 and total[0] <= 30, "%d in two minutes, %s" % [total[0], game.score])
+	_baskets += total[0]
+	_check("they don't score all the time", total[0] <= 30, "%d in two minutes, %s" % [total[0], game.score])
 	_check("the ball stays on the court", outside == 0, outside)
 	_check("nobody runs through anybody", crowded < 200, crowded)
 	_check("the ball never rests for long", moved > 200.0, moved)

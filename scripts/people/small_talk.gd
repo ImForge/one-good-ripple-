@@ -52,6 +52,7 @@ const STREET: Array[String] = [
 const MORNING: Array[String] = ["Too early. Ask me again after my coffee.", "The street smells like fresh bagels right now. This is the best hour."]
 const NIGHT: Array[String] = ["It's late, but I can't sleep. The city hums, you hear it?", "I love it out here at night. The arch looks like gold.", "Just heading home. Get some rest too, okay?"]
 const RAIN: Array[String] = ["Well, I'm soaked. How are YOU?", "My umbrella flew to Brooklyn an hour ago.", "Everyone runs from the rain. I think it makes the street shine."]
+const SNOW: Array[String] = ["Snow! The whole city goes quiet. Listen.", "Somebody built a snowman in the park. He looks like my landlord.", "My toes went numb an hour ago. Worth it.", "First one to the lawn gets the clean snow!"]
 const FOG: Array[String] = ["Can't see the tops of the buildings. Like the city ends right there.", "In this fog, everybody looks like a movie detective."]
 
 const SAW_GOOD: Array[String] = ["Hey, I heard what you did today. The neighborhood needs more of you.", "Wait, you're the one everyone's talking about! In a good way!", "People say you've been helping out. Thank you, really."]

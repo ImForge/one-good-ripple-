@@ -21,6 +21,8 @@ class Spot:
 var spots: Array[Spot] = []
 
 var _nearest: Spot
+var _nearby := Nearby.new()
+var _numbered: Array[Spot] = [] ## Every car there ever was. Taken ones have no shape.
 var _wait := 0
 
 
@@ -34,6 +36,8 @@ func make_solid() -> void:
 		spot.shape.shape = box
 		spot.shape.transform = spot.place.translated_local(Vector3.UP * 0.75)
 		body.add_child(spot.shape)
+		_nearby.add(_numbered.size(), spot.place.origin)
+		_numbered.append(spot)
 	add_child(body)
 
 
@@ -49,12 +53,26 @@ func _physics_process(_delta: float) -> void:
 func find_nearest(where: Vector3, farthest := INF) -> Spot:
 	var best: Spot = null
 	var best_distance := farthest
-	for spot in spots:
+	var choices := spots
+	if farthest < INF:
+		choices = []
+		for number in _nearby.find(where, farthest + 2.0):
+			if _numbered[number].shape:
+				choices.append(_numbered[number])
+	for spot in choices:
 		var distance := _get_door(spot).distance_to(where)
 		if distance < best_distance:
 			best_distance = distance
 			best = spot
 	return best
+
+
+func get_near(where: Vector3, distance: float) -> Array[Spot]:
+	var found: Array[Spot] = []
+	for number in _nearby.find(where, distance):
+		if _numbered[number].shape and _numbered[number].place.origin.distance_squared_to(where) < distance * distance:
+			found.append(_numbered[number])
+	return found
 
 
 func get_focus() -> Vector3:
@@ -81,6 +99,7 @@ func take(spot: Spot) -> Car:
 	for drawing in spot.drawn_by:
 		drawing.set_instance_transform(spot.number, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	spot.shape.queue_free()
+	spot.shape = null
 	var car := Car.new()
 	car.setup(spot.paint, spot.type, spot.is_taxi)
 	car.fuel = randf_range(0.35, 1.0)

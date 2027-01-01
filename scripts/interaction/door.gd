@@ -7,6 +7,8 @@ var label := "door"
 var size := Vector3(1.0, 2.1, 0.05)
 var open_angle := deg_to_rad(100.0)
 var is_open := false
+## The other half of a double door, which moves along.
+var partner: Door
 
 var _panel: Node3D
 var _collision: CollisionShape3D
@@ -41,6 +43,8 @@ func get_prompt() -> String:
 
 func use(_player: Player) -> void:
 	set_open(not is_open)
+	if partner:
+		partner.set_open(is_open)
 
 
 func set_open(open: bool) -> void:

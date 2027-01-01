@@ -129,9 +129,14 @@ func _physics_process(delta: float) -> void:
 		# Slow down in time for the turn, and stop at the line if we may not go.
 		var left := lane.length - along
 		goal = minf(goal, sqrt(_get_turn_speed() ** 2 + 2.0 * SLOW_DOWN * maxf(left, 0.0)))
-		if traffic.get_light(lane) == Traffic.Light.YELLOW and left < speed * speed / (2.0 * SLOW_DOWN):
+		# At yellow, only cars that can't stop in time go on. Somebody who had to stop
+		# anyway, for a person perhaps, waits for the next green.
+		var light := traffic.get_light(lane)
+		if light == Traffic.Light.GREEN or left >= speed * speed / (2.0 * SLOW_DOWN):
+			_is_going = false
+		elif light == Traffic.Light.YELLOW:
 			_is_going = true
-		if left < 34.0 and not _is_going and not traffic.may_enter(self):
+		if left < 34.0 and not _is_going and (light != Traffic.Light.GREEN or not traffic.may_enter(self)):
 			goal = minf(goal, _get_safe_speed(left - 0.3))
 	var brake := EMERGENCY if _gap < speed * speed / (2.0 * SLOW_DOWN) else SLOW_DOWN * 1.4
 	_brake_lights.visible = goal < speed - 0.25 or speed < 0.2

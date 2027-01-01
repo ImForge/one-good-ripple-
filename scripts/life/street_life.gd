@@ -13,6 +13,8 @@ const CHANCE: Array[float] = [10.0, 5.0, 2.0, 0.5]
 const FOLDER := "res://scripts/life/acts/"
 
 ## room: meters of free space it needs around it. rest: seconds before it returns.
+## dry: nobody does this in the rain.
+## needs_snow: only on a snowy lawn. chance: how likely, instead of the usual for its rarity.
 const ALL := {
 	"food_cart": {rarity = Rarity.COMMON, room = 1.7, rest = 60.0},
 	"street_fight": {rarity = Rarity.UNCOMMON, room = 1.5, rest = 420.0},
@@ -32,8 +34,23 @@ const ALL := {
 	"cheerful_speech": {rarity = Rarity.UNCOMMON, room = 2.4, rest = 300.0},
 	"lost_dog": {rarity = Rarity.UNCOMMON, room = 1.2, rest = 1500.0},
 	"need_a_ride": {rarity = Rarity.UNCOMMON, room = 1.0, rest = 900.0},
+	"lost_pages": {rarity = Rarity.UNCOMMON, room = 1.2, rest = 1500.0},
+	"surprise_party": {rarity = Rarity.UNCOMMON, room = 2.6, rest = 1800.0},
+	"snowman": {rarity = Rarity.COMMON, room = 2.7, rest = 100.0, needs_snow = true, chance = 45.0},
+	"snowball_fight": {rarity = Rarity.COMMON, room = 3.4, rest = 150.0, needs_snow = true, chance = 25.0},
 	"star": {rarity = Rarity.RARE, room = 2.4, rest = 400.0},
 	"mafia": {rarity = Rarity.RARE, room = 1.8, rest = 400.0},
+	# Things people do that you can join in with.
+	"busker": {rarity = Rarity.COMMON, room = 2.0, rest = 200.0, dry = true},
+	"stoop_sale": {rarity = Rarity.COMMON, room = 1.8, rest = 200.0, dry = true},
+	"bubble_maker": {rarity = Rarity.COMMON, room = 2.0, rest = 200.0, dry = true},
+	"litter_crew": {rarity = Rarity.COMMON, room = 2.0, rest = 300.0, dry = true},
+	"cup_game": {rarity = Rarity.COMMON, room = 1.7, rest = 240.0, dry = true},
+	"chess_table": {rarity = Rarity.COMMON, room = 1.8, rest = 240.0, dry = true},
+	"tourist_photo": {rarity = Rarity.UNCOMMON, room = 1.8, rest = 300.0, dry = true},
+	"frisbee": {rarity = Rarity.COMMON, room = 4.4, rest = 240.0, dry = true},
+	"portrait_artist": {rarity = Rarity.UNCOMMON, room = 2.0, rest = 240.0, dry = true},
+	"chalk_artist": {rarity = Rarity.UNCOMMON, room = 2.0, rest = 300.0, dry = true},
 	"cone_talk": {rarity = Rarity.VERY_RARE, room = 1.2, rest = 900.0},
 }
 
@@ -47,7 +64,7 @@ const FARTHEST := 75.0
 const GONE := 105.0
 
 ## How many scenes play around you, for low, medium and high graphics.
-@export var amounts: Array[int] = [4, 6, 8]
+@export var amounts: Array[int] = [4, 7, 10]
 
 var crowd: Crowd
 var acts: Array[Act] = []
@@ -92,11 +109,14 @@ func _physics_process(delta: float) -> void:
 		_invite_helicopter()
 	for act_name: String in _promised.duplicate():
 		# Narrow streets have no room for a table, so look farther away as well.
-		var spot := _find_room(1.5)
+		var room := maxf(ALL[act_name].room, 1.5) if ALL.has(act_name) else 1.5
+		var spot := _find_room(room)
 		if not spot.is_finite():
-			spot = _find_room(1.5, 260.0)
-		if spot.is_finite() and start(act_name, spot):
+			spot = _find_room(room, 260.0)
+		var act := start(act_name, spot) if spot.is_finite() else null
+		if act:
 			_promised.erase(act_name)
+			_expect(act)
 	if acts.size() < ceili(amounts[_graphics.level] * DayTime.get_busyness(self)):
 		start(_choose())
 
@@ -107,7 +127,7 @@ func start(act_name: String, where := Vector3.INF) -> Act:
 		return null
 	var room: float = ALL[act_name].room if ALL.has(act_name) else 1.5
 	if not where.is_finite():
-		where = _find_room(room)
+		where = _find_lawn(room) if ALL.get(act_name, {}).get("needs_snow", false) else _find_room(room)
 	if not where.is_finite():
 		return null
 	var act: Act = (load(FOLDER + act_name + ".gd") as GDScript).new()
@@ -115,6 +135,7 @@ func start(act_name: String, where := Vector3.INF) -> Act:
 	act.set_meta("act", act_name)
 	act.life = self
 	act.player = _player
+	act.needs_dry = ALL.has(act_name) and ALL[act_name].get("dry", false)
 	add_child(act, true)
 	act.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), where)
 	act.set_up()
@@ -138,9 +159,19 @@ func finish(act: Act) -> void:
 
 ## Makes sure a scene will happen soon, like a date you said yes to.
 func promise(act_name: String) -> void:
-	var is_here := acts.any(func(act: Act) -> bool: return act.get_meta("act") == act_name)
-	if not is_here and act_name not in _promised:
+	for act in acts:
+		if act.get_meta("act") == act_name and not act.is_over():
+			_expect(act)
+			return
+	if act_name not in _promised:
 		_promised.append(act_name)
+
+
+## It waits for you, and shows you the way.
+func _expect(act: Act) -> void:
+	act.is_expected = true
+	act.must_stay = true
+	act.duration = maxf(act.duration, act.age + 900.0)
 
 
 ## The closest spot people can walk on.
@@ -196,12 +227,17 @@ func _choose() -> String:
 	var names: Array[String] = []
 	var total := 0.0
 	var chances: Array[float] = []
+	var is_raining := Weather.get_rain(self) > 0.15
 	for act_name: String in ALL:
 		var is_here := acts.any(func(act: Act) -> bool: return act.get_meta("act") == act_name)
 		if is_here or _clock < _free_at.get(act_name, 0.0):
 			continue
+		if is_raining and ALL[act_name].get("dry", false):
+			continue
+		if ALL[act_name].get("needs_snow", false) and Seasons.get_cover(self) < Seasons.DEEP:
+			continue
 		names.append(act_name)
-		total += CHANCE[ALL[act_name].rarity]
+		total += ALL[act_name].get("chance", CHANCE[ALL[act_name].rarity])
 		chances.append(total)
 	if names.is_empty():
 		return ""
@@ -214,6 +250,17 @@ func _find_room(room: float, farthest := FARTHEST) -> Vector3:
 		if spot.is_finite() and not crowd.is_seen(spot) and _has_room(spot, room):
 			return spot
 	return Vector3.INF
+
+
+func _find_lawn(room: float) -> Vector3:
+	var seasons := Seasons.find(self)
+	var spot := seasons.find_lawn(_player.global_position, CLOSEST, FARTHEST, room) if seasons else Vector3.INF
+	if not spot.is_finite() or crowd.is_seen(spot):
+		return Vector3.INF
+	for act in acts:
+		if act.get_middle().distance_to(spot) < room + 5.0:
+			return Vector3.INF
+	return spot
 
 
 func _has_room(spot: Vector3, room: float) -> bool:

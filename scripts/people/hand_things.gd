@@ -4,6 +4,8 @@ class_name HandThings
 ## In a hand, +X points to the fingertips, +Y out of the palm and +Z to the thumb.
 ## On a head, +X points up and +Y to the face.
 
+const SCARVES: Array[Color] = [Color(0.72, 0.18, 0.20), Color(0.16, 0.26, 0.45), Color(0.30, 0.42, 0.30), Color(0.78, 0.62, 0.30), Color(0.55, 0.55, 0.58), Color(0.40, 0.22, 0.42)]
+
 static var _meshes := {}
 
 
@@ -23,7 +25,7 @@ static func make(what: String) -> MeshInstance3D:
 			"dumbbell": _draw_dumbbell(kit)
 			"sunglasses": _draw_sunglasses(kit)
 			"backpack": _draw_backpack(kit)
-			"scarf": _draw_scarf(kit)
+			"scarf": _draw_scarf(kit, SCARVES[0])
 			"earpiece": kit.box("plain", Vector3(0.045, 0.0, 0.082), Vector3(0.03, 0.012, 0.012), Color(0.05, 0.05, 0.05))
 		_meshes[what] = kit.make_mesh()
 	var thing := MeshInstance3D.new()
@@ -51,8 +53,19 @@ static func _draw_backpack(kit: MeshKit) -> void:
 		kit.box("cloth", Vector3(0.215, -0.02, side * 0.11), Vector3(0.015, 0.28, 0.045), cloth.darkened(0.45))
 
 
-static func _draw_scarf(kit: MeshKit) -> void:
-	var wool := Color(0.72, 0.18, 0.20)
+## A scarf in any color, for the winter.
+static func make_scarf() -> MeshInstance3D:
+	var wool: Color = SCARVES.pick_random()
+	if not _meshes.has(wool):
+		var kit := MeshKit.new()
+		_draw_scarf(kit, wool)
+		_meshes[wool] = kit.make_mesh()
+	var thing := make("scarf")
+	thing.mesh = _meshes[wool]
+	return thing
+
+
+static func _draw_scarf(kit: MeshKit, wool: Color) -> void:
 	for i in 14:
 		var a := TAU * i / 14.0
 		var b := TAU * (i + 1) / 14.0

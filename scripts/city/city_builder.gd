@@ -19,6 +19,11 @@ const PARAPET := 0.9
 ## graphics card, and groups you can't see are skipped.
 const CHUNK_SIZE := 100.0
 const SMALL_CHUNK := 50.0
+const LARGE_CHUNK := 300.0
+## Farther away than this, a building or shop you can enter is one flat picture.
+## Close up it has hundreds of parts, and the graphics card would count them all.
+const DETAILED := 130.0
+const PLACES_SEEN := 240.0     ## Gas stations and courts.
 
 ## Physics layers: the camera ignores the invisible walls at the map's edge.
 const LAYER_WORLD := 1
@@ -31,39 +36,51 @@ const CAR_COLORS: Array[Color] = [
 	Color(0.12, 0.17, 0.30), Color(0.42, 0.06, 0.06), Color(0.16, 0.22, 0.18), Color(0.55, 0.50, 0.42),
 ]
 const CAR_TYPES: Array[String] = ["sedan", "suv", "hatchback", "sedan", "suv", "van"]
+const CLOSE_TREES := 100.0
 const CLOSE_CARS := 48.0 ## Farther away than this, parked cars are drawn simpler.
 const TAXI_YELLOW := Color(1.0, 0.80, 0.10)
-## Every shop gets one of these over its window. They are all made up.
-## In the same order as "kind" in shaders/rooms.gdshaderinc, so sign and window match.
-const SHOPS: Array[Array] = [
-	["BAKERY", "CAFE", "CAKES & PIES"], ["BOOKS", "RECORDS", "COMICS"], ["TAILOR", "LAUNDROMAT", "THRIFT SHOP", "SHOES"],
-	["FRUIT MARKET", "DELI & GROCERY", "CORNER STORE"], ["PHARMACY", "BARBER", "OPTICIAN"], ["FLOWERS", "PLANTS & POTS"],
-	["PIZZA", "NOODLES", "DINER", "TACOS"],
-]
 
 var city: Dictionary
-## Which of the buildings you can enter have a gym downstairs.
-const GYMS: Array[int] = [3, 6, 10]
+## Which of the buildings you can enter have a gym downstairs, by the city's number for them.
+const GYMS: Array[String] = ["1008849", "1008813", "1008671", "1008775", "1009562", "1010233"]
 
 var enterable: Array[EnterableBuilding] = []
+var breakables: Breakables     ## Not in the editor.
 var park_lamps: Array[Transform3D] = []
 var shops: Array[ShopRoom] = []
 var gas_stations: Array[GasStation] = []
 var courts: Array[Court] = []
 ## How many ordinary buildings get a real shop you can enter, and what they sell.
-const SHOP_COUNT := 20
+const SHOP_COUNT := 64
+const SHOPS_IN_THE_MIDDLE := 20 ## These are close to where the game starts.
 const SHOP_KINDS: Array[String] = ["deli", "coffee", "thrift", "books", "pizza", "clothes", "flowers", "hardware"]
 const SHOP_APART := 34.0
+const SHOP_APART_OUTSIDE := 70.0
 
+var _far_wall: ShaderMaterial
+## A tree as street_props.gd makes it, 10 m tall: how far its leaves reach, and where they
+## begin. Trunks stay at least TRUNK_ROOM away from a wall.
+const CROWN_RADIUS := 4.5
+const CROWN_BOTTOM := 3.8
+const TRUNK_ROOM := 0.9
+const HOUSE_SQUARE := 20.0
+
+var tree_places: Array[Array] = [] ## [where and how it stands, which of the shapes]
+var _houses_in := {}           ## Square of HOUSE_SQUARE meters: the houses a tree there could touch.
 var _shop_spots := {}          ## "building ring wall": [first column, columns, kind, depth].
 
 
 func _ready() -> void:
 	city = (load(CITY_FILE) as JSON).data
+	add_to_group("city_builder")
+	if not Engine.is_editor_hint():
+		breakables = Breakables.new()
+		add_child(breakables)
 	_build_ground()
 	if not Engine.is_editor_hint():
 		_plan_shops()
 		_build_places()
+		_open_more_houses()
 	_build_buildings()
 	_build_arch()
 	_build_fountain()
@@ -72,22 +89,27 @@ func _ready() -> void:
 	_build_street_things()
 	_build_signs()
 	_build_map_edge()
+	add_child(Backdrop.make(city.backdrop, _wall_material("brick")))
+	for mark: Dictionary in city.landmarks:
+		add_child(Landmark.make(mark))
+	if not Engine.is_editor_hint():
+		add_child(StreetDetails.new(city, _shop_spots))
 
 
 # ---------- Ground ----------
 
 func _build_ground() -> void:
-	var mesh := ArrayMesh.new()
+	var meshes := {}           ## Square of the map: its piece of the ground.
 	var solid := PackedVector3Array()
 	for layer: String in ["road", "pavement", "path", "grass", "lot"]:
 		var height := 0.0 if layer == "road" else CURB_HEIGHT
-		_add_flat_surface(mesh, layer, city.ground[layer], height, solid)
-	_add_flat_surface(mesh, "road_paint", city.crosswalks, 0.012, PackedVector3Array())
-	_add_mesh("Ground", mesh)
+		_add_flat_surface(meshes, layer, city.ground[layer], height, solid)
+	_add_flat_surface(meshes, "road_paint", city.crosswalks, 0.012, PackedVector3Array())
+	for key: Vector2i in meshes:
+		_add_mesh("Ground_%d_%d" % [key.x, key.y], meshes[key]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# The granite curbs: a small vertical face and a pale strip on top.
-	var kit := MeshKit.new()
-	kit.collide = true
+	var kits := {}
 	var granite := Color(0.78, 0.77, 0.75)
 	var curbs: Array = city.curbs
 	for i in range(0, curbs.size(), 4):
@@ -96,13 +118,20 @@ func _build_ground() -> void:
 		var to := Vector3(curbs[i], 0.0, curbs[i + 1])
 		var middle := (from + to) / 2.0 + Vector3.UP * CURB_HEIGHT / 2.0
 		var half := (to - from) / 2.0
+		var key := Vector2i(floori(middle.x / LARGE_CHUNK), floori(middle.z / LARGE_CHUNK))
+		if not kits.has(key):
+			kits[key] = MeshKit.new()
+		var kit: MeshKit = kits[key]
+		kit.collide = true
 		kit.quad("stone", middle, half, Vector3.UP * CURB_HEIGHT / 2.0, granite)
 		kit.collide = false
 		var inward := half.normalized().cross(Vector3.UP) * -0.08
 		kit.quad("stone", middle + Vector3.UP * (CURB_HEIGHT / 2.0 + 0.004) + inward, half, inward, granite)
-		kit.collide = true
-	add_child(kit.make_node("Curbs"))
-	solid.append_array(kit.solid)
+	for key: Vector2i in kits:
+		var curb: MeshInstance3D = kits[key].make_node("Curbs_%d_%d" % [key.x, key.y])
+		curb.visibility_range_end = 380.0
+		add_child(curb)
+		solid.append_array(kits[key].solid)
 	add_child(MeshKit.solid_body("GroundBody", solid))
 
 	# Where two map shapes meet there can be a gap thinner than a finger.
@@ -113,22 +142,29 @@ func _build_ground() -> void:
 
 	# Plain ground that continues past the edge into the haze.
 	var beyond := PlaneMesh.new()
-	beyond.size = Vector2(1600, 1600)
+	beyond.size = Vector2.ONE * (city.half_size * 2.0 + 1100.0)
 	beyond.material = Surfaces.find("lot")
 	_add_mesh("GroundBeyond", beyond).position.y = -0.3
 
 
-func _add_flat_surface(mesh: ArrayMesh, material: String, points: Array, height: float, solid: PackedVector3Array) -> void:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_normal(Vector3.UP)
-	tool.set_color(Color.WHITE)
-	for i in range(0, points.size(), 2):
-		var vertex := Vector3(points[i], height, points[i + 1])
-		tool.add_vertex(vertex)
-		solid.append(vertex)
-	tool.set_material(Surfaces.find(material))
-	tool.commit(mesh)
+func _add_flat_surface(meshes: Dictionary, material: String, points: Array, height: float, solid: PackedVector3Array) -> void:
+	var tools := {}
+	for i in range(0, points.size(), 6):
+		var key := Vector2i(floori(points[i] / LARGE_CHUNK), floori(points[i + 1] / LARGE_CHUNK))
+		if not tools.has(key):
+			tools[key] = SurfaceTool.new()
+			tools[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools[key].set_normal(Vector3.UP)
+			tools[key].set_color(Color.WHITE)
+		for k in range(i, i + 6, 2):
+			var vertex := Vector3(points[k], height, points[k + 1])
+			tools[key].add_vertex(vertex)
+			solid.append(vertex)
+	for key: Vector2i in tools:
+		if not meshes.has(key):
+			meshes[key] = ArrayMesh.new()
+		tools[key].set_material(Surfaces.find(material))
+		tools[key].commit(meshes[key])
 
 
 ## The gas stations and courts we put on empty lots.
@@ -139,12 +175,14 @@ func _build_places() -> void:
 			station.name = "GasStation%d" % (gas_stations.size() + 1)
 			station.setup(place)
 			add_child(station)
+			_show_only_near(station, PLACES_SEEN)
 			gas_stations.append(station)
 		elif place.kind == "court":
 			var court := Court.new()
 			court.name = "Court%d" % (courts.size() + 1)
 			court.setup(place)
 			add_child(court)
+			_show_only_near(court, PLACES_SEEN)
 			courts.append(court)
 
 
@@ -193,15 +231,20 @@ func _plan_shops() -> void:
 		var other := found[i]
 		found[i] = found[k]
 		found[k] = other
-	# The first ones are close to where the game starts.
+	var everywhere := found.duplicate()
+	# The first ones are close to where the game starts, the others all over the map.
 	var start_spot := Vector3(city.fountain.x, 0.0, city.fountain.z)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return roundi(a.middle.distance_to(start_spot) / 60.0) < roundi(b.middle.distance_to(start_spot) / 60.0))
 	var chosen: Array[Vector3] = []
-	for spot in found:
+	var spots := found.filter(func(spot: Dictionary) -> bool: return spot.middle.distance_to(start_spot) < 200.0)
+	for spot: Dictionary in spots + everywhere:
 		if chosen.size() >= SHOP_COUNT:
 			break
-		if chosen.all(func(other: Vector3) -> bool: return other.distance_to(spot.middle) > SHOP_APART):
+		var apart := SHOP_APART if chosen.size() < SHOPS_IN_THE_MIDDLE else SHOP_APART_OUTSIDE
+		if chosen.size() >= SHOPS_IN_THE_MIDDLE and spot.middle.distance_to(start_spot) < 200.0:
+			continue
+		if chosen.all(func(other: Vector3) -> bool: return other.distance_to(spot.middle) > apart):
 			_shop_spots[spot.key] = [spot.start, spot.wide, SHOP_KINDS[chosen.size() % SHOP_KINDS.size()], spot.depth]
 			chosen.append(spot.middle)
 
@@ -228,23 +271,100 @@ func _add_shop(plan: Array, from: Vector3, along: Vector3, out: Vector3, column:
 	shop.setup(plan[2], Vector3(column * plan[1], story * 0.94, plan[3]))
 	shop.transform = Transform3D(Basis(along, Vector3.UP, out), from + along * column * (plan[0] + plan[1] / 2.0) + Vector3.UP * CURB_HEIGHT)
 	add_child(shop)
+	_show_only_near(shop, DETAILED)
 	shops.append(shop)
+
+
+## Everything in it disappears past this distance. Things that already disappear
+## sooner keep their own.
+func _show_only_near(node: Node, distance: float) -> void:
+	for child in node.find_children("*", "GeometryInstance3D", true, false):
+		var seen := child as GeometryInstance3D
+		if seen.visibility_range_end <= 0.0 or seen.visibility_range_end > distance:
+			seen.visibility_range_end = distance
+
+
+## What a building you can enter looks like from far away: walls and a roof in one.
+func _add_far_look(building: Dictionary) -> void:
+	var entrance: Dictionary = building.entrance
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_color(Color(building.color[0], building.color[1], building.color[2], (roundf(building.seed * 255.0) + 0.25) / 255.0))
+	var floors := maxi(1, roundi(building.height / FLOOR_HEIGHT))
+	var tall: float = building.height + PARAPET
+	var x: float = entrance.width / 2.0
+	var z: float = entrance.depth / 2.0
+	var corners: Array[Vector3] = [Vector3(-x, 0, z), Vector3(x, 0, z), Vector3(x, 0, -z), Vector3(-x, 0, -z)]
+	var sides: Array[bool] = [false, entrance.blank.right, entrance.blank.back, entrance.blank.left]
+	for i in 4:
+		var length := corners[i].distance_to(corners[(i + 1) % 4])
+		var columns := maxi(1, floori(length / WINDOW_SPACING + 0.3))
+		tool.set_uv2(Vector2(length / columns, -floors if sides[i] else floors))
+		_add_wall(tool, PackedVector3Array(), corners[i], corners[(i + 1) % 4], Rect2(0, 0, 1, 1), tall, Vector2(columns, floors * tall / building.height))
+	tool.set_uv2(Vector2(1.0, -floors))
+	tool.set_normal(Vector3.UP)
+	for i: int in [0, 3, 2, 0, 2, 1]:
+		tool.set_uv(Vector2.ZERO)
+		tool.add_vertex(corners[i] + Vector3.UP * building.height)
+	var look := _add_far("FarLook", tool)
+	look.position = Vector3(entrance.x, 0.0, entrance.z)
+	look.rotation.y = entrance.angle
+
+
+## The painted shopfront that fills the hole in the wall until you are close.
+func _add_far_shop(color: Color, from: Vector3, to: Vector3, part: Rect2, tall: float, uv_size: Vector2, code: Vector2) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_color(color)
+	tool.set_uv2(code)
+	# Measured from its own middle, because that is where the distance counts from.
+	var middle := from.lerp(to, part.get_center().x)
+	_add_wall(tool, PackedVector3Array(), from - middle, to - middle, part, tall, uv_size)
+	_add_far("FarShop", tool).position = middle
+
+
+func _add_far(node_name: String, tool: SurfaceTool) -> MeshInstance3D:
+	if _far_wall == null:
+		_far_wall = _wall_material("brick")
+	tool.set_material(_far_wall)
+	var look := _add_mesh(node_name, tool.commit())
+	look.visibility_range_begin = DETAILED
+	look.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return look
 
 
 # ---------- Buildings ----------
 
+## Everything that is shaped like a box and faces a street gets a real inside too.
+func _open_more_houses() -> void:
+	var taken: Array[int] = []
+	for key: String in _shop_spots:
+		taken.append(int(key.get_slice(" ", 0)))
+	OpenHouses.open(city, taken)
+
+
+func _add_enterable(building: Dictionary) -> void:
+	var home: EnterableBuilding = TowerBuilding.new() if building.entrance.get("kind") == "tower" else EnterableBuilding.new()
+	home.name = "Building%s" % building.bin
+	home.has_gym = building.bin in GYMS
+	home.setup(building)
+	add_child(home, true)
+	_show_only_near(home, DETAILED)
+	_add_far_look(building)
+	enterable.append(home)
+
+
 func _build_buildings() -> void:
-	# Sort the buildings into chunks by where their first corner is.
+	# The ones marked on the map come first, so the gyms stay where they are.
+	for is_marked: bool in [true, false]:
+		for building: Dictionary in city.buildings:
+			if building.entrance and building.entrance.has("kind") != is_marked:
+				_add_enterable(building)
+	# Sort the others into chunks by where their first corner is.
 	var chunks := {}
 	for number in city.buildings.size():
 		var building: Dictionary = city.buildings[number]
 		if building.entrance:
-			var home := EnterableBuilding.new()
-			home.name = "Building%s" % building.bin
-			home.has_gym = enterable.size() in GYMS
-			home.setup(building)
-			add_child(home)
-			enterable.append(home)
 			continue
 		var corner: Array = building.rings[0].points
 		var key := Vector2i(floori(corner[0] / CHUNK_SIZE), floori(corner[1] / CHUNK_SIZE))
@@ -252,49 +372,39 @@ func _build_buildings() -> void:
 			chunks[key] = []
 		chunks[key].append(number)
 
-	var frames := {}
 	for key: Vector2i in chunks:
 		var walls := {"brick": SurfaceTool.new(), "stone": SurfaceTool.new()}
 		var solid := PackedVector3Array()
-		var details := MeshKit.new() # Roofs, cornices, awnings and fire escapes.
+		var roofs := MeshKit.new()
 		for material: String in walls:
 			walls[material].begin(Mesh.PRIMITIVE_TRIANGLES)
 		for number: int in chunks[key]:
 			var building: Dictionary = city.buildings[number]
 			var material := "stone" if building.height > 32.0 else "brick"
-			_add_building(building, number, walls[material], details, solid, frames)
+			_add_building(building, number, walls[material], roofs, solid)
 		var mesh := ArrayMesh.new()
 		for material: String in walls:
 			walls[material].set_material(_wall_material(material))
 			walls[material].commit(mesh)
 		var suffix := "_%d_%d" % [key.x, key.y]
 		_add_mesh("Buildings" + suffix, mesh)
-		add_child(details.make_node("BuildingDetails" + suffix))
+		add_child(roofs.make_node("Roofs" + suffix))
 		add_child(MeshKit.solid_body("BuildingsBody" + suffix, solid))
-
-	# Real, raised window frames up close. Farther away the painted ones are enough.
-	var frame := StreetProps.window_frame()
-	for key: Vector2i in frames:
-		var node := _add_many("WindowFrames_%d_%d" % [key.x, key.y], frame, frames[key][0], frames[key][1])
-		node.visibility_range_end = 75.0
-		node.visibility_range_end_margin = 5.0
+	# Cornices, awnings, window frames and fire escapes only exist near the player.
+	var details := FacadeDetails.new()
+	details.name = "FacadeDetails"
+	details.setup(city, chunks, _shop_spots)
+	add_child(details)
 
 
-func _add_building(building: Dictionary, number: int, walls: SurfaceTool, details: MeshKit, solid: PackedVector3Array, frames: Dictionary) -> void:
+## The plain walls, the roof and the shops. These are always there.
+func _add_building(building: Dictionary, number: int, walls: SurfaceTool, roofs: MeshKit, solid: PackedVector3Array) -> void:
 	var height: float = building.height
 	var floors := maxi(1, roundi(height / FLOOR_HEIGHT))
 	var story := height / floors
 	var seed_value: float = roundf(building.seed * 255.0) / 255.0
 	# A quarter more, so it is the same whole number after any kind of rounding.
 	var color := Color(building.color[0], building.color[1], building.color[2], (seed_value * 255.0 + 0.25) / 255.0)
-	var paint := Color(building.color[0], building.color[1], building.color[2])
-	# These must match shaders/facade.gdshader, which draws the flat version.
-	var trim := Color(0.80, 0.78, 0.73) if seed_value < 0.62 else Color(0.25, 0.25, 0.26)
-	var is_shop := seed_value > 0.45
-	var is_tall := height > 32.0
-	var has_escape := is_shop and not is_tall and floors >= 4 and floors <= 7
-	var longest_street := 0.0
-	var escape := []
 
 	for r in building.rings.size():
 		var ring: Dictionary = building.rings[r]
@@ -328,51 +438,8 @@ func _add_building(building: Dictionary, number: int, walls: SurfaceTool, detail
 				_add_wall(walls, solid, from, to, Rect2(b, 0, 1.0 - b, 1), tall, uv_size)
 				var top := story * 0.94 / tall
 				_add_wall(walls, solid, from, to, Rect2(a, top, b - a, 1.0 - top), tall, uv_size)
+				_add_far_shop(color, from, to, Rect2(a, 0, b - a, top), tall, uv_size, Vector2(column, code))
 				_add_shop(shop, from, (to - from) / length, Vector3(-(to - from).z, 0.0, (to - from).x) / length, column, story)
-
-			var along := (to - from) / length
-			var out := Vector3(-along.z, 0.0, along.x)
-			var turn := Basis(along, Vector3.UP, out)
-			var middle := (from + to) / 2.0
-			details.quad("stone", middle + Vector3.UP * (height + PARAPET) - out * 0.12, along * length / 2.0, -out * 0.13, Color(0.7, 0.67, 0.6))
-			if not has_windows:
-				continue
-
-			for level in floors:
-				if level == 0 and on_street:
-					continue # Doors and shops: the shader draws those.
-				for k in columns:
-					var spot := from + along * column * (k + 0.5) + Vector3.UP * story * (level + 0.515)
-					var key := Vector2i(floori(spot.x / SMALL_CHUNK), floori(spot.z / SMALL_CHUNK))
-					if not frames.has(key):
-						frames[key] = [[] as Array[Transform3D], PackedColorArray()]
-					frames[key][0].append(Transform3D(turn.scaled_local(Vector3(column * 0.40, story * 0.52, 1.0)), spot))
-					frames[key][1].append(trim)
-
-			if length > 3.5:
-				# The cornice along the top, and a ledge above the ground floor.
-				var top := height + PARAPET - 0.18
-				var deep := 0.30 if is_tall else 0.42
-				if on_street or is_tall:
-					var ledge := paint.lightened(0.25) if is_tall else trim
-					details.box("plain", middle + Vector3.UP * top + out * deep / 2.0, Vector3(length + 0.1, 0.18, deep), ledge, turn)
-					details.box("plain", middle + Vector3.UP * (top - 0.24) + out * deep / 4.0, Vector3(length, 0.32, deep / 2.0), ledge.darkened(0.12), turn)
-				if on_street:
-					details.box("stone", middle + Vector3.UP * (story * 0.97) + out * 0.06, Vector3(length, 0.20, 0.14), Color(0.72, 0.68, 0.60), turn)
-					var base: Array[Vector2] = [Vector2(0.0, length)]
-					if not shop.is_empty():
-						base = [Vector2(0.0, shop[0] * column), Vector2((shop[0] + shop[1]) * column, length)]
-					for part in base:
-						if part.y - part.x > 0.05:
-							details.box("stone", from + along * (part.x + part.y) / 2.0 + Vector3.UP * 0.32 + out * 0.03, Vector3(part.y - part.x, 0.40, 0.07), Color(0.60, 0.57, 0.52), turn)
-					if is_shop:
-						_add_awnings(details, from, along, out, turn, columns, column, story, building.seed, shop)
-					if length > longest_street:
-						longest_street = length
-						escape = [from, along, out, turn, columns, column]
-
-	if has_escape and longest_street > 4.5:
-		_add_fire_escape(details, escape, floors, story)
 
 	var roof: Array = building.roof
 	for i in range(0, roof.size(), 6):
@@ -380,7 +447,7 @@ func _add_building(building: Dictionary, number: int, walls: SurfaceTool, detail
 		var b := Vector3(roof[i + 2], height, roof[i + 3])
 		var c := Vector3(roof[i + 4], height, roof[i + 5])
 		for vertex: Vector3 in [a, b, c]:
-			details.add_vertex("roof", vertex, Vector3.UP, Color.WHITE)
+			roofs.add_vertex("roof", vertex, Vector3.UP, Color.WHITE)
 			solid.append(vertex)
 
 
@@ -408,74 +475,6 @@ func _add_wall(tool: SurfaceTool, solid: PackedVector3Array, start: Vector3, end
 		solid.append(corners[i])
 
 
-func _add_awnings(kit: MeshKit, from: Vector3, along: Vector3, out: Vector3, turn: Basis, columns: int, column: float, story: float, seed_value: float, shop: Array) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(seed_value * 1000.0) + columns
-	var cloth := Color.from_hsv(rng.randf(), 0.65, 0.36)
-	# Shops are two windows wide. Not every shop has its awning out.
-	var k := 0
-	while k < columns:
-		var wide := mini(2, columns - k)
-		var has_awning := rng.randf() < 0.6
-		var number := rng.randi()
-		if not shop.is_empty() and k < shop[0] + shop[1] and k + wide > shop[0]:
-			cloth = Color.from_hsv(rng.randf(), 0.65, 0.36) # A real shop is here already.
-			k += wide
-			continue
-		if has_awning:
-			var center := from + along * column * (k + wide / 2.0) + Vector3.UP * story * 0.76
-			var span := column * wide - 0.3
-			kit.box("cloth", center + out * 0.55 + Vector3.DOWN * 0.08, Vector3(span, 0.04, 1.15), cloth, turn * Basis(Vector3.RIGHT, 0.32))
-			kit.box("cloth", center + out * 1.09 + Vector3.DOWN * 0.36, Vector3(span, 0.22, 0.02), cloth.lightened(0.08), turn)
-		if column * wide > 2.4:
-			var name_sign := Label3D.new()
-			var names: Array = SHOPS[(roundi(seed_value * 255.0) * 5 + k / 2 * 3) % SHOPS.size()]
-			name_sign.text = names[number % names.size()]
-			name_sign.font_size = 72
-			name_sign.outline_size = 0
-			name_sign.pixel_size = minf(0.0052, (column * wide - 0.4) / (name_sign.text.length() * 50.0))
-			name_sign.modulate = Color(0.95, 0.90, 0.78)
-			name_sign.double_sided = false
-			name_sign.transform = Transform3D(turn, from + along * column * (k + wide / 2.0) + Vector3.UP * story * 0.845 + out * 0.02)
-			name_sign.visibility_range_end = 60.0
-			add_child(name_sign)
-		cloth = Color.from_hsv(rng.randf(), 0.65, 0.36)
-		k += wide
-
-
-## The iron stairs down the front of old apartment houses.
-func _add_fire_escape(kit: MeshKit, wall: Array, floors: int, story: float) -> void:
-	var from: Vector3 = wall[0]
-	var along: Vector3 = wall[1]
-	var out: Vector3 = wall[2]
-	var turn: Basis = wall[3]
-	var columns: int = wall[4]
-	var column: float = wall[5]
-	var iron := Color(0.09, 0.09, 0.10)
-	var span := minf(2.0, columns) * column - 0.3
-	var start := from + along * (column * maxi(0, (columns - 2) / 2) + 0.15 + span / 2.0)
-	for level in range(1, floors):
-		var deck := start + out * 0.55 + Vector3.UP * (story * level + 0.55)
-		for i in 7:
-			kit.box("painted_metal", deck + out * (i * 0.15 - 0.45), Vector3(span, 0.03, 0.05), iron, turn)
-		for y: float in [0.45, 0.9]:
-			kit.box("painted_metal", deck + out * 0.48 + Vector3.UP * y, Vector3(span, 0.03, 0.03), iron, turn)
-			for side: float in [-1.0, 1.0]:
-				kit.box("painted_metal", deck + along * side * span / 2.0 + Vector3.UP * y, Vector3(0.03, 0.03, 0.98), iron, turn)
-		var posts := maxi(4, floori(span / 0.28))
-		for i in posts + 1:
-			kit.box("painted_metal", deck + out * 0.48 + along * (float(i) / posts - 0.5) * span + Vector3.UP * 0.45, Vector3(0.018, 0.9, 0.018), iron, turn)
-		if level < floors - 1:
-			# A steep ladder-stair up to the next deck, on alternating sides.
-			var side := 1.0 if level % 2 else -1.0
-			var foot := deck + along * side * (span / 2.0 - 0.35) + out * 0.18
-			var top := deck - along * side * (span / 2.0 - 0.75) + out * 0.18 + Vector3.UP * story
-			for rail: float in [-0.22, 0.22]:
-				kit.bar("painted_metal", foot + out * rail, top + out * rail, 0.022, 0.022, 4, iron, false)
-			for i in 11:
-				kit.box("painted_metal", foot.lerp(top, (i + 0.5) / 11.0), Vector3(0.18, 0.02, 0.42), iron, turn)
-
-
 func _wall_material(texture: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/facade.gdshader")
@@ -496,7 +495,7 @@ func _build_arch() -> void:
 		var c := Vector3(points[i + 6], points[i + 7], points[i + 8])
 		var normal := (c - a).cross(b - a).normalized()
 		for vertex: Vector3 in [a, b, c]:
-			kit.add_vertex("stone", vertex, normal, Color(0.97, 0.95, 0.90))
+			kit.add_vertex("dry_stone", vertex, normal, Color(0.97, 0.95, 0.90))
 			solid.append(vertex)
 	add_child(kit.make_node("WashingtonArch"))
 	add_child(MeshKit.solid_body("WashingtonArchBody", solid))
@@ -513,17 +512,16 @@ func _build_fountain() -> void:
 
 func _build_trees() -> void:
 	const VARIANTS := 3
-	var bark := StandardMaterial3D.new()
-	bark.albedo_texture = load("res://assets/textures/bark_color.png")
-	bark.normal_enabled = true
-	bark.normal_texture = load("res://assets/textures/bark_normal.png")
-	bark.roughness = 0.95
+	var bark := ShaderMaterial.new()
+	bark.shader = load("res://shaders/bark.gdshader")
+	bark.set_shader_parameter("color_map", load("res://assets/textures/bark_color.png"))
+	bark.set_shader_parameter("normal_map", load("res://assets/textures/bark_normal.png"))
 	var leaves := ShaderMaterial.new()
 	leaves.shader = load("res://shaders/leaves.gdshader")
 	leaves.set_shader_parameter("leaf_map", load("res://assets/textures/leaves.png"))
 	var meshes: Array[ArrayMesh] = []
-	for variant in VARIANTS:
-		var mesh := StreetProps.tree(variant)
+	for number in VARIANTS * 2: # The second half is for trees far away.
+		var mesh := StreetProps.tree(number % VARIANTS, number >= VARIANTS)
 		mesh.surface_set_material(0, bark)
 		mesh.surface_set_material(1, leaves)
 		meshes.append(mesh)
@@ -533,62 +531,112 @@ func _build_trees() -> void:
 	body.name = "TreeTrunksBody"
 	add_child(body)
 
+	# Which houses are near each square of the map, so a tree only checks those.
+	_houses_in.clear()
+	for building: Dictionary in city.buildings:
+		var points: Array = building.rings[0].points
+		var area := Rect2(points[0], points[1], 0.0, 0.0)
+		for i in range(0, points.size(), 2):
+			area = area.expand(Vector2(points[i], points[i + 1]))
+		area = area.grow(CROWN_RADIUS * 1.9)
+		for x in range(floori(area.position.x / HOUSE_SQUARE), floori(area.end.x / HOUSE_SQUARE) + 1):
+			for z in range(floori(area.position.y / HOUSE_SQUARE), floori(area.end.y / HOUSE_SQUARE) + 1):
+				var square := Vector2i(x, z)
+				if not _houses_in.has(square):
+					_houses_in[square] = []
+				_houses_in[square].append(building)
+
 	# A fixed seed: every player must see the same trees.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1892
 	var trees: Array = city.trees
 	for i in range(0, trees.size(), 3):
+		var wall := _find_wall(Vector2(trees[i], trees[i + 1]))
+		if wall.z < TRUNK_ROOM:
+			# Too close to a house. Written back, so everything else knows it too.
+			trees[i] += wall.x * (TRUNK_ROOM - wall.z)
+			trees[i + 1] += wall.y * (TRUNK_ROOM - wall.z)
+			wall.z = TRUNK_ROOM
 		var base := Vector3(trees[i], CURB_HEIGHT, trees[i + 1])
 		var trunk_radius: float = trees[i + 2] / 200.0 # From centimeters across.
 		var tall := clampf(5.0 + trunk_radius * 28.0, 5.5, 17.0) * rng.randf_range(0.9, 1.1)
 		var scale_up := tall / 10.0
 		var wide := scale_up * rng.randf_range(0.9, 1.1)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, scale_up, wide))
+		var turn := rng.randf() * TAU
+		# Next to a house, a tree leans toward the light and its crown stays slim.
+		var too_wide := maxf(0.0, CROWN_RADIUS * wide - wall.z)
+		var lean := minf(too_wide / (CROWN_BOTTOM * scale_up), 0.22)
+		wide = minf(wide, (wall.z + lean * CROWN_BOTTOM * scale_up) / CROWN_RADIUS)
+		# In a corner or a narrow gap, leaning can bring the top close to another house.
+		var top := Vector2(trees[i] + wall.x * lean * tall, trees[i + 1] + wall.y * lean * tall)
+		wide = maxf(minf(wide, _find_wall(top).z / CROWN_RADIUS), 0.3 * scale_up)
+		var basis := Basis(Vector3.UP, turn).scaled(Vector3(wide, scale_up, wide))
+		basis.y += Vector3(wall.x, 0.0, wall.y) * lean * scale_up
 
 		var key := Vector3i(floori(base.x / CHUNK_SIZE), floori(base.z / CHUNK_SIZE), rng.randi() % VARIANTS)
 		if not groups.has(key):
 			groups[key] = [[] as Array[Transform3D], PackedColorArray()]
 		groups[key][0].append(Transform3D(basis, base))
+		tree_places.append([Transform3D(basis, base), key.z])
 		var warm := rng.randf()
 		groups[key][1].append(Color(0.92 + 0.28 * warm, 1.0, 0.85 + 0.15 * rng.randf()))
 
 		var shape := CylinderShape3D.new()
 		shape.radius = maxf(0.2 * wide, 0.1)
 		shape.height = 3.0
-		var collision := CollisionShape3D.new()
-		collision.shape = shape
-		collision.position = base + Vector3.UP * 1.5
-		body.add_child(collision)
+		_give_shape(body, shape, Transform3D(Basis.IDENTITY, base + Vector3.UP * 1.5))
 	for key: Vector3i in groups:
-		_add_many("Trees_%d_%d_%d" % [key.x, key.y, key.z], meshes[key.z], groups[key][0], groups[key][1])
+		var near := _add_many("Trees_%d_%d_%d" % [key.x, key.y, key.z], meshes[key.z], groups[key][0], groups[key][1])
+		near.visibility_range_end = CLOSE_TREES
+		var far := _add_many("FarTrees_%d_%d_%d" % [key.x, key.y, key.z], meshes[key.z + VARIANTS], groups[key][0], groups[key][1])
+		far.visibility_range_begin = CLOSE_TREES
+		far.visibility_range_end = 380.0
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The closest house to a tree: x and y point away from its wall, and z says how many
+## meters it is. Only looks as far as the crown of a big tree can reach.
+func _find_wall(spot: Vector2) -> Vector3:
+	var best := Vector3(0.0, 0.0, CROWN_RADIUS * 1.9)
+	for building: Dictionary in _houses_in.get(Vector2i((spot / HOUSE_SQUARE).floor()), []):
+		for ring: Dictionary in building.rings:
+			var points: Array = ring.points
+			for i in range(0, points.size() - 2, 2):
+				var on_wall := Geometry2D.get_closest_point_to_segment(spot, Vector2(points[i], points[i + 1]), Vector2(points[i + 2], points[i + 3]))
+				var away := spot - on_wall
+				if away.length() < best.z and away.length() > 0.001:
+					best = Vector3(away.x / away.length(), away.y / away.length(), away.length())
+	return best
 
 
 func _build_water_towers() -> void:
 	var kit := MeshKit.new()
 	var iron := Color(0.16, 0.16, 0.17)
-	kit.bar("wood", Vector3(0, 2.4, 0), Vector3(0, 5.6, 0), 1.6, 1.5, 18, Color(0.75, 0.70, 0.66))
+	kit.bar("slats", Vector3(0, 2.4, 0), Vector3(0, 5.6, 0), 1.6, 1.5, 18, Color(0.75, 0.70, 0.66))
 	for y: float in [2.7, 3.4, 4.2, 5.1]:
-		kit.bar("painted_metal", Vector3(0, y, 0), Vector3(0, y + 0.05, 0), 1.62, 1.61, 18, iron, false)
-	kit.bar("wood", Vector3(0, 5.6, 0), Vector3(0, 6.8, 0), 1.8, 0.02, 18, Color(0.45, 0.42, 0.40))
-	kit.block("painted_metal", Vector3(0, 2.25, 0), Vector3(3.0, 0.15, 3.0), iron)
+		kit.bar("iron", Vector3(0, y, 0), Vector3(0, y + 0.05, 0), 1.62, 1.61, 18, iron, false)
+	kit.bar("slats", Vector3(0, 5.6, 0), Vector3(0, 6.8, 0), 1.8, 0.02, 18, Color(0.45, 0.42, 0.40))
+	kit.block("iron", Vector3(0, 2.25, 0), Vector3(3.0, 0.15, 3.0), iron)
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
-			kit.block("painted_metal", Vector3(x, 0, z), Vector3(0.16, 2.3, 0.16), iron)
-		kit.bar("painted_metal", Vector3(x, 0.1, -1), Vector3(x, 2.2, 1), 0.03, 0.03, 4, iron)
-		kit.bar("painted_metal", Vector3(-1, 0.1, x), Vector3(1, 2.2, x), 0.03, 0.03, 4, iron)
-	var places: Array[Transform3D] = []
+			kit.block("iron", Vector3(x, 0, z), Vector3(0.16, 2.3, 0.16), iron)
+		kit.bar("iron", Vector3(x, 0.1, -1), Vector3(x, 2.2, 1), 0.03, 0.03, 4, iron)
+		kit.bar("iron", Vector3(-1, 0.1, x), Vector3(1, 2.2, x), 0.03, 0.03, 4, iron)
+	var groups := {}
 	var towers: Array = city.water_towers
 	for i in range(0, towers.size(), 3):
-		places.append(Transform3D(Basis.IDENTITY, Vector3(towers[i], towers[i + 2], towers[i + 1])))
-	_add_many("WaterTowers", kit.make_mesh(), places)
+		_put_in_group(groups, Transform3D(Basis.IDENTITY, Vector3(towers[i], towers[i + 2], towers[i + 1])), Color.WHITE, CHUNK_SIZE)
+	var mesh := kit.make_mesh()
+	for key: Vector2i in groups:
+		_add_many("WaterTowers_%d_%d" % [key.x, key.y], mesh, groups[key][0]).visibility_range_end = 420.0
 
 
 func _build_street_things() -> void:
-	_scatter("Lamps", StreetProps.lamp(), city.lamps, CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 200.0)
-	_scatter("ParkLamps", StreetProps.park_lamp(), _find_lamp_spots(), CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 160.0)
-	_scatter("Hydrants", StreetProps.hydrant(), city.hydrants, CURB_HEIGHT, Vector3(0.3, 0.9, 0.3), 70.0)
-	_scatter("Bins", StreetProps.bin(), city.bins, CURB_HEIGHT, Vector3(0.6, 0.9, 0.6), 80.0)
-	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0)
+	_scatter("Lamps", StreetProps.lamp(), city.lamps, CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 200.0, "lamp")
+	_scatter("ParkLamps", StreetProps.park_lamp(), _find_lamp_spots(), CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 160.0, "park_lamp")
+	_scatter("Hydrants", StreetProps.hydrant(), city.hydrants, CURB_HEIGHT, Vector3(0.3, 0.9, 0.3), 70.0, "hydrant")
+	_scatter("Bins", StreetProps.bin(), city.bins, CURB_HEIGHT, Vector3(0.6, 0.9, 0.6), 80.0, "bin")
+	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0, "bench")
 
 	_scatter("BikeRacks", BikeStands.make_rack(), city.bike_racks, CURB_HEIGHT, Vector3.ZERO, 80.0)
 	_build_cars()
@@ -635,21 +683,37 @@ func _build_cars() -> void:
 
 
 ## Places one mesh at every [x, z, direction] in a list, with a solid box around it.
-func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float) -> void:
+## "breaks" is its name in breakables.gd, if it can break.
+func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float, breaks := "") -> void:
 	var groups := {}
+	var standing := {}         ## The same squares: [where each one stands, its number].
 	var shapes: Array[Transform3D] = []
 	for i in range(0, spots.size(), 3):
 		var place := Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], height, spots[i + 1]))
 		_put_in_group(groups, place, Color.WHITE)
+		standing.get_or_add(Vector2i(floori(place.origin.x / SMALL_CHUNK), floori(place.origin.z / SMALL_CHUNK)), []).append([place, shapes.size()])
 		shapes.append(place.translated_local(Vector3.UP * size.y / 2.0))
+	var drawn := {}
 	for key: Vector2i in groups:
-		_add_many("%s_%d_%d" % [node_name, key.x, key.y], mesh, groups[key][0]).visibility_range_end = visible_to
-	if size != Vector3.ZERO:
-		_add_boxes(node_name + "Body", size, shapes)
+		drawn[key] = _add_many("%s_%d_%d" % [node_name, key.x, key.y], mesh, groups[key][0])
+		drawn[key].visibility_range_end = visible_to
+	if size == Vector3.ZERO:
+		return
+	var body := _add_boxes(node_name + "Body", size, shapes)
+	if breaks == "" or breakables == null:
+		return
+	for key: Vector2i in standing:
+		var many: MultiMesh = drawn[key].multimesh
+		for i in standing[key].size():
+			var shown := many.get_instance_transform(i)
+			var number: int = standing[key][i][1]
+			breakables.add(breaks, mesh, standing[key][i][0], size, func(is_broken: bool) -> void:
+				many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), shown.origin) if is_broken else shown)
+				body.shape_owner_set_disabled.call_deferred(number, is_broken))
 
 
-func _put_in_group(groups: Dictionary, place: Transform3D, color: Color) -> void:
-	var key := Vector2i(floori(place.origin.x / SMALL_CHUNK), floori(place.origin.z / SMALL_CHUNK))
+func _put_in_group(groups: Dictionary, place: Transform3D, color: Color, size := SMALL_CHUNK) -> void:
+	var key := Vector2i(floori(place.origin.x / size), floori(place.origin.z / size))
 	if not groups.has(key):
 		groups[key] = [[] as Array[Transform3D], PackedColorArray()]
 	groups[key][0].append(place)
@@ -719,21 +783,33 @@ func _add_shape(node_name: String, shape: Shape3D) -> void:
 
 
 ## One body with many boxes of the same size.
-func _add_boxes(node_name: String, size: Vector3, places: Array[Transform3D]) -> void:
+func _add_boxes(node_name: String, size: Vector3, places: Array[Transform3D]) -> StaticBody3D:
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var body := StaticBody3D.new()
 	body.name = node_name
 	for place in places:
-		var collision := CollisionShape3D.new()
-		collision.shape = shape
-		collision.transform = place
-		body.add_child(collision)
+		_give_shape(body, shape, place)
 	add_child(body)
+	return body
+
+
+## A CollisionShape3D would be a whole node for every lamp post. This is the same
+## thing without the node, which adds up on a phone.
+func _give_shape(body: StaticBody3D, shape: Shape3D, place: Transform3D) -> void:
+	var number := body.create_shape_owner(body)
+	body.shape_owner_set_transform(number, place)
+	body.shape_owner_add_shape(number, shape)
 
 
 ## Draws one mesh in many places at once, which is far faster than many nodes.
 func _add_many(node_name: String, mesh: Mesh, places: Array[Transform3D], colors := PackedColorArray()) -> MultiMeshInstance3D:
+	var instance := make_many(node_name, mesh, places, colors)
+	add_child(instance)
+	return instance
+
+
+static func make_many(node_name: String, mesh: Mesh, places: Array[Transform3D], colors := PackedColorArray()) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = not colors.is_empty()
@@ -754,7 +830,6 @@ func _add_many(node_name: String, mesh: Mesh, places: Array[Transform3D], colors
 	instance.name = node_name
 	instance.multimesh = many
 	instance.position = middle
-	add_child(instance)
 	return instance
 
 

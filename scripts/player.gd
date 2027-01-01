@@ -85,6 +85,9 @@ func _ready() -> void:
 
 ## Runs 60 times a second. "delta" is the time since the last run, in seconds.
 func _physics_process(delta: float) -> void:
+	# A scene in the street can end and take its chair along while you sit on it.
+	if _shape.disabled and not is_instance_valid(station) and vehicle == null and _frames_to_solid == 0:
+		leave_station(global_position + Vector3.UP * 0.05, _model.rotation.y)
 	if vehicle or station:
 		return # The vehicle or the machine moves us.
 	if _frames_to_solid > 0:
@@ -202,7 +205,7 @@ func _push_things(speed: float) -> void:
 
 ## Running is louder than walking.
 func _play_step(extra := 0.0) -> void:
-	var surface := "step_water" if in_water else "step_wood" if is_indoors else "step_pavement"
+	var surface := "step_water" if in_water else "step_wood" if is_indoors else "step_snow" if Seasons.get_cover(self) > 0.4 else "step_pavement"
 	var loudness := lerpf(-17.0, -10.0, clampf(get_ground_speed() / run_speed, 0.0, 1.0))
 	Sounds.play(surface, self, global_position, loudness + extra, 20.0)
 

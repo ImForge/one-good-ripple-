@@ -121,6 +121,9 @@ func _test_player() -> void:
 	for attempt in 40:
 		var cars := _traffic.cars.filter(func(car: TrafficCar) -> bool:
 			return not car.is_turning and car.speed > 6.0 and car.lane.length - car.along > 35.0 and car.global_position.distance_to(_player.global_position) < 150.0)
+		# Not right in front of another car, because that one would push you away.
+		cars = cars.filter(func(car: TrafficCar) -> bool:
+			return not _traffic.cars.any(func(other: TrafficCar) -> bool: return other != car and other.global_position.distance_to(car._get_point(22.0)) < 15.0))
 		if cars.is_empty():
 			await _wait(1.0)
 			continue

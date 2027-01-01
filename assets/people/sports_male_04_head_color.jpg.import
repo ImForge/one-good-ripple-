@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf5wyww5r8w0a"
 path.s3tc="res://.godot/imported/sports_male_04_head_color.jpg-2bc391381e6df0dce31b248dae1d0ef7.s3tc.ctex"
+path.etc2="res://.godot/imported/sports_male_04_head_color.jpg-2bc391381e6df0dce31b248dae1d0ef7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/sports_male_04_head_color.jpg"
-dest_files=["res://.godot/imported/sports_male_04_head_color.jpg-2bc391381e6df0dce31b248dae1d0ef7.s3tc.ctex"]
+dest_files=["res://.godot/imported/sports_male_04_head_color.jpg-2bc391381e6df0dce31b248dae1d0ef7.s3tc.ctex", "res://.godot/imported/sports_male_04_head_color.jpg-2bc391381e6df0dce31b248dae1d0ef7.etc2.ctex"]
 
 [params]
 

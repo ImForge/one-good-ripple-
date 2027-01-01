@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bn7l0x6mt4iwu"
 path.s3tc="res://.godot/imported/business_male_05_head_normal.jpg-57394abe41bb844cea366f04aec1a136.s3tc.ctex"
+path.etc2="res://.godot/imported/business_male_05_head_normal.jpg-57394abe41bb844cea366f04aec1a136.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/business_male_05_head_normal.jpg"
-dest_files=["res://.godot/imported/business_male_05_head_normal.jpg-57394abe41bb844cea366f04aec1a136.s3tc.ctex"]
+dest_files=["res://.godot/imported/business_male_05_head_normal.jpg-57394abe41bb844cea366f04aec1a136.s3tc.ctex", "res://.godot/imported/business_male_05_head_normal.jpg-57394abe41bb844cea366f04aec1a136.etc2.ctex"]
 
 [params]
 

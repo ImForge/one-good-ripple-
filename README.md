@@ -1,7 +1,7 @@
 # One Good Ripple
 
-**Milestone 4: a neighborhood you can really use.** 500 by 500 meters of Greenwich
-Village, New York, built from the city's own map data. Drive any car, shop with real
+**Milestone 4: a neighborhood you can really use.** 1.2 by 1.2 kilometers of
+Greenwich Village, New York, built from the city's own map data. Drive any car, shop with real
 money, talk to neighbors who remember you, play basketball, get caught in the rain, and
 leave the place a little better than you found it. See [ROADMAP.md](ROADMAP.md) for
 what is done, what is only partly done, and what comes next.
@@ -25,7 +25,7 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Action | Key |
 | --- | --- |
 | Walk, run, jump, crouch | W A S D, hold Shift, Space, C |
-| Use what the screen says: doors, people, shelves, cars, seats | E |
+| Use what the screen says: doors, curtains, people, shelves, cars, seats | E |
 | Choose an answer | 1, 2, 3 and so on |
 | Phone, next chat | P, Tab |
 | Your pockets: eat, drink, give, see what you carry | I |
@@ -61,31 +61,81 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Frames per second | F3 |
 | Graphics: low, medium, high | F4 |
 | Next weather | F6 |
+| Next season | F7 |
 | Sound on or off | M |
 | Free the mouse | Esc, then click the window to go back |
+
+## On a phone
+
+The same game runs on a phone, held sideways. The keys become buttons:
+
+- **Left thumb:** a stick appears wherever you touch. Push it all the way to run. In a car
+  it only steers, and the gas and the brake are on the right.
+- **Right thumb:** drag to look around, and tap the round buttons.
+- **The yellow button** in the middle is E. It always says what it will do.
+- Questions, shops and texts are answered by tapping them. **Menu** has the view, the
+  weather, the sound, the graphics, the help and the frames per second.
+
+**Try it on the computer first.** In Godot, open **Debug > Customize Run Instances**, write
+`-- --phone` into **Main Run Args** and press F5. The mouse is now one finger.
+
+**Put it on an Android phone.**
+
+1. In Godot, open **Editor > Manage Export Templates** and download them (once).
+2. Install [Android Studio](https://developer.android.com/studio). Godot needs the Android
+   SDK that comes with it. Then open **Editor > Editor Settings > Export > Android** and
+   choose the folders of the **Java SDK** and the **Android SDK**.
+3. Open **Project > Export**, pick **Android** and click **Export Project**. The settings are
+   already in `export_presets.cfg`.
+4. Copy the `.apk` file to the phone and open it. Android asks once whether you allow it.
+
+An iPhone needs a Mac with Xcode and an Apple account. The controls are the same there, but
+there is no iPhone export setting yet.
+
+If the phone gets slow, the 3D picture becomes a little less sharp by itself.
 
 ## What to try
 
 1. You start in the park, facing the Arch. Walk through it and up Fifth Avenue.
 2. Find a door with a **dark green canopy, a house number and two small lamps**.
-   Those are the 20 buildings you can enter. Press **E** to open the door.
+   Those are the 130 buildings you can enter. Press **E** to open the door.
 3. Climb the stairs. Every floor has an apartment with a living room, kitchen,
    bathroom and one or two bedrooms. The fridge opens too.
-4. Keep climbing until you reach the roof door.
+4. Or take the **lift**. Press **E** at the call button, step in, and press **E** to turn to
+   the buttons. Aim at a floor and press **E**, or type its number. **R** (or **0**) is the
+   roof. On a phone the buttons are a list you can tap. 15 of the buildings are **towers**
+   with a front desk, offices, a canteen and flats.
 5. Press **V** in small rooms. First-person view is easier there.
 6. Wait for your **phone** to buzz and press **P**. If Coach Rick writes, ask him for the
    way to the gym. If Maya writes, well, that is up to you.
 7. At the gym, look for the **RIPPLE GYM** sign. Go in, open the first door on the
    right, and stand in front of the mirror.
-8. Walk into one of the 20 shops with a real door, take something off a shelf with **E**, and pay
+8. Walk into one of the 64 shops with a real door, take something off a shelf with **E**, and pay
    the cashier. Then find out what happens if you don't.
 9. Borrow a car, press **V**, and drive to a gas station.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
-11. Look for two people arguing. You have a few seconds to calm them down.
-12. Press **F6** until it rains.
-13. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
-14. Press **F3** and run across the map. Aim for about 60. If it is lower, press
+11. Two small quests: if someone's pages fly off in the wind, run after them. If Rosa
+   whispers about a birthday, help her. They also text you.
+12. Look for two people arguing. You have a few seconds to calm them down.
+13. Look for people you can join: a cup game, a chess table, a portrait painter, a guitarist,
+    a frisbee in the park, a stoop sale, or neighbors picking up litter.
+14. Press **F6** until it rains, and **F7** until it is winter. Then look for people building
+   a snowman on the grass, and help them with **E**.
+15. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
+16. Go sightseeing. The **clock tower** of the old Jefferson Market courthouse is north-west
+   of the park, and its clocks are right. **Washington on his horse** stands in Union Square,
+   far to the north-east. On Astor Place, east of the park, **push the big black cube**.
+17. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
+
+**Break things, look closely:** hydrants, lamps, benches, mailboxes and shop windows break when you
+drive into them, punch them or throw something. Lawns have deep snow in winter that keeps your tracks, and
+there is a blizzard. [scripts/craft/README.md](scripts/craft/README.md) explains the eleven
+graphics techniques behind it, with a tour that takes five minutes.
+
+**Ripple Pass:** use the wooden signpost near the start to visit a snowy mountain road with
+an old bridge and a steam train. [scripts/mountain/README.md](scripts/mountain/README.md)
+explains what to do there and how its eleven graphics techniques work.
 
 The test level from milestone 1 is still here: open `scenes/test_level.tscn` and
 press **F6** (on a Mac, **Cmd + R**).
@@ -99,8 +149,9 @@ is a saved tree of nodes. A **script** adds behavior to a node.
 city.tscn                  the game
 ├── WorldEnvironment, Sun  sky, haze and light
 ├── Graphics               the F4 quality setting
+├── LightLoad              makes the city lighter on a phone
 ├── Neighborhood           builds the whole city when the game starts
-├── Interiors              loads the inside of buildings near you
+├── Interiors              loads the floors around you in buildings near you
 ├── Player                 an instance of player.tscn
 │   ├── CollisionShape3D   the invisible capsule that bumps into things
 │   ├── Model              the visible body
@@ -112,7 +163,8 @@ city.tscn                  the game
 ├── Crowd                  the neighbors around you
 ├── StreetLife             scenes and quests on the street
 ├── Traffic                moving cars and traffic lights
-└── DayTime                the sun, the lamps and the clock
+├── DayTime                the sun, the lamps and the clock
+└── TouchControls          the stick and the buttons on a phone
 ```
 
 | Script | Its one job |
@@ -121,6 +173,9 @@ city.tscn                  the game
 | `scripts/camera_rig.gd` | Follows the player and avoids walls |
 | `scripts/character_model.gd` | Plays the walking, running and jumping animations |
 | `scripts/graphics.gd` | The three graphics levels |
+| `scripts/mobile/handheld.gd` | Knows whether this is a phone |
+| `scripts/mobile/touch_controls.gd` | Turns fingers into the same keys a keyboard has |
+| `scripts/mobile/light_load.gd` | Keeps a phone fast |
 | `scripts/hud.gd` | The help text, the "E Open door" prompt and the F3 counter |
 | `scripts/interaction/interactable.gd` | The base for anything you can use with E |
 | `scripts/interaction/door.gd` | A door that swings open |
@@ -132,7 +187,9 @@ city.tscn                  the game
 | `scripts/gym/mirror.gd` | The real mirror |
 | `scripts/vehicles/traffic.gd` | Lanes, crossings and traffic lights |
 | `scripts/city/day_time.gd` | The time of day |
-| `scripts/weather/weather.gd` | Sun, clouds, rain, storms and fog |
+| `scripts/weather/weather.gd` | Sun, clouds, rain, storms, fog and falling snow |
+| `scripts/weather/seasons.gd` | The four seasons, and how much snow lies on the ground |
+| `scripts/weather/snow_heaps.gd` | Snow piled up in corners, along walls and next to the road |
 | `scripts/shops/goods.gd` | Everything you can buy and every kind of shop |
 | `scripts/people/small_talk.gd` | Names, jobs and everything people say |
 | `scripts/people/conversation.gd` | What you can answer, and what they think of you |
@@ -140,10 +197,24 @@ city.tscn                  the game
 | `scripts/court/hoop_game.gd` | The rules of a basketball game. `baller.gd` is one player |
 | `scripts/preloader.gd` | Reads files in the background, so the picture never stops |
 | `scripts/city/city_builder.gd` | Turns `city/city.json` into a 3D city |
+| `scripts/city/facade_details.gd` | Cornices, signs and fire escapes, only for the blocks around you |
+| `scripts/city/landmark.gd`, `spinning_cube.gd` | The clock tower, the rider and the cube |
+| `scripts/city/backdrop.gd` | The buildings past the edge of the map |
+| `scripts/city/nearby.gd` | Finds what is close to you without checking the whole map |
 | `scripts/city/street_props.gd` | Shapes of lamps, benches, cars, trees |
+| `scripts/city/street_details.gd` | Lane lines, manholes, tree beds, mailboxes, trash, litter and grass |
+| `scripts/city/house_details.gd` | Air conditioners, flower boxes, shop signs, flags, graffiti, rooftop machines |
+| `scripts/city/detail_shapes.gd` | The shapes of all those small things |
+| `scripts/city/detail_batch.gd` | Joins thousands of small things into a few fast meshes |
+| `scripts/city/detail_stream.gd` | Builds them only around you, and removes them again |
+| `scripts/city/ground_map.gd` | Answers "is this spot road, sidewalk or grass?" |
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
 | `scripts/city/interior_builder.gd` | Its floors, walls, stairs and rooms |
+| `scripts/city/open_houses.gd` | Picks which other buildings get a real inside |
+| `scripts/towers/tower_building.gd` | A tower. `tower_interior.gd` furnishes it, `office_crew.gd` are the people in it |
+| `scripts/lifts/lift.gd` | A lift. `lift_landing.gd` are the doors on each floor, `lift_panel.gd` the buttons |
 | `scripts/city/furniture.gd` | Shapes of the furniture |
+| `scripts/city/curtains.gd` | Curtains for any window. `shaders/curtain.gdshader` makes them sway |
 | `scripts/city/interiors.gd` | Loads insides when you come close, removes them when you leave |
 | `scripts/city/mesh_kit.gd` | Joins many small shapes into one fast one |
 | `scripts/city/surfaces.gd` | Every material, by name |
@@ -188,20 +259,28 @@ keyboard alone while they run.
 
 | Test | What it checks | Time in the editor |
 | --- | --- | --- |
+| `tests/craft_test.tscn` | The eleven graphics techniques in the city: bolts, snow tracks, smoke, breaking and repairing | |
+| `tests/mountain_test.tscn` | Ripple Pass: driving, the breaking bridge, the train, the trip there and back | |
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
-| `tests/city_test.tscn` | Every roof and wall, and running across the map | About 5 minutes |
-| `tests/interior_test.tscn` | Every door, room and staircase in all 20 buildings, up to the roof | About 15 minutes |
+| `tests/city_test.tscn` | Every roof and wall, running across the map, and the landmarks | About 5 minutes |
+| `tests/interior_test.tscn` | Every door, room and staircase in a sample of 30 buildings, up to the roof. Add `-- 0 130` for all of them | About 20 minutes |
+| `tests/lift_test.tscn` | Every lift: calling it, riding, the buttons, the doors. Takes numbers too | |
+| `tests/detail_test.tscn` | Nothing small stands in the way, and no tree grows into a house | |
+| `tests/curtain_test.tscn` | Curtains in every window, and opening and closing them | Under a minute |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |
-| `tests/gym_test.tscn` | Every machine in all three gyms | |
+| `tests/gym_test.tscn` | Every machine in all six gyms | |
 | `tests/phone_test.tscn` | Every answer to every text, benches and the quests | |
+| `tests/quest_test.tscn` | The lost poem and the surprise party, from start to end | |
 | `tests/day_test.tscn` | The clock, the sun and the lamps | |
+| `tests/season_test.tscn` | The whole year: leaves, snow, snowmen and the thaw | |
 | `tests/traffic_test.tscn` | Crashes, jams, red lights, and cars that pass by you | |
 | `tests/shop_test.tscn` | Every shop, buying, selling, stealing, gas | |
 | `tests/talk_test.tscn` | Conversations, moods, favors | |
 | `tests/fight_test.tscn` | Punching, kicking, grabbing, throwing | |
-| `tests/court_test.tscn` | Games on both courts | |
+| `tests/court_test.tscn` | Games on every court | |
+| `tests/touch_test.tscn` | The phone version, played with pretend fingers | |
 
 ## Credits
 
@@ -209,4 +288,8 @@ keyboard alone while they run.
 - The people and their movements: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
   MIT License. See `assets/people/LICENSE.txt`.
 - Sounds and voices were generated with ElevenLabs. See `tools/sounds`.
+- The textures were made for this game by `tools/make_textures.py`, and the signs, posters
+  and graffiti by `tools/make_decals.py`. Every name on them is made up.
+- Sounds and voices were generated with ElevenLabs. See `tools/sounds`. The guitar is pure
+  math: `tools/sounds/make_guitar.py`.
 - The textures were made for this game by `tools/make_textures.py`.

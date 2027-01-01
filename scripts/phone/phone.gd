@@ -131,6 +131,9 @@ func answer(number: int) -> void:
 				life.promise("your_date")
 		"gym":
 			_show_way_to_gym()
+		"lost_pages", "surprise_party":
+			if life:
+				life.promise(reply.start)
 	_show(chat)
 
 

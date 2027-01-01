@@ -553,4 +553,4 @@ func _speak(line: Dictionary) -> float:
 
 func _play_step() -> void:
 	if state == State.WALKING and position.distance_to(_crowd.player.global_position) < STEP_DISTANCE:
-		Sounds.play("step_pavement", self, global_position, -19.0, STEP_DISTANCE + 3.0)
+		Sounds.play("step_snow" if Seasons.get_cover(self) > 0.4 else "step_pavement", self, global_position, -19.0, STEP_DISTANCE + 3.0)

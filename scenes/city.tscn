@@ -22,7 +22,13 @@
 [ext_resource type="Script" path="res://scripts/shops/finds.gd" id="17"]
 
 [ext_resource type="Script" path="res://scripts/weather/weather.gd" id="18"]
+[ext_resource type="Script" path="res://scripts/weather/seasons.gd" id="seasons"]
 [ext_resource type="Script" path="res://scripts/preloader.gd" id="19"]
+[ext_resource type="Script" path="res://scripts/mountain/mountain_stop.gd" id="mountain_stop"]
+
+[ext_resource type="Script" path="res://scripts/mobile/light_load.gd" id="light_load"]
+[ext_resource type="Script" path="res://scripts/mobile/touch_controls.gd" id="touch_controls"]
+[ext_resource type="Script" path="res://scripts/craft/craft.gd" id="20"]
 
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
@@ -76,6 +82,9 @@ script = ExtResource("5")
 world = NodePath("../WorldEnvironment")
 sun = NodePath("../Sun")
 
+[node name="LightLoad" type="Node" parent="."]
+script = ExtResource("light_load")
+
 [node name="Neighborhood" type="Node3D" parent="."]
 script = ExtResource("1")
 
@@ -94,6 +103,11 @@ script = ExtResource("8")
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector3(-3.3, 0.12, -17.2)
 start_direction = 32.5
+
+[node name="MountainStop" type="Node3D" parent="."]
+position = Vector3(-7.6, 0, -21.8)
+rotation = Vector3(0, 0.35, 0)
+script = ExtResource("mountain_stop")
 
 [node name="StreetSounds" type="Node3D" parent="."]
 script = ExtResource("10")
@@ -118,6 +132,12 @@ script = ExtResource("15")
 [node name="Weather" type="Node3D" parent="."]
 script = ExtResource("18")
 
+[node name="Seasons" type="Node3D" parent="."]
+script = ExtResource("seasons")
+
+[node name="Craft" type="Node3D" parent="."]
+script = ExtResource("20")
+
 [node name="Traffic" type="Node3D" parent="."]
 script = ExtResource("16")
 
@@ -126,3 +146,6 @@ script = ExtResource("17")
 
 [node name="Preloader" type="Node" parent="."]
 script = ExtResource("19")
+
+[node name="TouchControls" type="CanvasLayer" parent="."]
+script = ExtResource("touch_controls")

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/rooms.gdshaderinc"
+#include "res://shaders/facade_wear.gdshaderinc"
 // Draws the walls of buildings: brick or stone, windows with rooms behind them,
 // front doors and shopfronts.
 //
@@ -59,6 +60,8 @@ void fragment() {
 	vec3 wall = surface.rgb * tint * 2.3 * mix(0.80, 1.12, smoothstep(0.3, 0.7, grime));
 	wall *= mix(0.72, 1.0, smoothstep(0.0, 1.6, height));
 
+	wall = facade_wear(wall, vec2(wall_uv.x, -wall_uv.y) * meters, p, floors - UV.y, seed, UV2.y > 0.0 && UV.y < floors);
+
 	vec3 color = wall;
 	float rough = surface.a;
 	float glassy = 0.0;
@@ -102,10 +105,10 @@ void fragment() {
 			vec3 look = normalize(world_position - CAMERA_POSITION_WORLD);
 			vec3 sight = vec3(dot(look, right), look.y, -dot(look, world_normal));
 			vec2 room = vec2(column_width, story_height);
-			// Two windows make one shop. city_builder.gd does the same sum for the signs.
+			// Two windows make one shop. facade_details.gd does the same sum for the signs.
 			int kind = (int(round(COLOR.a * 255.0)) * 5 + int(floor(UV.x)) / 2 * 3) % 7;
 			inside = shop ? shop_color(p * room, room, sight, id, kind) : room_color(p * room, room, sight, id);
-			vec4 cloth = curtains(pane, id);
+			vec4 cloth = curtains(pane, id, TIME);
 			if (!shop) {
 				inside = mix(inside, cloth.rgb * 0.8, cloth.a);
 			} else {

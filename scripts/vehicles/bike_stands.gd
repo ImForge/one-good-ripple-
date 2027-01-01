@@ -8,11 +8,14 @@ const PAINTS: Array[Color] = [
 ]
 const RACK_SIZE := 3
 const SHOW_DISTANCE := 90.0
+const HIDE_DISTANCE := 130.0
 
 var bikes: Array[Bike] = []
 
 var _waiting: Array[Dictionary] = [] ## Bikes nobody is near enough to see.
 var _wait := 0.0
+var _spot_of := {}             ## bike: where it came from.
+var _check := 0
 
 
 func _init(motorcycles: Array, racks: Array) -> void:
@@ -53,6 +56,7 @@ func _physics_process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player == null:
 		return
+	_put_back(player.global_position)
 	for spot in _waiting:
 		if (spot.place as Transform3D).origin.distance_to(player.global_position) < SHOW_DISTANCE:
 			_waiting.erase(spot)
@@ -61,4 +65,26 @@ func _physics_process(delta: float) -> void:
 			bike.transform = spot.place
 			add_child(bike)
 			bikes.append(bike)
+			_spot_of[bike] = spot
 			return
+
+
+## Looks at one bike each time. If it is far behind you and nobody has touched it, it
+## goes back on the list, so a long walk doesn't leave a thousand bikes behind.
+func _put_back(here: Vector3) -> void:
+	if bikes.is_empty():
+		return
+	_check = (_check + 1) % bikes.size()
+	var bike: Variant = bikes[_check] # Untyped, because it may be gone already.
+	if not is_instance_valid(bike):
+		bikes.remove_at(_check)
+		_spot_of.erase(bike)
+		return
+	var spot: Dictionary = _spot_of[bike]
+	var home: Vector3 = (spot.place as Transform3D).origin
+	if bike.driver or bike.global_position.distance_to(here) < HIDE_DISTANCE or bike.global_position.distance_to(home) > 1.0:
+		return
+	bikes.remove_at(_check)
+	_spot_of.erase(bike)
+	_waiting.append(spot)
+	bike.queue_free()

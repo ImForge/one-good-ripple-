@@ -24,7 +24,7 @@ func _ready() -> void:
 		if home.has_gym:
 			number += 1
 			await _test_gym(home, number)
-	_check("there are three gyms", number == 3, number)
+	_check("there are six gyms", number == 6, number)
 	await _test_fading()
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

@@ -62,6 +62,14 @@ static func television(kit: MeshKit) -> void:
 	kit.collide = true
 
 
+## For where there is no room for a cupboard below it.
+static func wall_television(kit: MeshKit) -> void:
+	kit.collide = false
+	kit.box("plain", Vector3(0, 1.38, 0.03), Vector3(1.10, 0.64, 0.04), DARK)
+	kit.box("car_glass", Vector3(0, 1.38, 0.052), Vector3(1.06, 0.60, 0.004))
+	kit.collide = true
+
+
 static func bookshelf(kit: MeshKit, rng: RandomNumberGenerator) -> void:
 	for x: float in [-0.46, 0.46]:
 		kit.block("wood", Vector3(x, 0, 0.15), Vector3(0.03, 1.9, 0.30))
@@ -102,7 +110,7 @@ static func kitchen(kit: MeshKit, length: float) -> void:
 		return
 	var cupboard := Color(0.80, 0.83, 0.80)
 	kit.block("plain", Vector3(0, 0.08, 0.29), Vector3(length, 0.80, 0.58), cupboard)
-	kit.box("stone", Vector3(0, 0.90, 0.31), Vector3(length, 0.04, 0.64), Color(0.35, 0.35, 0.36))
+	kit.box("dry_stone", Vector3(0, 0.90, 0.31), Vector3(length, 0.04, 0.64), Color(0.35, 0.35, 0.36))
 	kit.box("plain", Vector3(0, 1.75, 0.17), Vector3(length, 0.65, 0.34), cupboard)
 	kit.collide = false
 	kit.box("tile", Vector3(0, 1.17, 0.008), Vector3(length, 0.50, 0.012), Color(0.95, 0.95, 0.95))

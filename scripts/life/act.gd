@@ -15,8 +15,12 @@ var actors: Array[Person] = []
 var age := 0.0
 ## Quests set this once you have said yes: they wait, even if you go far away.
 var must_stay := false
+## Someone texted you to come here, so the way to it shows from the start.
+var is_expected := false
 ## Longer than this and it is over, as soon as nobody is looking.
 var duration := 240.0
+## Nobody does this in the rain, so it ends when the rain starts.
+var needs_dry := false
 
 var _beat := 0
 var _next_beat := 1.0
@@ -55,7 +59,7 @@ func get_goal() -> Dictionary:
 
 ## True once it is over early, like a quest that is done.
 func is_over() -> bool:
-	return age > duration
+	return not must_stay and (age > duration or (needs_dry and Weather.get_rain(self) > 0.3))
 
 
 ## Where the scene is now. Some scenes walk around.
@@ -81,6 +85,33 @@ func cast_sitting(file: String, where: Vector3, facing: Vector3, moves: Array) -
 	person.get_model().start_anywhere(moves.pick_random())
 	actors.append(person)
 	return person
+
+
+## Still here and not busy with something else, like being shoved or talking to you.
+func is_ready(person: Person) -> bool:
+	return is_instance_valid(person) and person.state in [Person.State.STANDING, Person.State.SITTING]
+
+
+## Something good you can do only once in this scene.
+func make_ripple_once(why: String) -> void:
+	if not has_meta("helped"):
+		set_meta("helped", true)
+		life.make_ripple(why)
+
+
+## Words on a sign, readable from the -Z side.
+func add_sign(words: String, where: Vector3, size: float, color: Color, tilt := 0.0) -> Label3D:
+	var text := Label3D.new()
+	text.text = words
+	text.font_size = 48
+	text.outline_size = 0
+	text.pixel_size = size / 48.0
+	text.modulate = color
+	text.position = where
+	text.rotation = Vector3(-tilt, PI, 0.0)
+	text.visibility_range_end = 30.0
+	add_child(text)
+	return text
 
 
 ## Asks people who happen to walk by to come and watch, in a half circle.
@@ -132,6 +163,20 @@ func add_music(what: String, where: Vector3, volume: float, reach: float) -> Aud
 	add_child(speaker)
 	speaker.play()
 	return speaker
+
+
+## A place on the sidewalk this far from a point. Unlike StreetLife.find_spot, which
+## tries the whole city, it also finds places very close by.
+func find_place(from: Vector3, closest: float, farthest: float) -> Vector3:
+	var best := life.get_sidewalk(from)
+	for attempt in 24:
+		var spot := from + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(closest, farthest)
+		if life.is_walkable(spot):
+			return life.get_sidewalk(spot)
+		var near := life.get_sidewalk(spot)
+		if near.distance_to(from) > best.distance_to(from) and near.distance_to(from) < farthest:
+			best = near
+	return best
 
 
 ## The flash and click of someone taking a photo.

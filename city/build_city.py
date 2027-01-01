@@ -18,6 +18,7 @@ from pathlib import Path
 
 import shapely
 import shapely.affinity
+import shapely.ops
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -47,7 +48,27 @@ PLACES = [
     ("gas", -16.9, -205.0, -120.8, 24.0, 17.0),
     ("court", 50.7, -131.9, 151.8, 19.0, 17.0),
     ("court", -59.5, -185.8, -120.1, 17.0, 15.0),
+    # The bigger map. The last two stand where the real West 4th Street Courts are.
+    ("gas", 368.0, 416.8, 56.0, 28.0, 21.0),
+    ("gas", 205.5, -546.8, 60.5, 28.0, 21.0),
+    ("gas", -244.5, -499.6, 22.5, 28.0, 21.0),
+    ("gas", -93.0, 489.3, 56.0, 28.0, 21.0),
+    ("court", 425.4, 363.5, 57.0, 19.0, 17.0),
+    ("court", 188.9, -381.2, 150.5, 17.0, 15.0),
+    ("court", -317.2, -41.8, -27.3, 19.0, 17.0),
+    ("court", -306.2, -63.1, -27.3, 19.0, 17.0),
 ]
+PAVED_PARKS = {"West 4th Street Courts", "William F. Passannante Ballfield"}  # No grass here.
+GREEN_PARKS = {"Washington Square Park", "Union Square Park", "Jefferson Market Garden", "Christopher Park"}
+
+# Famous things, at their real spots: [x, z, direction they face in degrees].
+LANDMARKS = {
+    "cube": (531.0, 100.0, 0.0),      # The Alamo, on Astor Place. It spins when you push it.
+    "rider": (591.0, -488.0, 151.0),  # George Washington on his horse, in Union Square.
+}
+# The old Jefferson Market courthouse. The city only records the height of its tower.
+COURTHOUSE_BIN = "1082668"
+COURTHOUSE_ROOF = 17.0
 
 
 # ---------- Reading ----------
@@ -152,7 +173,10 @@ def make_ground():
         (h for h in holes if 200 < h.area < 900 and h.area / h.minimum_rotated_rectangle.area < 0.82),
         key=lambda h: h.centroid.distance(main_park.centroid))
 
-    path = walk.intersection(main_park).union(fountain)
+    green = unary_union([g for g, p in park_shapes if p["park_name"] in GREEN_PARKS])
+    paved = unary_union([g for g, p in park_shapes if p["park_name"] in PAVED_PARKS]).intersection(SQUARE).difference(road)
+    path = walk.intersection(green).union(fountain)
+    walk = shapely.set_precision(walk.union(paved), 0.01)
     pavement = walk.difference(path)
     grass = park.difference(walk).difference(fountain)
     lot = SQUARE.difference(unary_union([road, path, pavement, grass]))
@@ -221,8 +245,16 @@ def find_entrance(polygon, height, blank_sides, road, pavement):
 def make_buildings(road, pavement):
     raw = []
     arch = None
-    for geometry, info in load("buildings"):
+    # Buildings keep the number they had in the last city.json, and new ones come after.
+    # So when the map grows, the buildings you can enter keep their order.
+    before = HERE / "city.json"
+    known = {b["bin"]: i for i, b in reversed(list(enumerate(json.loads(before.read_text())["buildings"])))} if before.exists() else {}
+    for geometry, info in sorted(load("buildings"), key=lambda b: (known.get(b[1]["bin"], math.inf), b[1]["bin"])):
+        if not geometry.intersects(SQUARE):
+            continue  # Only for the view. See make_backdrop.
         height = float(info.get("height_roof") or 0) * FEET or DEFAULT_HEIGHT
+        if info["bin"] == COURTHOUSE_BIN:
+            height = COURTHOUSE_ROOF
         if info["bin"] == ARCH_BIN:
             arch = (geometry, height)
             continue
@@ -288,6 +320,36 @@ def make_buildings(road, pavement):
             if spot.length > 3.5:
                 towers += [*flat([spot.coords[0]]), round(height, 2)]
     return buildings, towers, arch
+
+
+def make_backdrop():
+    """Plain boxes for the buildings past the edge: [x, z, width, depth, angle, height, seed]."""
+    boxes = []
+    for geometry, info in load("buildings"):
+        height = float(info.get("height_roof") or 0) * FEET or DEFAULT_HEIGHT
+        if geometry.intersects(SQUARE) or geometry.area < 60 or height < 7:
+            continue
+        a, b, c = orient(geometry.minimum_rotated_rectangle).exterior.coords[:3]
+        width, depth = math.dist(a, b), math.dist(b, c)
+        fill = math.sqrt(geometry.area / (width * depth))  # Odd shapes get a smaller box.
+        middle = geometry.centroid
+        boxes += [*flat([(middle.x, middle.y)]), round(width * fill, 1), round(depth * fill, 1),
+                  round(math.atan2(b[1] - a[1], b[0] - a[0]), 3), round(height, 1),
+                  round(random.Random(info["bin"]).random(), 3)]
+    return boxes
+
+
+def make_landmarks():
+    marks = [{"kind": kind, "x": x, "z": z, "angle": round(math.radians(turn), 3), "height": 0.0}
+             for kind, (x, z, turn) in LANDMARKS.items()]
+    shape_, info = next(b for b in load("buildings") if b[1]["bin"] == COURTHOUSE_BIN)
+    corner = min(street_ends(), key=lambda p: Point(p).distance(shape_))
+    spot = shapely.ops.nearest_points(shape_.buffer(-3.4), Point(corner))[0]
+    a, b = list(shape_.minimum_rotated_rectangle.exterior.coords)[:2]
+    marks.append({"kind": "clock_tower", "x": round(spot.x, 2), "z": round(-spot.y, 2),
+                  "angle": round(math.atan2(b[1] - a[1], b[0] - a[0]), 3),
+                  "height": round(float(info["height_roof"]) * FEET, 1)})
+    return marks
 
 
 def make_arch(footprint, height):
@@ -404,6 +466,8 @@ def make_crosswalks(road):
     """White stripes where each street meets a crossing. Returns them with their area."""
     stripes = []
     lanes = []
+    inner_road = road.buffer(-0.35)
+    shapely.prepare(inner_road)
     for (x, y), streets in street_ends().items():
         if len({name for name, _, _ in streets}) < 2:
             continue
@@ -420,7 +484,7 @@ def make_crosswalks(road):
                 corners = [(x + along[0] * d + side[0] * (k * 1.2 + w), y + along[1] * d + side[1] * (k * 1.2 + w))
                            for d, w in ((near, -0.3), (far, -0.3), (far, 0.3), (near, 0.3))]
                 stripe = Polygon(corners)
-                if road.buffer(-0.35).contains(stripe) and SQUARE.contains(stripe):
+                if inner_road.contains(stripe) and SQUARE.contains(stripe):
                     stripes.append(stripe)
             if len(stripes) > before + 1:
                 # The strip people walk on reaches onto the sidewalk on both sides.
@@ -435,6 +499,7 @@ def make_walkways(pavement, path, road, lanes, solid, trees, things, fountain):
     ground = unary_union([pavement, path]).buffer(0.05)
     ground = unary_union([ground, lanes.intersection(unary_union([road, ground]))])
     in_the_way = [solid, Point(fountain["x"], -fountain["z"]).buffer(fountain["radius"] + 0.2, quad_segs=6)]
+    in_the_way += [Point(x, -z).buffer(2.6, quad_segs=4) for x, z, _ in LANDMARKS.values()]
     in_the_way += [Point(trees[i], -trees[i + 1]).buffer(0.35, quad_segs=1) for i in range(0, len(trees), 3)]
     for name, size in (("lamps", 0.2), ("hydrants", 0.25), ("bins", 0.4), ("benches", 0.5), ("bike_racks", 1.5)):
         spots = things[name]
@@ -443,14 +508,16 @@ def make_walkways(pavement, path, road, lanes, solid, trees, things, fountain):
     area = ground.difference(unary_union(in_the_way)).intersection(SQUARE.buffer(-4))
     area = area.buffer(-0.4, quad_segs=1).simplify(0.08)
     # Leave out islands that connect to nothing.
-    return unary_union([p for p in polygons(area) if p.area > 400])
+    parts = [p for p in polygons(area) if p.area > 400]
+    print("walkable parts:", sorted((round(p.area), [round(v) for v in p.bounds]) for p in parts))
+    return unary_union(parts)
 
 
 def make_street_things(road, pavement, path, grass, crosswalks, solid, trees):
     """Places lamps, hydrants, bins, benches and parked cars by simple rules."""
     rng = random.Random(1892)
     bike_rng = random.Random(1903)  # Its own, so adding bikes doesn't change the cars.
-    crossings = [Point(p) for p, s in street_ends().items() if len({n for n, _, _ in s}) > 1]
+    crossings = STRtree([Point(p) for p, s in street_ends().items() if len({n for n, _, _ in s}) > 1])
     tree_spots = STRtree([Point(trees[i], -trees[i + 1]) for i in range(0, len(trees), 3)])
     inside = SQUARE.buffer(-3)
     things = {"lamps": [], "hydrants": [], "bins": [], "cars": [], "benches": [], "bike_racks": [], "motorcycles": []}
@@ -477,7 +544,7 @@ def make_street_things(road, pavement, path, grass, crosswalks, solid, trees):
                     normal = (-normal[0], -normal[1])  # Now it points at the sidewalk.
                 curb = Point(spot.x + normal[0] * 0.6, spot.y + normal[1] * 0.6)
                 facing = round(math.atan2(-normal[0], normal[1]), 3)  # Toward the road.
-                from_crossing = min(c.distance(spot) for c in crossings)
+                from_crossing = crossings.geometries[crossings.nearest(spot)].distance(spot)
 
                 count += 1
                 if pavement.contains(curb):
@@ -506,7 +573,7 @@ def make_street_things(road, pavement, path, grass, crosswalks, solid, trees):
                 elif count % 6 == 0 and from_crossing > 14 and bike_rng.random() < 0.22:
                     middle = Point(spot.x - normal[0] * 1.35, spot.y - normal[1] * 1.35)
                     cars = things["cars"]
-                    is_free = all(Point(cars[i], -cars[i + 1]).distance(middle) > 3.4 for i in range(0, len(cars), 4))
+                    is_free = all(math.hypot(cars[i] - middle.x, -cars[i + 1] - middle.y) > 3.4 for i in range(0, len(cars), 4))
                     if is_free and wide.contains(middle.buffer(1.0)) and crosswalks.distance(middle) > 2.5:
                         things["motorcycles"] += [*flat([(middle.x, middle.y)]), facing]
 
@@ -670,6 +737,8 @@ def leave_room(cars):
         for other in spots:
             # The front of a car with turn t points to (cos t, -sin t).
             x, z = other[0] - car[0], other[1] - car[1]
+            if abs(x) + abs(z) > 13:
+                continue  # Too far away to matter.
             along = x * math.cos(car[2]) - z * math.sin(car[2])
             aside = x * math.sin(car[2]) + z * math.cos(car[2])
             if abs(aside) < 1.8 and 0.5 < abs(along) < 7.0:
@@ -692,13 +761,17 @@ def main():
     things = make_street_things(
         layers["road"], layers["pavement"], layers["path"], layers["grass"], crosswalks, solid, trees)
     places = make_places(layers["road"])
-    driveways = unary_union([place_shape(p, 11.0 if p[0] == "gas" else 0.5) for p in PLACES])
+    sights = [Point(x, -z).buffer(4.5) for x, z, _ in LANDMARKS.values()]  # Nothing stands in them.
+    driveways = unary_union(sights + [place_shape(p, 11.0 if p[0] == "gas" else 0.5) for p in PLACES])
     trees = keep_clear(trees, 3, driveways)
     things = {name: keep_clear(spots, 4 if name == "cars" else 3, driveways) for name, spots in things.items()}
     things["cars"] = leave_room(things["cars"])
     walkways = make_walkways(layers["pavement"], layers["path"], layers["road"], crossing_lanes, solid, trees, things, fountain)
     lanes, crossings = make_lanes(layers["road"], layers["pavement"], things)
+    backdrop = make_backdrop()
     city = {
+        "backdrop": backdrop,
+        "landmarks": make_landmarks(),
         "places": places,
         "lanes": lanes,
         "crossings": crossings,
@@ -720,6 +793,7 @@ def main():
     covered = sum(g.area for g in layers.values())
     print(f"ground covers {covered:.1f} of {SQUARE.area:.1f} square meters")
     print({name: round(g.area) for name, g in layers.items()})
+    print(f"{len(backdrop) // 7} more past the edge, only to look at")
     print(f"{len(buildings)} buildings, tallest {max(b['height'] for b in buildings)} m")
     print(f"{len(city['trees']) // 3} trees, {len(signs)} street signs, {len(towers) // 3} water towers")
     print(f"{sum(1 for b in buildings if b['entrance'])} buildings with a real inside")

@@ -10,6 +10,7 @@ const SUNRISE := 6.0
 const SUNSET := 19.5
 const STEP := 0.5              ## Seconds between changes. Every change redraws the sky's light.
 const HURRY := 90.0
+const LAMPS_SHINE := 120.0     ## Street lamps farther away than this only glow.
 
 @export var hour := 10.5
 @export var minutes_per_day := 48.0
@@ -44,6 +45,8 @@ var _weather: Weather
 var _lamps := PackedVector3Array() ## The light bulbs of every street lamp.
 var _lights: Array[SpotLight3D] = []
 var _sights: Array[SpotLight3D] = [] ## Lights on the arch and in the fountain.
+var _lamps_near := Nearby.new()
+var _out := {}                 ## The numbers of lamps that somebody drove over.
 var _light_of := {}            ## Which light shines at which lamp.
 
 
@@ -91,12 +94,17 @@ func _ready() -> void:
 	_graphics = city.get_node("Graphics")
 	_player = city.get_node("Player")
 	_weather = city.get_node_or_null("Weather")
+	if not city.get_node_or_null("Neighborhood") is CityBuilder:
+		apply() # The mountain has a sky, but no street lamps and no arch.
+		return
 	var spots: Array = (city.get_node("Neighborhood") as CityBuilder).city.lamps
 	for i in range(0, spots.size(), 3):
 		var place := Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], CityBuilder.CURB_HEIGHT, spots[i + 1]))
 		_lamps.append(place * Vector3(0.0, 5.75, 1.2))
 	for spot: Transform3D in (city.get_node("Neighborhood") as CityBuilder).park_lamps:
 		_lamps.append(spot * Vector3(0.0, 3.55, 0.0))
+	for i in _lamps.size():
+		_lamps_near.add(i, _lamps[i])
 	_light_the_sights((city.get_node("Neighborhood") as CityBuilder).city)
 	apply()
 
@@ -130,6 +138,9 @@ func apply() -> void:
 	_sky.set_shader_parameter("stars", smoothstep(0.7, 1.0, night))
 	_environment.ambient_light_color = look.ambient
 	_environment.ambient_light_energy = look.energy
+	# Image-based lighting: by day two thirds of the light in the shade are the picture of the
+	# sky itself, so its evening red lands on every wall. At night the sky is too dark for that.
+	_environment.ambient_light_sky_contribution = lerpf(0.66, 0.4, night)
 	_environment.fog_light_color = (look.horizon as Color).lerp(look.top, 0.15)
 	RenderingServer.global_shader_parameter_set("night", night)
 	# Lights go on in the evening, and most people sleep after midnight.
@@ -213,7 +224,9 @@ func _place_lights() -> void:
 	while _lights.size() < amount:
 		_lights.append(_make_light())
 	var eye := _player.global_position
-	var order := range(_lamps.size()) if amount > 0 else []
+	var order := Array(_lamps_near.find(eye, LAMPS_SHINE)) if amount > 0 else []
+	if not _out.is_empty():
+		order = order.filter(func(lamp: int) -> bool: return not _out.has(lamp))
 	order.sort_custom(func(a: int, b: int) -> bool: return _lamps[a].distance_squared_to(eye) < _lamps[b].distance_squared_to(eye))
 	var wanted := order.slice(0, amount)
 	for lamp: int in _light_of.keys():
@@ -229,6 +242,22 @@ func _place_lights() -> void:
 		_light_of[lamp].set_meta("goal", 7.0 * smoothstep(0.2, 0.7, night))
 	for light in _lights:
 		light.visible = night > 0.2 and light in _light_of.values()
+
+
+## A lamp that lies on the street doesn't shine. breakables.gd calls this.
+func put_out(foot: Vector3, is_out: bool) -> void:
+	for lamp in _lamps_near.find(foot, 3.0):
+		if Vector2(_lamps[lamp].x - foot.x, _lamps[lamp].z - foot.z).length() < 1.5:
+			if is_out:
+				_out[lamp] = true
+			else:
+				_out.erase(lamp)
+	_place_lights()
+
+
+## The places of the lamps that really shine right now.
+func get_shining() -> Array[SpotLight3D]:
+	return _lights.filter(func(light: SpotLight3D) -> bool: return light.visible and light.light_energy > 0.2)
 
 
 func _make_light() -> SpotLight3D:
