@@ -147,3 +147,19 @@ wind={
 "type": "float",
 "value": 0.5
 }
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+blossom={
+"type": "float",
+"value": 0.0
+}
+autumn={
+"type": "float",
+"value": 0.0
+}
+bare={
+"type": "float",
+"value": 0.0
+}

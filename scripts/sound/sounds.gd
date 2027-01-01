@@ -11,6 +11,8 @@ const FOLDER := "res://assets/sounds/"
 const VERSIONS := {
 	"step_pavement": 5, "step_wood": 7, "step_water": 4, "splash": 1,
 	"door_open": 1, "door_close": 1, "lift_ding": 1, "lift_door": 1, "hit_ball": 1, "hit_box": 1, "hit_body": 1,
+	"step_pavement": 5, "step_wood": 7, "step_water": 4, "step_snow": 4, "splash": 1,
+	"door_open": 1, "door_close": 1, "hit_ball": 1, "hit_box": 1, "hit_body": 1,
 	"horn": 1, "bike_bell": 1, "car_door": 1, "crash": 1, "engine_start": 1, "shutter": 3,
 	"bark": 4, "wings": 1, "weights": 1, "cheer": 1, "phone": 1,
 	"punch": 3, "whoosh": 2, "swish": 2, "rim": 1, "cash": 1, "beep": 1, "click": 1, "coins": 1,

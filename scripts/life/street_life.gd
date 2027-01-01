@@ -14,6 +14,7 @@ const FOLDER := "res://scripts/life/acts/"
 
 ## room: meters of free space it needs around it. rest: seconds before it returns.
 ## dry: nobody does this in the rain.
+## needs_snow: only on a snowy lawn. chance: how likely, instead of the usual for its rarity.
 const ALL := {
 	"food_cart": {rarity = Rarity.COMMON, room = 1.7, rest = 60.0},
 	"street_fight": {rarity = Rarity.UNCOMMON, room = 1.5, rest = 420.0},
@@ -35,6 +36,8 @@ const ALL := {
 	"need_a_ride": {rarity = Rarity.UNCOMMON, room = 1.0, rest = 900.0},
 	"lost_pages": {rarity = Rarity.UNCOMMON, room = 1.2, rest = 1500.0},
 	"surprise_party": {rarity = Rarity.UNCOMMON, room = 2.6, rest = 1800.0},
+	"snowman": {rarity = Rarity.COMMON, room = 2.7, rest = 100.0, needs_snow = true, chance = 45.0},
+	"snowball_fight": {rarity = Rarity.COMMON, room = 3.4, rest = 150.0, needs_snow = true, chance = 25.0},
 	"star": {rarity = Rarity.RARE, room = 2.4, rest = 400.0},
 	"mafia": {rarity = Rarity.RARE, room = 1.8, rest = 400.0},
 	# Things people do that you can join in with.
@@ -124,7 +127,7 @@ func start(act_name: String, where := Vector3.INF) -> Act:
 		return null
 	var room: float = ALL[act_name].room if ALL.has(act_name) else 1.5
 	if not where.is_finite():
-		where = _find_room(room)
+		where = _find_lawn(room) if ALL.get(act_name, {}).get("needs_snow", false) else _find_room(room)
 	if not where.is_finite():
 		return null
 	var act: Act = (load(FOLDER + act_name + ".gd") as GDScript).new()
@@ -230,9 +233,10 @@ func _choose() -> String:
 		if is_here or _clock < _free_at.get(act_name, 0.0):
 			continue
 		if is_raining and ALL[act_name].get("dry", false):
+		if ALL[act_name].get("needs_snow", false) and Seasons.get_cover(self) < Seasons.DEEP:
 			continue
 		names.append(act_name)
-		total += CHANCE[ALL[act_name].rarity]
+		total += ALL[act_name].get("chance", CHANCE[ALL[act_name].rarity])
 		chances.append(total)
 	if names.is_empty():
 		return ""
@@ -245,6 +249,17 @@ func _find_room(room: float, farthest := FARTHEST) -> Vector3:
 		if spot.is_finite() and not crowd.is_seen(spot) and _has_room(spot, room):
 			return spot
 	return Vector3.INF
+
+
+func _find_lawn(room: float) -> Vector3:
+	var seasons := Seasons.find(self)
+	var spot := seasons.find_lawn(_player.global_position, CLOSEST, FARTHEST, room) if seasons else Vector3.INF
+	if not spot.is_finite() or crowd.is_seen(spot):
+		return Vector3.INF
+	for act in acts:
+		if act.get_middle().distance_to(spot) < room + 5.0:
+			return Vector3.INF
+	return spot
 
 
 func _has_room(spot: Vector3, room: float) -> bool:
