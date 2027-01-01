@@ -17,9 +17,11 @@ const ABOVE := 0.12            ## The rod is this far above the window.
 const BELOW := 0.16            ## The cloth ends this far below it.
 const BESIDE := 0.15           ## And it reaches this far past each side.
 const FROM_WALL := 0.07
-const COLUMNS := 48
-const ROWS := 8
 const SEE_FROM := 45.0         ## Farther away than this, they aren't drawn.
+const SEE_FROM_PHONE := 24.0   ## Rooms unload at 20 meters, so this hides very little.
+
+## Phones get cloth with fewer points and no shadow. It moves and looks the same.
+static var is_phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 var is_closed := false
 
@@ -132,7 +134,9 @@ func _setup(size: Vector2, color: Color, drawn: float) -> void:
 	_cloth.mesh = _get_mesh()
 	_cloth.material_override = _get_material()
 	_cloth.layers = EnterableBuilding.INDOOR_LAYER
-	_cloth.visibility_range_end = SEE_FROM
+	_cloth.visibility_range_end = SEE_FROM_PHONE if is_phone else SEE_FROM
+	if is_phone:
+		_cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The mesh itself is flat and tiny: the shader gives it its real size.
 	_cloth.custom_aabb = AABB(Vector3(-size.x / 2.0 - 0.15, -size.y, -0.05), Vector3(size.x + 0.3, size.y, 0.45))
 	_cloth.set_instance_shader_parameter("size", size)
@@ -146,24 +150,27 @@ func _setup(size: Vector2, color: Color, drawn: float) -> void:
 static func _get_mesh() -> ArrayMesh:
 	if _mesh:
 		return _mesh
+	# Six folds need at least four columns each.
+	var columns := 24 if is_phone else 48
+	var rows := 5 if is_phone else 8
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side in 2:
-		for row in ROWS + 1:
-			for column in COLUMNS + 1:
-				var at := Vector2(float(column) / COLUMNS, float(row) / ROWS)
+		for row in rows + 1:
+			for column in columns + 1:
+				var at := Vector2(float(column) / columns, float(row) / rows)
 				tool.set_color(Color(side, 0.0, 0.0))
 				tool.set_normal(Vector3.BACK)
 				tool.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
 				tool.set_uv(at)
 				tool.add_vertex(Vector3((side * 2.0 - 1.0) * (1.0 - at.x), -at.y, 0.0))
-		var first := side * (ROWS + 1) * (COLUMNS + 1)
-		for row in ROWS:
-			for column in COLUMNS:
-				var corner := first + row * (COLUMNS + 1) + column
+		var first := side * (rows + 1) * (columns + 1)
+		for row in rows:
+			for column in columns:
+				var corner := first + row * (columns + 1) + column
 				# The right half runs the other way, so its triangles do too. Otherwise
 				# one half would be lit from behind.
-				var steps := [0, 1, COLUMNS + 2, 0, COLUMNS + 2, COLUMNS + 1]
+				var steps := [0, 1, columns + 2, 0, columns + 2, columns + 1]
 				if side == 1:
 					steps.reverse()
 				for step: int in steps:

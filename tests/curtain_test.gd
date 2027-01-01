@@ -2,6 +2,9 @@ extends Node
 ## Checks that every window you can look out of has curtains, that E draws them, and
 ## that you can't reach them through the glass.
 ##
+## It sends the "interact" action instead of the E key itself, so a button on a phone's
+## screen that sends the same action works too.
+##
 ## Run it from a terminal in the project folder:
 ##   godot --headless --fixed-fps 60 res://tests/curtain_test.tscn
 
@@ -50,7 +53,12 @@ func _visit(home: EnterableBuilding) -> void:
 		tried += 1
 		var before := curtains.is_closed
 		var prompt := curtains.get_prompt()
-		curtains.use(_player)
+		await _wait(0.1)
+		_expect("%s: the screen offers them" % title, (_player.get_node("Interactor") as Interactor).target == curtains)
+		var press := InputEventAction.new()
+		press.action = "interact"
+		press.pressed = true
+		Input.parse_input_event(press)
 		await _wait(3.0)
 		var as_asked := curtains.is_closed != before and is_equal_approx(curtains.get_drawn(), 1.0 if curtains.is_closed else 0.0)
 		if as_asked and curtains.get_prompt() != prompt:
