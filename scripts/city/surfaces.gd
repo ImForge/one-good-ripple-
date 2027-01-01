@@ -47,12 +47,18 @@ const SETTINGS := {
 }
 
 static var _made := {}
+## FacadeDetails asks for materials from another processor core. With this lock only
+## one core at a time can use the list, so nobody reads it while it is changing.
+static var _lock := Mutex.new()
 
 
 static func find(key: String) -> Material:
+	_lock.lock()
 	if not _made.has(key):
 		_made[key] = _make(key)
-	return _made[key]
+	var material: Material = _made[key]
+	_lock.unlock()
+	return material
 
 
 static func _make(key: String) -> Material:
