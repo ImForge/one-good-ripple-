@@ -4,7 +4,8 @@ extends Node
 ##
 ## Run it from a terminal in the project folder:
 ##   godot --headless --fixed-fps 60 res://tests/interior_test.tscn
-## Add "-- 0 5" at the end to visit only the first five buildings.
+## Without more, it visits the first 20 and every eleventh after that.
+## Add "-- 0 130" at the end for all of them, or "-- 0 5" for only the first five.
 
 const CITY := preload("res://scenes/city.tscn")
 
@@ -32,8 +33,11 @@ func _ready() -> void:
 	if arguments.size() == 2:
 		first = int(arguments[0])
 		last = mini(int(arguments[1]), last)
+	var is_sample := arguments.size() != 2
 	await _wait(0.3)
 	for i in range(first, last):
+		if is_sample and i >= 20 and i % 11:
+			continue
 		_home = homes[i]
 		var problem := await _visit()
 		_check("building %d, number %d, %d floors" % [i, _home.house_number, _home.floors], problem.is_empty(), problem if problem else "roof and back")
@@ -170,7 +174,8 @@ func _go_to(goal: Vector2, run := false) -> bool:
 	if run:
 		Input.action_press("run")
 	var arrived := false
-	for frame in 60 * 6:
+	var limit := 60.0 * maxf(6.0, goal.distance_to(_local()) * 0.8) # Long houses take longer.
+	for frame in int(limit):
 		if goal.distance_to(_local()) < 0.22:
 			arrived = true
 			break

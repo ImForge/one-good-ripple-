@@ -9,8 +9,12 @@ someone has looked at it. Something that only looks right is "partly done".
 ## Done
 
 **The neighborhood**
-- 500 x 500 m of Greenwich Village from real map data, 324 buildings. 20 have stairs,
-  apartments and a roof, 20 have a real shop, 3 have a gym.
+- 1.2 x 1.2 km of Greenwich Village from real map data, 2,387 buildings: from Houston
+  Street up to Union Square, and from Seventh Avenue to the Bowery. 130 have stairs,
+  apartments and a roof, 64 have a real shop, 6 have a gym.
+- Landmarks at their real spots: the Jefferson Market clock tower, Washington on his
+  horse in Union Square, the Astor Place cube you can spin, and the West 4th Street courts.
+- 1,826 more real buildings past the edge, so no street ends in front of nothing.
 - Shop windows show what the sign above them says they sell.
 - Day and night (48 minutes), with rooms, street lamps and headlights that go on.
 - Weather: sunny, cloudy, rain, thunderstorms and fog, with wet roads, puddles, wind in
@@ -28,7 +32,7 @@ someone has looked at it. Something that only looks right is "partly done".
 - Every parked car, motorcycle and bicycle can be used, and so can the helicopter.
 - Cars in traffic too: stop one and ask. Some drivers say no.
 - Doors that open, getting in and out, an inside with moving dials and working mirrors.
-- Fuel that runs out, gas cans, and two gas stations with pumps and a mini mart.
+- Fuel that runs out, gas cans, and six gas stations with pumps and a mini mart.
 - Turn signals, radio, horn, lights.
 
 **People**
@@ -44,11 +48,11 @@ someone has looked at it. Something that only looks right is "partly done".
 - Cars, taxis, motorcycles and cyclists that follow the real one-way streets, stop at
   red lights, signal, and drive around abandoned cars. They come past where you are.
 - People wait at the curb until it is safe to cross.
-- Two basketball courts with three against three. Watch, or join a team.
+- Six basketball courts with three against three. Watch, or join a team.
 
 ## Partly done
 
-- **Most buildings are only a front.** The 20 homes, 20 shops and 3 gyms are real
+- **Most buildings are only a front.** The 130 homes, 64 shops and 6 gyms are real
   inside. The other windows are painted by a shader, and those doors don't open.
 - **New conversations are text only.** Greetings, complaints and older scenes have voices.
 - **Speed:** measured without a graphics card. Everything the processor does takes 3 to
@@ -72,7 +76,7 @@ someone has looked at it. Something that only looks right is "partly done".
 6. **Voices** for shopkeepers and conversations.
 7. **More quests**, a taxi you can hail, buses.
 8. **Secrets.** Not listed here, because then they would not be secrets.
-9. **More of New York**, block by block. Playing with friends comes last.
+9. **Even more of New York**, block by block. Playing with friends comes last.
 
 ## Missing pieces
 

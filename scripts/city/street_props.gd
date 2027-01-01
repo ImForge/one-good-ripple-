@@ -122,7 +122,8 @@ static func window_frame() -> ArrayMesh:
 
 
 ## One tree, 10 m tall. "variant" changes where its branches go.
-static func tree(variant: int) -> ArrayMesh:
+## From far away a third of the leaves, drawn larger, and a bare trunk look the same.
+static func tree(variant: int, is_far := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40 + variant
 	var bark := SurfaceTool.new()
@@ -136,7 +137,8 @@ static func tree(variant: int) -> ArrayMesh:
 		var start := Vector3(0, rng.randf_range(3.3, 5.6), 0)
 		var reach := rng.randf_range(1.5, 2.4)
 		var end := Vector3(cos(angle) * reach, start.y + rng.randf_range(1.0, 2.3), sin(angle) * reach)
-		_limb(bark, start, end, 0.085, 0.025, 5)
+		if not is_far:
+			_limb(bark, start, end, 0.085, 0.025, 5)
 		clumps.append(end)
 		clumps.append(end * Vector3(0.55, 1.0, 0.55) + Vector3.UP * rng.randf_range(0.5, 1.4))
 	bark.generate_tangents()
@@ -152,7 +154,9 @@ static func tree(variant: int) -> ArrayMesh:
 			var drift := Vector3(rng.randfn(0, 0.55), rng.randfn(0, 0.45), rng.randfn(0, 0.55)).limit_length(0.9)
 			var center := clump + drift
 			var turn := Basis.from_euler(Vector3(rng.randf_range(-0.9, 0.9), rng.randf() * TAU, rng.randf_range(-0.6, 0.6)))
-			var half := rng.randf_range(0.75, 1.15)
+			var half := rng.randf_range(0.75, 1.15) * (1.45 if is_far else 1.0)
+			if is_far and i % 3:
+				continue
 			var outward := ((center - middle) * Vector3(1, 0.9, 1)).normalized()
 			# Leaves deep inside the tree get less light.
 			var light := clampf(0.45 + 0.24 * (center - middle).length(), 0.5, 1.15)

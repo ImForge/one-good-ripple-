@@ -38,7 +38,7 @@ vec3 room_color(vec2 spot, vec2 room_size, vec3 sight, vec2 id) {
 }
 
 // What stands along the walls of a shop. "p" is the place on the wall in meters, and
-// "kind" is what they sell, in the same order as SHOPS in city_builder.gd.
+// "kind" is what they sell, in the same order as SHOPS in facade_details.gd.
 vec3 shop_wall(vec2 p, vec2 id, int kind) {
 	vec3 wall = kind == 4 ? vec3(0.72, 0.78, 0.80) : kind == 6 ? vec3(0.34, 0.15, 0.10) : kind == 0 ? vec3(0.66, 0.55, 0.40) : vec3(0.50, 0.44, 0.36);
 	if (kind == 6) {

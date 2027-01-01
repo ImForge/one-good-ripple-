@@ -4,14 +4,22 @@ extends Node3D
 ## bins, and balls in the park. Real physics moves them.
 
 const BALL_COUNT := 3
+const SHOW := 80.0             ## Bags and boxes only exist this close to you.
+const HIDE := 120.0
+
+var _bag := _make_bag()
+var _box := _make_box()
+var _spots: Array[Dictionary] = [] ## {is_bag, where, turn, body}. The body can be null.
+var _nearby := Nearby.new()
+var _shown: Array[Dictionary] = []
+var _player: Node3D
+var _wait := 0.0
 
 
 func _ready() -> void:
 	var city: Dictionary = (get_parent().get_node("Neighborhood") as CityBuilder).city
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	var bag := _make_bag()
-	var box := _make_box()
 	var ball := _make_ball()
 
 	var bins: Array = city.bins
@@ -20,10 +28,11 @@ func _ready() -> void:
 		var bin := Vector3(bins[i], CityBuilder.CURB_HEIGHT, bins[i + 1])
 		for k in rng.randi_range(0, 3):
 			var side := turn.x * (0.75 + 0.55 * k) * (1.0 if i % 2 else -1.0)
-			if rng.randf() < 0.55:
-				_add("hit_box", bag, _bag_shape(), 4.0, bin + side + Vector3.UP * 0.30, rng.randf() * TAU)
-			else:
-				_add("hit_box", box, _box_shape(), 2.5, bin + side + Vector3.UP * 0.23, rng.randf() * TAU)
+			var is_bag := rng.randf() < 0.55
+			var where := bin + side + Vector3.UP * (0.30 if is_bag else 0.23)
+			_nearby.add(_spots.size(), where)
+			_spots.append({is_bag = is_bag, where = where, turn = rng.randf() * TAU, body = null})
+	_player = get_parent().get_node("Player")
 
 	for i in BALL_COUNT:
 		var angle := rng.randf() * TAU
@@ -35,6 +44,30 @@ func _ready() -> void:
 		body.physics_material_override.bounce = 0.65
 		body.angular_damp = 0.6
 		body.linear_damp = 0.15
+
+
+## A few bins at a time. What you moved is back in its place when you return.
+func _physics_process(delta: float) -> void:
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = 0.2
+	var here := _player.global_position
+	for spot: Dictionary in _shown.duplicate():
+		# Untyped, because somebody may have thrown it away.
+		var body: Variant = spot.body
+		if not is_instance_valid(body):
+			_shown.erase(spot)
+		elif body.global_position.distance_to(here) > HIDE and spot.where.distance_to(here) > HIDE:
+			body.queue_free()
+			spot.body = null
+			_shown.erase(spot)
+	for number in _nearby.find(here, SHOW):
+		var spot := _spots[number]
+		if spot.body == null and spot.where.distance_to(here) < SHOW:
+			spot.body = _add("hit_box", _bag, _bag_shape(), 4.0, spot.where, spot.turn) if spot.is_bag \
+				else _add("hit_box", _box, _box_shape(), 2.5, spot.where, spot.turn)
+			_shown.append(spot)
 
 
 func _add(sound: String, mesh: Mesh, shape: Shape3D, mass: float, where: Vector3, turn: float) -> LooseThing:

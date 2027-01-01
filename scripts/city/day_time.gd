@@ -10,6 +10,7 @@ const SUNRISE := 6.0
 const SUNSET := 19.5
 const STEP := 0.5              ## Seconds between changes. Every change redraws the sky's light.
 const HURRY := 90.0
+const LAMPS_SHINE := 120.0     ## Street lamps farther away than this only glow.
 
 @export var hour := 10.5
 @export var minutes_per_day := 48.0
@@ -44,6 +45,7 @@ var _weather: Weather
 var _lamps := PackedVector3Array() ## The light bulbs of every street lamp.
 var _lights: Array[SpotLight3D] = []
 var _sights: Array[SpotLight3D] = [] ## Lights on the arch and in the fountain.
+var _lamps_near := Nearby.new()
 var _light_of := {}            ## Which light shines at which lamp.
 
 
@@ -97,6 +99,8 @@ func _ready() -> void:
 		_lamps.append(place * Vector3(0.0, 5.75, 1.2))
 	for spot: Transform3D in (city.get_node("Neighborhood") as CityBuilder).park_lamps:
 		_lamps.append(spot * Vector3(0.0, 3.55, 0.0))
+	for i in _lamps.size():
+		_lamps_near.add(i, _lamps[i])
 	_light_the_sights((city.get_node("Neighborhood") as CityBuilder).city)
 	apply()
 
@@ -213,7 +217,7 @@ func _place_lights() -> void:
 	while _lights.size() < amount:
 		_lights.append(_make_light())
 	var eye := _player.global_position
-	var order := range(_lamps.size()) if amount > 0 else []
+	var order := Array(_lamps_near.find(eye, LAMPS_SHINE)) if amount > 0 else []
 	order.sort_custom(func(a: int, b: int) -> bool: return _lamps[a].distance_squared_to(eye) < _lamps[b].distance_squared_to(eye))
 	var wanted := order.slice(0, amount)
 	for lamp: int in _light_of.keys():
