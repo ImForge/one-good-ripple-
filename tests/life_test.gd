@@ -2,7 +2,7 @@ extends Node
 ## Plays every street scene, talks to everyone in it, and lands the helicopter.
 ##
 ##   godot --headless --fixed-fps 60 res://tests/life_test.tscn
-## "-- scenes", "-- helicopter" or "-- city" runs only a part.
+## "-- scenes", "-- join", "-- helicopter" or "-- city" runs only a part.
 
 const CITY := preload("res://scenes/city.tscn")
 ## An open spot on the plaza.
@@ -29,6 +29,8 @@ func _ready() -> void:
 		await _test_scenes()
 	if only.is_empty() or "corner" in only:
 		await _test_corner()
+	if only.is_empty() or "join" in only:
+		await _test_joining()
 	if only.is_empty() or "helicopter" in only:
 		await _test_helicopter()
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
@@ -141,6 +143,160 @@ func _test_corner() -> void:
 	_check("a knockout costs some cash", is_equal_approx(_player.wallet.cash, 85.0), _player.wallet.cash)
 	await _wait(7.0)
 	_check("and you get up again", not _player.is_down)
+
+
+## Everything people do that you can take part in: games, sales, art and cleaning up.
+func _test_joining() -> void:
+	_life.amounts = [0, 0, 0] as Array[int]
+	_life._next_visit = INF
+	for act in _life.acts.duplicate():
+		_life.finish(act)
+	var hud := Hud.find(_player)
+	var rig_camera: Camera3D = _player.get_node("CameraRig/Camera3D")
+	(_city.get_node("Crowd") as Crowd).amounts = [0, 0, 0] as Array[int]
+	for person in _crowd.people.duplicate():
+		if person.act == null:
+			_crowd.remove(person)
+
+	# The cups: bet and win, then bet and lose.
+	var act := await _begin("cup_game", 1.2)
+	_player.wallet.cash = 50.0
+	for should_win: bool in [true, false]:
+		act.play(5.0)
+		_check("a close look at the cups", await _until(func() -> bool: return get_viewport().get_camera_3d() is CloseLook))
+		_check("he asks where the ball is", await _until(func() -> bool: return act.step == act.Step.GUESSING and hud.is_asking()))
+		var right: int = act._cups.find(act._ball_cup)
+		hud.choose(right if should_win else (right + 1) % 3)
+		_check("the round ends", await _until(func() -> bool: return act.step == act.Step.WAITING))
+		_check("you win" if should_win else "you lose", is_equal_approx(_player.wallet.cash, 55.0 if should_win else 50.0), _player.wallet.cash)
+	await _wait(1.0)
+	_check("the normal view comes back", get_viewport().get_camera_3d() == rig_camera)
+	act.play(5.0)
+	await _until(func() -> bool: return act.step == act.Step.GUESSING)
+	_player.global_position += Vector3(0.0, 0.0, 7.0)
+	_check("walking away ends it", await _until(func() -> bool: return act.step == act.Step.WAITING and get_viewport().get_camera_3d() == rig_camera))
+	_life.finish(act)
+
+	# Chess: every puzzle, and a wrong answer first.
+	act = await _begin("chess_table", 1.2)
+	_player.wallet.cash = 0.0
+	act.seat.use(_player)
+	await _wait(0.5)
+	hud.choose(act._moves.find(act._puzzle.moves[1]))
+	await _wait(1.5)
+	_check("a wrong move wins nothing", act.solved == 0 and _player.wallet.cash == 0.0)
+	for i in act.PUZZLES.size():
+		await _until(func() -> bool: return hud.is_asking())
+		hud.choose(act._moves.find(act._puzzle.moves[0]))
+		await _wait(1.5)
+	_check("all puzzles can be solved", act.solved == act.PUZZLES.size() and _player.wallet.cash == 5.0 * act.solved, act.solved)
+	act.age = 9999.0
+	_check("the game waits while you sit", not act.is_over())
+	act.seat.use(_player)
+	_check("and ends after you stand up", act.is_over() and _player.station == null)
+	_life.finish(act)
+
+	# Frisbee: the friends play alone, and then with you.
+	act = await _begin("frisbee", 5.0)
+	_check("two friends catch it", await _until(func() -> bool: return act.catches >= 2))
+	act.use(act.actors[0], _player)
+	_check("you get the frisbee", await _until(func() -> bool:
+		if act.can_catch():
+			act.catch_it()
+		return act.is_yours(), 90.0))
+	act.throw_back()
+	_check("and throw it back", await _until(func() -> bool: return act._holder is Person))
+	_check("a miss is picked up again", await _until(func() -> bool: return act.catches == 0, 90.0) and await _until(func() -> bool: return act._holder is Person, 30.0))
+	_player.global_position += Vector3(0.0, 0.0, 30.0)
+	await _wait(0.3)
+	_check("walking away leaves the game", not act.has_joined and not act.must_stay)
+	_life.finish(act)
+
+	# The stoop sale.
+	act = await _begin("stoop_sale", 1.3)
+	_player.wallet.cash = 500.0
+	var wanted: String = act.wares.keys()[0]
+	var price: float = act.get_price(wanted)
+	act.haggle(0.1)
+	_check("haggling works", act.get_price(wanted) < price, act.get_price(wanted))
+	for item: String in act.wares.keys():
+		act._choose(item, _player, hud)
+	_check("you can buy everything", act.wares.is_empty() and _player.wallet.has(wanted) and _player.wallet.cash < 500.0, _player.wallet.cash)
+	_check("and then it is over", act.age + 30.0 > act.duration and not hud.panel.visible)
+	_life.finish(act)
+
+	# The litter.
+	act = await _begin("litter_crew", 4.0)
+	var ripples := _life.ripples
+	_check("there is litter", act.litter.size() == act.AMOUNT, act.litter.size())
+	_check("the neighbors pick it up too", await _until(func() -> bool: return act.litter.size() < act.AMOUNT, 40.0))
+	while not act.litter.is_empty():
+		act._pick_up(_player, act.litter[0])
+		await _wait(0.1)
+	_check("a clean block makes a ripple", _life.ripples == ripples + 1)
+	_life.finish(act)
+
+	# A portrait.
+	act = await _begin("portrait_artist", 1.5)
+	_player.wallet.cash = 20.0
+	act.use(act.actors[0], _player)
+	_check("the painter finishes", await _until(func() -> bool: return act.is_done, 30.0))
+	hud.choose(0)
+	_check("you can buy your portrait", _player.wallet.has("portrait") and is_equal_approx(_player.wallet.cash, 5.0))
+	act.seat.use(_player)
+	_life.finish(act)
+
+	# The photo.
+	act = await _begin("tourist_photo", 2.5)
+	act.use(act.actors[0], _player)
+	hud.choose(1)
+	_check("the tourists get their photo", await _until(func() -> bool: return act.photos == 1 and not act._is_posing))
+	_life.finish(act)
+
+	# The guitarist, the bubbles and the chalk.
+	act = await _begin("busker", 2.5)
+	_player.wallet.cash = 3.0
+	act._answer(0, _player)
+	act._answer(2, _player)
+	_check("a dollar and another song", is_equal_approx(_player.wallet.cash, 2.0) and act._speaker.playing)
+	_life.finish(act)
+	act = await _begin("bubble_maker", 3.0)
+	_check("bubbles fly", await _until(func() -> bool: return act._bubbles.size() >= 3))
+	act.blow(_player.global_position + Vector3.UP, 0.3, Vector3.ZERO)
+	_check("and pop when you touch them", await _until(func() -> bool: return act.popped > 0))
+	_life.finish(act)
+	act = await _begin("chalk_artist", 2.2)
+	act.use(act.actors[0], _player)
+	_check("you draw a flower", act.drawings == 1)
+
+	# Rain ends all of it.
+	Weather.find(self).turn_to("rain", 0.1)
+	await _wait(1.0)
+	_check("rain ends the chalk", act.is_over())
+	var dry := 0
+	_life._free_at.clear()
+	for i in 200:
+		dry += 1 if StreetLife.ALL[_life._choose()].get("dry", false) else 0
+	_check("and nobody starts something new in it", dry == 0, dry)
+	Weather.find(self).turn_to("sunny", 0.1)
+	_life.finish(act)
+
+
+## Starts a scene on the plaza, with you standing in front of it.
+func _begin(act_name: String, distance: float) -> Act:
+	var act := _life.start(act_name, PLAZA)
+	_player.global_position = act.to_global(Vector3(0.0, 0.1, -distance))
+	_player.velocity = Vector3.ZERO
+	await _wait(0.6)
+	return act
+
+
+func _until(is_true: Callable, seconds := 20.0) -> bool:
+	for i in roundi(seconds * 10.0):
+		if is_true.call():
+			return true
+		await _wait(0.1)
+	return is_true.call()
 
 
 func _test_helicopter() -> void:

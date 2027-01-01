@@ -40,6 +40,7 @@ const ALL := {
 	"poems": {name = "Book of poems", price = 11.0, look = "book", color = Color(0.62, 0.24, 0.22), gift = 3},
 	"cookbook": {name = "Cookbook", price = 22.0, look = "book", color = Color(0.90, 0.72, 0.30), gift = 3},
 	"comic": {name = "Comic book", price = 5.0, look = "book", color = Color(0.92, 0.32, 0.20), gift = 2},
+	"portrait": {name = "Portrait of you", price = 15.0, look = "record", color = Color(0.86, 0.66, 0.50), gift = 4},
 	# To wear
 	"sunglasses": {name = "Sunglasses", price = 18.0, look = "glasses", color = Color(0.05, 0.05, 0.06), wear = "sunglasses"},
 	"headphones": {name = "Headphones", price = 59.0, look = "small_box", color = Color(0.16, 0.17, 0.20), wear = "headphones"},
