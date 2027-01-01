@@ -16,13 +16,14 @@ extends Node3D
 ##        │  up/down  │ and kitchen │
 ##        │           │             │
 ##        │  hall      door         │
+##        │            [lift]       │
 ##  front └── door ───┴── windows ──┘
 
 const WALL := 0.25            ## How thick the outside walls are.
 const PARTITION := 0.12       ## How thick the inside walls are.
 const FLOOR_Y := 0.16         ## The ground floor, just above the sidewalk.
 const SLAB := 0.25            ## How thick the floors are.
-const HALL := 3.2             ## From the front wall to the stairs.
+const HALL := 3.6             ## From the front wall to the stairs.
 const STRIP := 2.5            ## Width of the hall and stairs.
 const FLIGHT := 2.8           ## Length of one flight, seen from above.
 const FLIGHT_WIDTH := 1.2
@@ -30,6 +31,10 @@ const LANDING := 1.1
 const BATHROOM := 3.0
 const DOORWAY := Vector2(1.0, 2.1)
 const PARAPET := 0.9
+## The lift shaft, in the corner between the hall and the front wall.
+const LIFT_SIZE := Vector2(1.44, 1.56) ## Width and depth, as you see it from the hall.
+const LIFT_DOOR := 0.9
+const LIFT_FROM := 6.35       ## Narrower buildings have no room for one.
 
 ## Lets indoor lamps light only indoor things, and not shine through walls.
 const INDOOR_LAYER := 2
@@ -47,6 +52,7 @@ var has_gym := false
 var house_number: int
 var front_door: Door
 var is_loaded := false
+var lifts: Array[Lift] = []
 
 # Handy positions, worked out once in setup().
 var left: float
@@ -54,6 +60,7 @@ var right: float
 var front: float
 var back: float
 var strip_right: float
+var stair_left: float
 var stair_front: float
 var stair_back: float
 var bath_back: float
@@ -61,6 +68,8 @@ var bath_back: float
 var _interior: Node3D
 var _glass: MeshInstance3D
 var _loading := false
+## The lift doors on the roof are always there, like everything else outside.
+var _roof_landings: Array[LiftLanding] = []
 
 static var _far_glass: ShaderMaterial
 static var _near_glass: StandardMaterial3D
@@ -80,18 +89,23 @@ func setup(building: Dictionary) -> void:
 	seed_value = int(building.bin)
 	house_number = 10 + seed_value % 180
 
+	_plan()
+	_build_outside()
+
+
+## Works out where everything goes.
+func _plan() -> void:
 	left = -width / 2.0 + WALL
 	right = -left
 	front = depth / 2.0 - WALL
 	back = -front
 	strip_right = left + STRIP
+	stair_left = left
 	stair_front = front - HALL
 	stair_back = stair_front - FLIGHT - LANDING
 	bath_back = stair_back - BATHROOM
 	if bath_back < back + 0.6:
 		bath_back = back
-
-	_build_outside()
 
 
 func floor_y(level: int) -> float:
@@ -110,6 +124,67 @@ func contains(point: Vector3) -> bool:
 	return distance_to(point) <= 0.0 and point.y < global_position.y + height - 0.5
 
 
+# ---------- Lifts ----------
+
+func has_lift() -> bool:
+	return width >= LIFT_FROM
+
+
+## Where the shafts go through the floors, seen from above.
+func get_lift_holes() -> Array[Rect2]:
+	if not has_lift():
+		return []
+	return [Rect2(strip_right + PARTITION, front - LIFT_SIZE.x, LIFT_SIZE.y, LIFT_SIZE.x)]
+
+
+## The middle of each lift's doorway on the ground floor, with +Z into the hall.
+func get_lift_places() -> Array[Transform3D]:
+	if not has_lift():
+		return []
+	return [Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(strip_right + PARTITION, FLOOR_Y, front - LIFT_SIZE.x / 2.0))]
+
+
+func get_lift_size() -> Vector2:
+	return LIFT_SIZE
+
+
+func get_lift_door() -> float:
+	return LIFT_DOOR
+
+
+func _add_lifts() -> void:
+	var heights: Array[float] = []
+	var names: Array[String] = []
+	for level in floors + 1:
+		heights.append(floor_y(level) - FLOOR_Y)
+		names.append(str(level + 1) if level < floors else "R")
+	var places := get_lift_places()
+	for i in places.size():
+		var lift := Lift.new()
+		lift.name = "Lift%d" % (i + 1)
+		lift.setup(get_lift_size(), get_lift_door(), heights, names)
+		lift.transform = places[i]
+		add_child(lift)
+		lifts.append(lift)
+		lift.add_landing(_roof_landings[i])
+
+
+## The doors and the call buttons on one floor. Level "floors" is the roof.
+func add_landings(parent: Node3D, level: int) -> Array[LiftLanding]:
+	var made: Array[LiftLanding] = []
+	var places := get_lift_places()
+	for i in places.size():
+		var landing := LiftLanding.new()
+		landing.name = "LiftDoor%d" % (i + 1)
+		landing.setup(level, get_lift_door(), PARTITION)
+		landing.transform = places[i].translated(Vector3.UP * (floor_y(level) - FLOOR_Y))
+		parent.add_child(landing)
+		made.append(landing)
+		if i < lifts.size():
+			lifts[i].add_landing(landing)
+	return made
+
+
 # ---------- Loading and unloading ----------
 
 func load_interior() -> void:
@@ -120,6 +195,7 @@ func load_interior() -> void:
 	interior.name = "Inside"
 	add_child(interior)
 	_interior = interior
+	_add_lifts()
 	for level in floors:
 		InteriorBuilder.build_floor(self, interior, level)
 		# Wait for the next frame, so building five floors never causes a stutter.
@@ -136,6 +212,11 @@ func unload_interior() -> void:
 		return
 	_interior.queue_free()
 	_interior = null
+	for lift in lifts:
+		lift.queue_free()
+	lifts.clear()
+	for landing in _roof_landings:
+		landing.show_open(0.0)
 	_loading = false
 	is_loaded = false
 	_glass.material_override = _get_far_glass()
@@ -169,7 +250,7 @@ func get_holes(side: String) -> Array[Rect2]:
 					holes.append(Rect2(1.5 - 0.55, y, 1.1, 2.35))
 				else:
 					holes.append(Rect2(1.5 - 0.45, y + 0.75, 0.9, 1.6))
-				_add_window_row(holes, STRIP + WALL + 0.35, width - WALL - 0.3, y)
+				_add_window_row(holes, get_windows_from(), width - WALL - 0.3, y)
 			"back":
 				_add_window_row(holes, WALL + 0.3, width - WALL - STRIP - 0.35, y)
 				if bath_back == back:
@@ -185,6 +266,11 @@ func get_holes(side: String) -> Array[Rect2]:
 	return holes
 
 
+## The first windows at the front start behind the lift.
+func get_windows_from() -> float:
+	return STRIP + WALL + (PARTITION * 2.0 + LIFT_SIZE.y + 0.15 if has_lift() else 0.35)
+
+
 func _add_window_row(holes: Array[Rect2], from: float, to: float, y: float) -> void:
 	var count := maxi(1, floori((to - from) / 2.0))
 	var spacing := (to - from) / count
@@ -197,8 +283,14 @@ func get_room_walls(level: int) -> Array[float]:
 	if has_gym and level == 0:
 		return []
 	var walls: Array[float] = [_keep_clear(back + clampf((front - back) * 0.36, 3.2, 5.0))]
+	var last := front - 8.6
 	if front - walls[0] > 11.5:
-		walls.append(_keep_clear(front - 8.6))
+		# Long buildings have more bedrooms, not one endless one.
+		var rooms := maxi(1, roundi((last - walls[0]) / 5.0))
+		for i in rooms:
+			var wall := _keep_clear(lerpf(walls[0], last, (i + 1.0) / rooms))
+			if wall - walls[-1] > 2.4:
+				walls.append(wall)
 	return walls
 
 
@@ -327,13 +419,15 @@ func _add_opening(kit: MeshKit, glass: SurfaceTool, side: String, index: int, ho
 			kit.solid.append(middle - out * 0.12 + half_wide * vertex.x + half_tall * vertex.y)
 
 
-## The floor areas around the stairwell, as seen from above.
+## The floor areas around the stairwell and the lifts, as seen from above.
 func get_slab_areas() -> Array[Rect2]:
-	return [
-		Rect2(left, stair_front, right - left, front - stair_front),
-		Rect2(strip_right, stair_back, right - strip_right, stair_front - stair_back),
-		Rect2(left, back, right - left, stair_back - back),
-	]
+	return cut(Rect2(left, back, right - left, front - back), get_floor_holes())
+
+
+func get_floor_holes() -> Array[Rect2]:
+	var holes: Array[Rect2] = [Rect2(stair_left, stair_back, STRIP, stair_front - stair_back)]
+	holes.append_array(get_lift_holes())
+	return holes
 
 
 func _build_roof(kit: MeshKit) -> void:
@@ -365,11 +459,28 @@ func _build_roof(kit: MeshKit) -> void:
 	roof_door.position = Vector3(door_x - 0.5, height, z1 - 0.075)
 	add_child(roof_door)
 
+	if has_lift():
+		_build_lift_house(kit, get_lift_holes()[0], shade, tall + 0.2)
+	_roof_landings = add_landings(self, floors)
+
 	# Things that live on roofs.
 	if width > 7.0:
 		kit.block("painted_metal", Vector3(right - 1.2, height, back + 2.2), Vector3(1.1, 0.95, 1.1), Color(0.62, 0.63, 0.62))
 		kit.bar("painted_metal", Vector3(right - 1.2, height + 0.95, back + 2.2), Vector3(right - 1.2, height + 1.0, back + 2.2), 0.42, 0.42, 14, Color(0.18, 0.18, 0.18))
 	kit.bar("painted_metal", Vector3(right - 0.5, height, 0.0), Vector3(right - 0.5, height + 0.8, 0.0), 0.07, 0.07, 8, Color(0.5, 0.5, 0.5))
+
+
+## The other little house on the roof, where the lift comes out.
+func _build_lift_house(kit: MeshKit, hole: Rect2, shade: Color, tall: float) -> void:
+	var thick := PARTITION
+	var middle := hole.get_center()
+	kit.block("brick", Vector3(hole.end.x + thick / 2.0, height, middle.y), Vector3(thick, tall, hole.size.y + thick * 2.0), shade)
+	for z: float in [hole.position.y - thick / 2.0, hole.end.y + thick / 2.0]:
+		kit.block("brick", Vector3(middle.x, height, z), Vector3(hole.size.x, tall, thick), shade)
+	var doorway := Rect2(middle.y - LIFT_DOOR / 2.0, height, LIFT_DOOR, Lift.DOOR_TALL)
+	for piece in cut(Rect2(hole.position.y - thick, height, hole.size.y + thick * 2.0, tall), [doorway] as Array[Rect2]):
+		kit.box("brick", Vector3(hole.position.x - thick / 2.0, piece.get_center().y, piece.get_center().x), Vector3(thick, piece.size.y, piece.size.x), shade)
+	kit.block("roof", Vector3(middle.x, height + tall, middle.y), Vector3(hole.size.x + 0.5, 0.15, hole.size.y + 0.5))
 
 
 func _build_front_details(trim: Color, ledge: Color) -> void:
@@ -384,6 +495,20 @@ func _build_front_details(trim: Color, ledge: Color) -> void:
 		var x := lerpf(-width / 2.0 + 0.15, width / 2.0 - 0.15, float(i) / brackets)
 		kit.box("plain", Vector3(x, top - 0.36, z + 0.16), Vector3(0.14, 0.50, 0.32), trim.darkened(0.05))
 	kit.box("stone", Vector3(0, floor_y(1) - 0.12, z + 0.05), Vector3(width, 0.18, 0.10), ledge)
+
+	# In front of the lift shaft there is only a window with its blind down, so the
+	# front still looks regular from the street.
+	if has_lift():
+		var blind_x := -width / 2.0 + (STRIP + WALL + get_windows_from()) / 2.0 - 0.05
+		for level in floors:
+			var middle := Vector3(blind_x, floor_y(level) + 1.55, z)
+			kit.box("plain", middle + Vector3(0, 0, 0.005), Vector3(0.90, 1.60, 0.01), Color(0.72, 0.69, 0.62))
+			for side: float in [-1.0, 1.0]:
+				kit.box("plain", middle + Vector3(side * 0.45, 0, 0.02), Vector3(0.06, 1.6, 0.04), trim)
+			for y: float in [-0.78, 0.0, 0.78]:
+				kit.box("plain", middle + Vector3(0, y, 0.02), Vector3(0.9, 0.055, 0.04), trim)
+			kit.box("stone", middle + Vector3(0, 0.91, 0.03), Vector3(1.2, 0.22, 0.12), ledge)
+			kit.box("stone", middle + Vector3(0, -0.85, 0.06), Vector3(1.14, 0.10, 0.20), ledge)
 
 	# A canopy and lamps, so you can tell from the street which doors open.
 	var door_x := -width / 2.0 + 1.5

@@ -15,6 +15,7 @@ const VERSIONS := {
 	"bark": 4, "wings": 1, "weights": 1, "cheer": 1, "phone": 1,
 	"punch": 3, "whoosh": 2, "swish": 2, "rim": 1, "cash": 1, "beep": 1, "click": 1, "coins": 1,
 	"bite": 1, "gulp": 1, "shelf": 1, "thunder": 2,
+	"lift_ding": 1, "lift_door": 1,
 }
 
 static var _loaded := {}
