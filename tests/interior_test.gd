@@ -174,7 +174,8 @@ func _go_to(goal: Vector2, run := false) -> bool:
 	if run:
 		Input.action_press("run")
 	var arrived := false
-	for frame in 60 * 6:
+	var limit := 60.0 * maxf(6.0, goal.distance_to(_local()) * 0.8) # Long houses take longer.
+	for frame in int(limit):
 		if goal.distance_to(_local()) < 0.22:
 			arrived = true
 			break
