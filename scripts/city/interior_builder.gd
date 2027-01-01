@@ -14,7 +14,7 @@ const ROOM_COLORS: Array[Color] = [
 const SKIRTING := Color(0.90, 0.88, 0.84)
 
 
-static func build_floor(home: EnterableBuilding, parent: Node3D, level: int) -> void:
+static func build_floor(home: EnterableBuilding, parent: Node3D, level: int) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = home.seed_value * 31 + level
 	var root := Node3D.new()
@@ -42,6 +42,7 @@ static func build_floor(home: EnterableBuilding, parent: Node3D, level: int) -> 
 	mesh.layers = EnterableBuilding.INDOOR_LAYER
 	root.add_child(mesh)
 	root.add_child(kit.make_body("RoomsBody"))
+	return root
 
 
 # ---------- Floors, walls and stairs ----------

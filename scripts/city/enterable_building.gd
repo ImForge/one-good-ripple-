@@ -2,8 +2,9 @@ class_name EnterableBuilding
 extends Node3D
 ## A building you can walk into, from the front door up to the roof.
 ##
-## The outside is always there. The inside is only built when the player is close,
-## one floor per frame, and thrown away again when they leave (see interiors.gd).
+## The outside is always there. Inside, only the floors around the player exist. They
+## are built one at a time and thrown away again behind you (see interiors.gd), so a
+## phone never has to hold a whole building.
 ##
 ## Everything is measured from the middle of the building at street level.
 ## +Z points out of the front door, and "left" is the left as you face the front.
@@ -66,8 +67,9 @@ var stair_back: float
 var bath_back: float
 
 var _interior: Node3D
-var _glass: MeshInstance3D
-var _loading := false
+var _floors := {}              ## Level: its node, for the floors that exist now.
+var _panes: Array[MeshInstance3D] = [] ## The glass of each floor, for when you are near.
+var _far_pane: MeshInstance3D ## All of it in one piece, for when you are not.
 ## The lift doors on the roof are always there, like everything else outside.
 var _roof_landings: Array[LiftLanding] = []
 
@@ -91,6 +93,8 @@ func setup(building: Dictionary) -> void:
 
 	_plan()
 	_build_outside()
+	_join_panes()
+	_hide_small_things()
 
 
 ## Works out where everything goes.
@@ -188,52 +192,100 @@ func add_landings(parent: Node3D, level: int) -> Array[LiftLanding]:
 # ---------- Loading and unloading ----------
 
 func load_interior() -> void:
-	if is_loaded or _loading:
+	if is_loaded:
 		return
-	_loading = true
-	var interior := Node3D.new()
-	interior.name = "Inside"
-	add_child(interior)
-	_interior = interior
+	_interior = Node3D.new()
+	_interior.name = "Inside"
+	add_child(_interior)
 	_add_lifts()
-	for level in floors:
-		InteriorBuilder.build_floor(self, interior, level)
-		# Wait for the next frame, so building five floors never causes a stutter.
-		await get_tree().process_frame
-		if _interior != interior:
-			return # The player left again while we were busy.
-	_loading = false
 	is_loaded = true
-	_glass.material_override = _get_near_glass()
+	_show_rooms()
 
 
 func unload_interior() -> void:
-	if _interior == null:
+	if not is_loaded:
 		return
 	_interior.queue_free()
 	_interior = null
+	_floors.clear()
 	for lift in lifts:
 		lift.queue_free()
 	lifts.clear()
 	for landing in _roof_landings:
 		landing.show_open(0.0)
-	_loading = false
 	is_loaded = false
-	_glass.material_override = _get_far_glass()
+	_show_rooms()
 	if front_door.is_open:
 		front_door.set_open(false)
+		if front_door.partner:
+			front_door.partner.set_open(false)
 
 
-## Turns on the lamps on the floors around this height, and turns off the rest.
-## Lamps shine through floors here, so five lit floors would be both slow and wrong.
-func light_floors_near(y: float) -> void:
-	if _interior == null:
-		return
-	for floor_node in _interior.get_children():
-		var middle := floor_y(floor_node.get_meta("level")) + story / 2.0
-		var near := absf(middle - (y + 1.0)) < story * 1.2
-		for lamp in floor_node.find_children("Lamp*", "OmniLight3D", false, false):
-			(lamp as OmniLight3D).visible = near
+func get_level(y: float) -> int:
+	return clampi(floori((y - FLOOR_Y + 0.5) / story), 0, floors - 1)
+
+
+func has_floor(level: int) -> bool:
+	return _floors.has(level)
+
+
+## Called a few times a second while you are near: builds the floor you are on and the
+## ones above and below, and removes the rest. While a lift takes you somewhere, only
+## the floor you are going to is needed, and it is built behind closed doors.
+## Builds one floor at most, and says if it did, so the picture never stops for long.
+func update_floors(y: float) -> bool:
+	if not is_loaded:
+		return false
+	var here := get_level(y)
+	var wanted: Array[int] = [here, here + 1, here - 1]
+	var is_riding := false
+	for lift in lifts:
+		if lift.is_carrying() and lift.get_next() >= 0:
+			here = mini(lift.get_next(), floors - 1)
+			wanted = [here]
+			is_riding = true
+	var has_changed := false
+	for level: int in _floors.keys():
+		if level not in wanted:
+			_floors[level].queue_free()
+			_floors.erase(level)
+			has_changed = true
+	var has_built := false
+	for level in wanted:
+		if level >= 0 and level < floors and not _floors.has(level):
+			_floors[level] = _build_floor(level)
+			has_built = true
+			break
+	if has_changed or has_built:
+		_show_rooms()
+	# Lamps shine through floors here, so lighting them all would be slow and wrong.
+	for level: int in _floors:
+		var is_near := is_riding or absf(floor_y(level) + story / 2.0 - (y + 1.0)) < story * _get_lamp_reach()
+		for lamp in _floors[level].find_children("Lamp*", "OmniLight3D", false, false):
+			(lamp as OmniLight3D).visible = is_near
+	_bring_people(here)
+	return has_built
+
+
+func _build_floor(level: int) -> Node3D:
+	return InteriorBuilder.build_floor(self, _interior, level)
+
+
+## How many floors away a lamp still has to be on.
+func _get_lamp_reach() -> float:
+	return 0.8
+
+
+func _bring_people(_level: int) -> void:
+	pass
+
+
+## Clear glass where the real rooms are, and painted ones behind it elsewhere.
+func _show_rooms() -> void:
+	_far_pane.visible = not is_loaded
+	for level in floors:
+		_panes[level].visible = is_loaded
+		_panes[level].material_override = _get_near_glass() if _floors.has(level) else _get_far_glass()
 
 
 # ---------- Windows and doors ----------
@@ -347,8 +399,10 @@ static func cut(area: Rect2, holes: Array[Rect2]) -> Array[Rect2]:
 
 func _build_outside() -> void:
 	var kit := MeshKit.new()
-	var glass := SurfaceTool.new()
-	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var glass: Array[SurfaceTool] = []
+	for level in floors:
+		glass.append(SurfaceTool.new())
+		glass[level].begin(Mesh.PRIMITIVE_TRIANGLES)
 	var trim := Color(0.80, 0.77, 0.70) if seed_value % 3 else Color(0.20, 0.20, 0.21)
 	var ledge := Color(0.72, 0.68, 0.60)
 
@@ -369,19 +423,49 @@ func _build_outside() -> void:
 		kit.quad("stone", origin + along * length / 2.0 + Vector3.UP * (height + PARAPET) - out * WALL / 2.0,
 			along * length / 2.0, -out * WALL / 2.0, ledge)
 		for i in holes.size():
-			_add_opening(kit, glass, side, i, holes[i], origin, along, out, trim, ledge)
+			_add_opening(kit, glass[get_level(holes[i].position.y)], side, i, holes[i], origin, along, out, trim, ledge)
 
 	_build_roof(kit)
 	add_child(kit.make_node("Outside"))
 	add_child(kit.make_body("OutsideBody"))
 	_build_front_details(trim, ledge)
 
-	_glass = MeshInstance3D.new()
-	_glass.name = "Glass"
-	_glass.mesh = glass.commit()
-	_glass.material_override = _get_far_glass()
-	_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_glass)
+	for level in floors:
+		_add_pane(level, glass[level].commit())
+
+
+## The glass is one object per floor, because every floor comes and goes by itself.
+func _add_pane(level: int, mesh: ArrayMesh) -> void:
+	var pane := MeshInstance3D.new()
+	pane.name = "Glass%d" % (level + 1)
+	pane.mesh = mesh
+	pane.material_override = _get_far_glass()
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pane)
+	_panes.append(pane)
+
+
+func _join_panes() -> void:
+	var all := SurfaceTool.new()
+	for pane in _panes:
+		if pane.mesh.get_surface_count() > 0:
+			all.append_from(pane.mesh, 0, Transform3D.IDENTITY)
+	_far_pane = MeshInstance3D.new()
+	_far_pane.name = "Glass"
+	_far_pane.mesh = all.commit()
+	_far_pane.material_override = _get_far_glass()
+	_far_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_far_pane)
+	_show_rooms()
+
+
+## Nobody sees a door handle from across the park. With a hundred buildings, not
+## drawing those saves a phone a lot of work.
+func _hide_small_things() -> void:
+	for child in get_children():
+		if child is Door or child is LiftLanding:
+			for part: GeometryInstance3D in child.find_children("*", "GeometryInstance3D", true, false):
+				part.visibility_range_end = 60.0
 
 
 ## The edges of a hole in the wall and, for windows, the frame and glass.

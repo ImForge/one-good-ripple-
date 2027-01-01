@@ -111,6 +111,8 @@ func get_prompt() -> String:
 	if _typed:
 		return "Floor %s..." % _typed
 	var aimed := find_aimed()
+	if aimed < 0 and DisplayServer.is_touchscreen_available():
+		return "Choose a floor"
 	if aimed < 0:
 		var last := lift.names.size() - 1
 		var has_roof := lift.names[last] == "R"
@@ -122,10 +124,27 @@ func get_prompt() -> String:
 
 func use(player: Player) -> void:
 	var aimed := find_aimed()
-	if aimed < 0:
+	if aimed < 0 and DisplayServer.is_touchscreen_available():
+		show_list()
+	elif aimed < 0:
 		_turn_to_me(player)
 	else:
 		press(aimed)
+
+
+## On a phone the real buttons are too small for a finger, so they become a list.
+func show_list() -> void:
+	var hud := Hud.find(self)
+	if hud == null:
+		return
+	var lines: Array[Array] = []
+	for i in lift.names.size():
+		lines.append([i, "The roof" if lift.names[i] == "R" else "Floor %s" % lift.names[i], "you are here" if lift.is_here(i) else ""])
+	for i in EXTRAS.size():
+		lines.append([lift.names.size() + i, EXTRA_WORDS[i], ""])
+	hud.panel.open("Where to?", lines, "Tab: more   E: close", self, func(number: int) -> void:
+		hud.panel.close()
+		press(number))
 
 
 func press(number: int) -> void:
