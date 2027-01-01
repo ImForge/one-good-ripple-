@@ -71,7 +71,7 @@ someone has looked at it. Something that only looks right is "partly done".
 1. **Saving** cash, things, ripples and what people think of you.
 2. **Speed on a GTX 1650**, once it has been tried there.
 3. **Homes and daily routines** for neighbors, and shop hours.
-4. **More real insides:** offices, a diner to sit in, a laundromat.
+4. **More real insides:** a diner to sit in, a laundromat.
 5. **Dents, scratches and broken lights.**
 6. **Voices** for shopkeepers and conversations.
 7. **More quests**, a taxi you can hail, buses.

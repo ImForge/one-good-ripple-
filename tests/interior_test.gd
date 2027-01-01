@@ -1,6 +1,7 @@
 extends Node
 ## Visits every building you can enter: opens the front door, looks into each
-## apartment, climbs all the stairs to the roof, and walks back out.
+## apartment, climbs all the stairs to the roof, and walks back out. In the towers it
+## climbs to the roof too.
 ##
 ## Run it from a terminal in the project folder:
 ##   godot --headless --fixed-fps 60 res://tests/interior_test.tscn
@@ -39,7 +40,11 @@ func _ready() -> void:
 		if is_sample and i >= 20 and i % 11:
 			continue
 		_home = homes[i]
-		var problem := await _visit()
+		var problem := ""
+		if _home is TowerBuilding:
+			problem = await _visit_tower()
+		else:
+			problem = await _visit()
 		_check("building %d, number %d, %d floors" % [i, _home.house_number, _home.floors], problem.is_empty(), problem if problem else "roof and back")
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -101,6 +106,48 @@ func _visit() -> String:
 	_player.global_position = Vector3(0, 0.2, 0) # The park is far from all of them.
 	await _wait(0.6)
 	return "the inside was not removed" if _home.is_loaded else ""
+
+
+## Through the double doors, up all the stairs of a tower, and out on the roof.
+func _visit_tower() -> String:
+	var tower := _home as TowerBuilding
+	var up_x := tower.stair_left + 0.6
+	var down_x := tower.strip_right - 0.6
+	var landing_z := tower.stair_back + 0.55
+	var hall_z := tower.stair_front + 0.75
+	_player.global_position = tower.global_transform * Vector3(-0.5, 0.2, tower.depth / 2.0 + 1.5)
+	_player.velocity = Vector3.ZERO
+	_player.reset_physics_interpolation()
+	await _wait(1.0)
+	if await _go_to(Vector2(-0.5, tower.front - 1.0)):
+		return "walked through the closed front door"
+	if not await _open("front door", Vector2(-0.5, 0)):
+		return "no prompt at the front door"
+	if not tower.front_door.partner.is_open:
+		return "only half of the front door opened"
+	for step: Vector2 in [Vector2(-0.5, tower.front - 1.2), Vector2(tower.lift_middles[0], (tower.front + tower.stair_front) / 2.0), Vector2(tower.lift_middles[0], hall_z + 0.3), Vector2(down_x, hall_z)]:
+		if not await _go_to(step):
+			return "stuck in the lobby at %s" % _local()
+	for level in tower.floors:
+		if absf(_player.position.y - tower.floor_y(level)) > 0.03:
+			return "floor %d is at the wrong height: %.2f" % [level + 1, _player.position.y]
+		if tower.toilet_left < INF and level < 2:
+			var door_x := tower.toilet_left + 0.75
+			if not await _go_to(Vector2(door_x, hall_z)) or not await _open("restroom door", Vector2(door_x, tower.back)) \
+					or not await _go_to(Vector2(door_x, tower.stair_front - 0.8)) or not await _go_to(Vector2(door_x, hall_z)) or not await _go_to(Vector2(down_x, hall_z)):
+				return "stuck at the restroom on floor %d at %s" % [level + 1, _local()]
+		for step: Vector2 in [Vector2(up_x, hall_z), Vector2(up_x, landing_z), Vector2(down_x, landing_z), Vector2(down_x, hall_z)]:
+			if not await _go_to(step, step.y < hall_z - 0.1):
+				return "stuck on the stairs above floor %d at %s" % [level + 1, _local()]
+	if not await _open("roof door", Vector2(down_x, tower.front)):
+		return "no prompt at the roof door"
+	if not await _go_to(Vector2(down_x, tower.stair_front + 2.6)):
+		return "stuck at the roof door"
+	if absf(_player.position.y - tower.height) > 0.03:
+		return "the roof is at the wrong height"
+	_player.global_position = Vector3(0, 0.2, 0)
+	await _wait(0.6)
+	return "the inside was not removed" if tower.is_loaded else ""
 
 
 func _visit_apartment(level: int, hall_x: float, hall_z: float) -> String:
@@ -181,6 +228,9 @@ func _go_to(goal: Vector2, run := false) -> bool:
 			break
 		_turn_to(goal)
 		await get_tree().physics_frame
+	if not arrived and _player.get_slide_collision_count() > 0:
+		var hit := _player.get_slide_collision(_player.get_slide_collision_count() - 1)
+		print("      blocked by %s of %s at %s" % [hit.get_collider().name, hit.get_collider().get_parent().name, _home.global_transform.affine_inverse() * hit.get_position()])
 	Input.action_release("move_forward")
 	Input.action_release("run")
 	return arrived

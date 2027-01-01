@@ -66,6 +66,7 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		_plan_shops()
 		_build_places()
+		_open_more_houses()
 	_build_buildings()
 	_build_arch()
 	_build_fountain()
@@ -318,20 +319,36 @@ func _add_far(node_name: String, tool: SurfaceTool) -> MeshInstance3D:
 
 # ---------- Buildings ----------
 
+## Everything that is shaped like a box and faces a street gets a real inside too.
+func _open_more_houses() -> void:
+	var taken: Array[int] = []
+	for key: String in _shop_spots:
+		taken.append(int(key.get_slice(" ", 0)))
+	OpenHouses.open(city, taken)
+
+
+func _add_enterable(building: Dictionary) -> void:
+	var home: EnterableBuilding = TowerBuilding.new() if building.entrance.get("kind") == "tower" else EnterableBuilding.new()
+	home.name = "Building%s" % building.bin
+	home.has_gym = building.bin in GYMS
+	home.setup(building)
+	add_child(home, true)
+	_show_only_near(home, DETAILED)
+	_add_far_look(building)
+	enterable.append(home)
+
+
 func _build_buildings() -> void:
-	# Sort the buildings into chunks by where their first corner is.
+	# The ones marked on the map come first, so the gyms stay where they are.
+	for is_marked: bool in [true, false]:
+		for building: Dictionary in city.buildings:
+			if building.entrance and building.entrance.has("kind") != is_marked:
+				_add_enterable(building)
+	# Sort the others into chunks by where their first corner is.
 	var chunks := {}
 	for number in city.buildings.size():
 		var building: Dictionary = city.buildings[number]
 		if building.entrance:
-			var home := EnterableBuilding.new()
-			home.name = "Building%s" % building.bin
-			home.has_gym = building.bin in GYMS
-			home.setup(building)
-			add_child(home)
-			_show_only_near(home, DETAILED)
-			_add_far_look(building)
-			enterable.append(home)
 			continue
 		var corner: Array = building.rings[0].points
 		var key := Vector2i(floori(corner[0] / CHUNK_SIZE), floori(corner[1] / CHUNK_SIZE))
