@@ -33,6 +33,8 @@ const ALL := {
 	"cheerful_speech": {rarity = Rarity.UNCOMMON, room = 2.4, rest = 300.0},
 	"lost_dog": {rarity = Rarity.UNCOMMON, room = 1.2, rest = 1500.0},
 	"need_a_ride": {rarity = Rarity.UNCOMMON, room = 1.0, rest = 900.0},
+	"lost_pages": {rarity = Rarity.UNCOMMON, room = 1.2, rest = 1500.0},
+	"surprise_party": {rarity = Rarity.UNCOMMON, room = 2.6, rest = 1800.0},
 	"star": {rarity = Rarity.RARE, room = 2.4, rest = 400.0},
 	"mafia": {rarity = Rarity.RARE, room = 1.8, rest = 400.0},
 	# Things people do that you can join in with.
@@ -104,11 +106,14 @@ func _physics_process(delta: float) -> void:
 		_invite_helicopter()
 	for act_name: String in _promised.duplicate():
 		# Narrow streets have no room for a table, so look farther away as well.
-		var spot := _find_room(1.5)
+		var room := maxf(ALL[act_name].room, 1.5) if ALL.has(act_name) else 1.5
+		var spot := _find_room(room)
 		if not spot.is_finite():
-			spot = _find_room(1.5, 260.0)
-		if spot.is_finite() and start(act_name, spot):
+			spot = _find_room(room, 260.0)
+		var act := start(act_name, spot) if spot.is_finite() else null
+		if act:
 			_promised.erase(act_name)
+			_expect(act)
 	if acts.size() < ceili(amounts[_graphics.level] * DayTime.get_busyness(self)):
 		start(_choose())
 
@@ -151,9 +156,19 @@ func finish(act: Act) -> void:
 
 ## Makes sure a scene will happen soon, like a date you said yes to.
 func promise(act_name: String) -> void:
-	var is_here := acts.any(func(act: Act) -> bool: return act.get_meta("act") == act_name)
-	if not is_here and act_name not in _promised:
+	for act in acts:
+		if act.get_meta("act") == act_name and not act.is_over():
+			_expect(act)
+			return
+	if act_name not in _promised:
 		_promised.append(act_name)
+
+
+## It waits for you, and shows you the way.
+func _expect(act: Act) -> void:
+	act.is_expected = true
+	act.must_stay = true
+	act.duration = maxf(act.duration, act.age + 900.0)
 
 
 ## The closest spot people can walk on.

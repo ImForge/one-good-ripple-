@@ -15,6 +15,8 @@ var actors: Array[Person] = []
 var age := 0.0
 ## Quests set this once you have said yes: they wait, even if you go far away.
 var must_stay := false
+## Someone texted you to come here, so the way to it shows from the start.
+var is_expected := false
 ## Longer than this and it is over, as soon as nobody is looking.
 var duration := 240.0
 ## Nobody does this in the rain, so it ends when the rain starts.
@@ -161,6 +163,20 @@ func add_music(what: String, where: Vector3, volume: float, reach: float) -> Aud
 	add_child(speaker)
 	speaker.play()
 	return speaker
+
+
+## A place on the sidewalk this far from a point. Unlike StreetLife.find_spot, which
+## tries the whole city, it also finds places very close by.
+func find_place(from: Vector3, closest: float, farthest: float) -> Vector3:
+	var best := life.get_sidewalk(from)
+	for attempt in 24:
+		var spot := from + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(closest, farthest)
+		if life.is_walkable(spot):
+			return life.get_sidewalk(spot)
+		var near := life.get_sidewalk(spot)
+		if near.distance_to(from) > best.distance_to(from) and near.distance_to(from) < farthest:
+			best = near
+	return best
 
 
 ## The flash and click of someone taking a photo.

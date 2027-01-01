@@ -121,6 +121,9 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
    far to the north-east. On Astor Place, east of the park, **push the big black cube**.
 12. Look for people you can join: a cup game, a chess table, a portrait painter, a guitarist,
     a frisbee in the park, a stoop sale, or neighbors picking up litter.
+11. Two small quests: if someone's pages fly off in the wind, run after them. If Rosa
+   whispers about a birthday, help her. They also text you.
+12. Look for two people arguing. You have a few seconds to calm them down.
 13. Press **F6** until it rains.
 14. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
 15. Press **F3** and run across the map. Aim for about 60. If it is lower, press
@@ -257,6 +260,7 @@ keyboard alone while they run.
 | `tests/life_test.tscn` | Every street scene, from start to end | |
 | `tests/gym_test.tscn` | Every machine in all six gyms | |
 | `tests/phone_test.tscn` | Every answer to every text, benches and the quests | |
+| `tests/quest_test.tscn` | The lost poem and the surprise party, from start to end | |
 | `tests/day_test.tscn` | The clock, the sun and the lamps | |
 | `tests/traffic_test.tscn` | Crashes, jams, red lights, and cars that pass by you | |
 | `tests/shop_test.tscn` | Every shop, buying, selling, stealing, gas | |
