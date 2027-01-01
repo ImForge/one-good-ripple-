@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/mountain/mountain.gd" id="mountain"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="player"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="hud"]
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="sky"]
+[ext_resource type="Script" path="res://scripts/graphics.gd" id="graphics"]
+[ext_resource type="Script" path="res://scripts/mountain/mountain_weather.gd" id="weather"]
+[ext_resource type="Script" path="res://scripts/city/day_time.gd" id="day_time"]
+
+[sub_resource type="ShaderMaterial" id="sky_material"]
+shader = ExtResource("sky")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+radiance_size = 3
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_sky_contribution = 1.0
+ambient_light_energy = 1.0
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 0.92
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 0.98
+ssao_radius = 1.4
+ssao_intensity = 2.4
+glow_intensity = 0.4
+glow_bloom = 0.03
+glow_hdr_threshold = 1.4
+fog_enabled = true
+fog_light_color = Color(0.70, 0.79, 0.88, 1)
+fog_density = 0.0011
+fog_aerial_perspective = 0.5
+fog_sky_affect = 0.0
+
+[node name="Mountain" type="Node3D"]
+script = ExtResource("mountain")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-42, 38, 0)
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 1.7
+light_angular_distance = 0.5
+light_volumetric_fog_energy = 2.2
+shadow_enabled = true
+shadow_bias = 0.05
+shadow_normal_bias = 1.2
+shadow_blur = 1.0
+directional_shadow_max_distance = 170.0
+
+[node name="Graphics" type="Node" parent="." node_paths=PackedStringArray("world", "sun")]
+script = ExtResource("graphics")
+world = NodePath("../WorldEnvironment")
+sun = NodePath("../Sun")
+
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector3(-252, 54, 214)
+
+[node name="Hud" parent="." instance=ExtResource("hud")]
+
+[node name="DayTime" type="Node3D" parent="."]
+script = ExtResource("day_time")
+
+[node name="Weather" type="Node3D" parent="."]
+script = ExtResource("weather")

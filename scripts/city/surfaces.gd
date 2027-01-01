@@ -55,18 +55,31 @@ static func find(key: String) -> Material:
 	return _made[key]
 
 
+## Lets another part of the game bring its own material, for MeshKit to use by name.
+static func add(key: String, material: Material) -> void:
+	_made[key] = material
+
+
 static func _make(key: String) -> Material:
 	if key == "clear_glass":
 		return _make_glass()
 	var settings: Dictionary = SETTINGS[key]
 	var material := ShaderMaterial.new()
-	material.shader = SURFACE_SHADER
+	material.shader = SURFACE_SHADER if key != "car_paint" or MountainLook.is_phone() else _make_lacquer()
 	for setting: String in settings:
 		if setting == "texture":
 			set_textures(material, settings.texture)
 		else:
 			material.set_shader_parameter(setting, settings[setting])
 	return material
+
+
+## The same shader with a clear layer on top, like real car paint. It costs a second
+## reflection, so phones go without.
+static func _make_lacquer() -> Shader:
+	var shader := Shader.new()
+	shader.code = SURFACE_SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define LACQUER")
+	return shader
 
 
 static func set_textures(material: ShaderMaterial, texture: String) -> void:

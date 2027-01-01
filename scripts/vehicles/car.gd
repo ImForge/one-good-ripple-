@@ -79,28 +79,58 @@ func _ready() -> void:
 	var look := Node3D.new()
 	look.rotation.y = -PI / 2.0
 	add_child(look)
-	look.add_child(CarParts.make_body(type, paint, label == "taxi", true))
+	look.add_child(_make_body())
 	for side: float in [-1.0, 1.0]:
-		_doors[side] = CarParts.make_door(type, paint, side)
+		_doors[side] = _make_door(side)
 		look.add_child(_doors[side])
 	_add_dashboard(look, up)
-	_signals = CarParts.make_signals(type)
+	_signals = _make_signals()
 	for lamp in _signals:
 		add_child(lamp)
 	_mirrors = CarMirrors.new()
 	add_child(_mirrors)
 	_mirrors.setup(CarShape.new(null, type, paint))
-	_brake_lights = CarParts.make_brake_lights(type)
+	_brake_lights = _make_brake_lights()
 	look.add_child(_brake_lights)
-	_headlights = CarParts.make_headlights(type)
+	_headlights = _make_headlights()
 	_headlights.visible = false
 	add_child(_headlights)
 
 	for z: float in [shape.axle, -shape.axle]:
 		for x: float in [0.80, -0.80]:
-			_add_wheel(Vector3(x, shape.wheel + 0.17, z), z > 0.0, shape.wheel)
+			_add_wheel(Vector3(x, _get_wheel_size() + 0.17, z), z > 0.0, _get_wheel_size())
 	_loop = _add_loop("engine", 70.0)
 	_skid = _add_loop("skid", 60.0)
+
+
+# What the car looks like. mountain_car.gd has its own version of each of these.
+
+func _make_body() -> Node3D:
+	return CarParts.make_body(type, paint, label == "taxi", true)
+
+
+func _make_door(side: float) -> Node3D:
+	return CarParts.make_door(type, paint, side)
+
+
+func _make_signals() -> Array[Node3D]:
+	return CarParts.make_signals(type)
+
+
+func _make_brake_lights() -> MeshInstance3D:
+	return CarParts.make_brake_lights(type)
+
+
+func _make_headlights() -> Node3D:
+	return CarParts.make_headlights(type)
+
+
+func _make_wheel(side: float, radius: float) -> Node3D:
+	return CarParts.make_wheel(side, radius)
+
+
+func _get_wheel_size() -> float:
+	return CarShape.TYPES[type].wheel
 
 
 ## The needles and the little screen in the middle, which really work.
@@ -136,7 +166,7 @@ func _add_wheel(place: Vector3, is_front: bool, radius: float) -> void:
 	wheel.damping_relaxation = 4.6
 	wheel.wheel_friction_slip = 2.6 if is_front else 2.4
 	wheel.wheel_roll_influence = 0.12
-	wheel.add_child(CarParts.make_wheel(-signf(place.x), radius))
+	wheel.add_child(_make_wheel(-signf(place.x), radius))
 	add_child(wheel)
 	_wheels.append(wheel)
 
