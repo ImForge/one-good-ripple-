@@ -13,7 +13,8 @@ from pathlib import Path
 
 # The middle of the map: the fountain area of Washington Square Park.
 CENTER_LAT, CENTER_LON = 40.7308, -73.9973
-HALF_SIZE = 250  # meters from the center to each edge
+HALF_SIZE = 600  # meters from the center to each edge
+BACKDROP = 220   # buildings this far past the edge are drawn too, but you can't go there
 
 METERS_PER_DEGREE_LAT = 111_050
 METERS_PER_DEGREE_LON = 111_320 * math.cos(math.radians(CENTER_LAT))
@@ -29,10 +30,10 @@ LAYERS = {
 }
 
 
-def square() -> str:
+def square(half_size: float) -> str:
     """The map's outline, in the text format the city's site expects (longitude first)."""
-    dx = HALF_SIZE / METERS_PER_DEGREE_LON
-    dy = HALF_SIZE / METERS_PER_DEGREE_LAT
+    dx = half_size / METERS_PER_DEGREE_LON
+    dy = half_size / METERS_PER_DEGREE_LAT
     corners = [(-dx, -dy), (dx, -dy), (dx, dy), (-dx, dy), (-dx, -dy)]
     points = ", ".join(f"{CENTER_LON + x:.6f} {CENTER_LAT + y:.6f}" for x, y in corners)
     return f"POLYGON(({points}))"
@@ -42,10 +43,11 @@ def main() -> None:
     folder = Path(__file__).parent / "source"
     folder.mkdir(exist_ok=True)
     for name, (dataset, geometry, columns) in LAYERS.items():
+        reach = HALF_SIZE + (BACKDROP if name == "buildings" else 0)
         query = urllib.parse.urlencode({
             "$select": f"{geometry},{columns}",
-            "$where": f"intersects({geometry}, '{square()}')",
-            "$limit": 10_000,
+            "$where": f"intersects({geometry}, '{square(reach)}')",
+            "$limit": 50_000,
         })
         url = f"https://data.cityofnewyork.us/resource/{dataset}.geojson?{query}"
         with urllib.request.urlopen(url, timeout=60) as response:

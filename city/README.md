@@ -16,6 +16,9 @@ pip install shapely
 python build_city.py
 ```
 
+To make the map bigger, change `HALF_SIZE` in `download_map.py`. Buildings that were already
+there keep their order, because `build_city.py` looks at the last `city.json` first.
+
 To move the map, change `CENTER_LAT` and `CENTER_LON` in `download_map.py`. The Arch
 and the fountain are found by rules written for Washington Square, so another place
 needs changes in `build_city.py` too.
@@ -44,5 +47,7 @@ Read the city's terms of use before releasing the game to the public.
   inside the buildings, house numbers, water towers, tree shapes, street lamps,
   hydrants, benches, crosswalks, parked cars and the exact corner each street sign
   stands on. Nobody's real home is shown.
-- **Simplified:** the ground is flat. The real streets rise and fall by a few
+- **Added by us:** the gas stations and courts stand on lots that are empty in the real
+  data. The list is `PLACES` in `build_city.py`. Famous things are in `LANDMARKS`.
+- **Simplified:** buildings past the edge of the map are plain boxes. The ground is flat. The real streets rise and fall by a few
   meters.

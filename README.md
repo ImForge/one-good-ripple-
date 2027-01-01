@@ -1,7 +1,7 @@
 # One Good Ripple
 
-**Milestone 4: a neighborhood you can really use.** 500 by 500 meters of Greenwich
-Village, New York, built from the city's own map data. Drive any car, shop with real
+**Milestone 4: a neighborhood you can really use.** 1.2 by 1.2 kilometers of
+Greenwich Village, New York, built from the city's own map data. Drive any car, shop with real
 money, talk to neighbors who remember you, play basketball, get caught in the rain, and
 leave the place a little better than you found it. See [ROADMAP.md](ROADMAP.md) for
 what is done, what is only partly done, and what comes next.
@@ -68,7 +68,7 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 
 1. You start in the park, facing the Arch. Walk through it and up Fifth Avenue.
 2. Find a door with a **dark green canopy, a house number and two small lamps**.
-   Those are the 20 buildings you can enter. Press **E** to open the door.
+   Those are the 130 buildings you can enter. Press **E** to open the door.
 3. Climb the stairs. Every floor has an apartment with a living room, kitchen,
    bathroom and one or two bedrooms. The fridge opens too.
 4. Keep climbing until you reach the roof door.
@@ -77,14 +77,17 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
    way to the gym. If Maya writes, well, that is up to you.
 7. At the gym, look for the **RIPPLE GYM** sign. Go in, open the first door on the
    right, and stand in front of the mirror.
-8. Walk into one of the 20 shops with a real door, take something off a shelf with **E**, and pay
+8. Walk into one of the 64 shops with a real door, take something off a shelf with **E**, and pay
    the cashier. Then find out what happens if you don't.
 9. Borrow a car, press **V**, and drive to a gas station.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
 11. Look for two people arguing. You have a few seconds to calm them down.
 12. Press **F6** until it rains.
 13. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
-14. Press **F3** and run across the map. Aim for about 60. If it is lower, press
+14. Go sightseeing. The **clock tower** of the old Jefferson Market courthouse is north-west
+   of the park, and its clocks are right. **Washington on his horse** stands in Union Square,
+   far to the north-east. On Astor Place, east of the park, **push the big black cube**.
+15. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
 The test level from milestone 1 is still here: open `scenes/test_level.tscn` and
@@ -140,6 +143,10 @@ city.tscn                  the game
 | `scripts/court/hoop_game.gd` | The rules of a basketball game. `baller.gd` is one player |
 | `scripts/preloader.gd` | Reads files in the background, so the picture never stops |
 | `scripts/city/city_builder.gd` | Turns `city/city.json` into a 3D city |
+| `scripts/city/building_details.gd` | Cornices, signs and fire escapes, only for the blocks around you |
+| `scripts/city/landmark.gd`, `spinning_cube.gd` | The clock tower, the rider and the cube |
+| `scripts/city/backdrop.gd` | The buildings past the edge of the map |
+| `scripts/city/nearby.gd` | Finds what is close to you without checking the whole map |
 | `scripts/city/street_props.gd` | Shapes of lamps, benches, cars, trees |
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
 | `scripts/city/interior_builder.gd` | Its floors, walls, stairs and rooms |
@@ -189,19 +196,19 @@ keyboard alone while they run.
 | Test | What it checks | Time in the editor |
 | --- | --- | --- |
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
-| `tests/city_test.tscn` | Every roof and wall, and running across the map | About 5 minutes |
-| `tests/interior_test.tscn` | Every door, room and staircase in all 20 buildings, up to the roof | About 15 minutes |
+| `tests/city_test.tscn` | Every roof and wall, running across the map, and the landmarks | About 5 minutes |
+| `tests/interior_test.tscn` | Every door, room and staircase in a sample of 30 buildings, up to the roof. Add `-- 0 130` for all of them | About 20 minutes |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |
-| `tests/gym_test.tscn` | Every machine in all three gyms | |
+| `tests/gym_test.tscn` | Every machine in all six gyms | |
 | `tests/phone_test.tscn` | Every answer to every text, benches and the quests | |
 | `tests/day_test.tscn` | The clock, the sun and the lamps | |
 | `tests/traffic_test.tscn` | Crashes, jams, red lights, and cars that pass by you | |
 | `tests/shop_test.tscn` | Every shop, buying, selling, stealing, gas | |
 | `tests/talk_test.tscn` | Conversations, moods, favors | |
 | `tests/fight_test.tscn` | Punching, kicking, grabbing, throwing | |
-| `tests/court_test.tscn` | Games on both courts | |
+| `tests/court_test.tscn` | Games on every court | |
 
 ## Credits
 

@@ -44,6 +44,8 @@ func _ready() -> void:
 	await _test_walk("north to south, through the Arch", NORTH_TO_SOUTH)
 	await _test_walk("west to east", WEST_TO_EAST)
 	await _test_edges()
+	await _test_details()
+	await _test_landmarks()
 	await _test_camera()
 
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
@@ -56,8 +58,8 @@ func _test_ground() -> void:
 	rng.seed = 1
 	var holes := 0
 	for i in 5000:
-		var x := rng.randf_range(-249.9, 249.9)
-		var z := rng.randf_range(-249.9, 249.9)
+		var x := rng.randf_range(-599.9, 599.9)
+		var z := rng.randf_range(-599.9, 599.9)
 		var hit := _ray(Vector3(x, 200, z), Vector3(x, -5, z))
 		if hit.is_empty() or hit.position.y < -0.06:
 			holes += 1
@@ -119,7 +121,7 @@ func _test_walk(what: String, route: Array[Vector2]) -> void:
 ## Runs straight at each edge of the map for a while.
 func _test_edges() -> void:
 	var furthest := 0.0
-	for place: Vector2 in [Vector2(132, -245), Vector2(-100, 244), Vector2(-245, -244), Vector2(245, 73)]:
+	for place: Vector2 in [Vector2(284, -594), Vector2(-328, 594), Vector2(-594, -359), Vector2(594, -423)]:
 		await _place(place)
 		Input.action_press("move_forward")
 		Input.action_press("run")
@@ -128,7 +130,41 @@ func _test_edges() -> void:
 			await _wait(1.5)
 		_release()
 		furthest = maxf(furthest, maxf(absf(_player.global_position.x), absf(_player.global_position.z)))
-	_check("you cannot leave the map", furthest < 249.5 and _player.global_position.y > -0.05, "%.1f m from the center" % furthest)
+	_check("you cannot leave the map", furthest > 590.0 and furthest < 599.5 and _player.global_position.y > -0.05, "%.1f m from the center" % furthest)
+
+
+## Cornices, signs and fire escapes come and go with the player.
+func _test_details() -> void:
+	var details := _player.get_parent().get_node("Neighborhood/BuildingDetails") as BuildingDetails
+	await _place(Vector2(28, -69), 3.0)
+	var at_first := details._made.size()
+	var block := details._made.keys()[0] as Vector2i
+	await _place(Vector2(440, 470), 6.0)
+	_check("details appear around you", details._made.size() > 4 and details._jobs.is_empty(), details._made.size())
+	_check("details far behind you are gone", at_first > 4 and not details._made.has(block), "%d blocks at first" % at_first)
+	var walkways := _player.get_parent().get_node("Walkways") as Walkways
+	var spot := walkways.find_spot(_player.global_position, 20.0, 80.0)
+	_check("people find their way out here too", walkways.is_ready() and walkways.get_nearest(spot).distance_to(spot) < 0.1, spot)
+
+
+## The cube turns when you push it, and the clock tower shows the right time.
+func _test_landmarks() -> void:
+	var neighborhood := _player.get_parent().get_node("Neighborhood")
+	var cube := neighborhood.get_node("Cube") as SpinningCube
+	await _place(Vector2(cube.position.x, cube.position.z + 2.3), 0.5)
+	_rig.yaw = 0.0
+	await _wait(0.3)
+	var target: Variant = _player.get_node("Interactor").target
+	_check("you can reach the cube", target == cube, target)
+	cube.use(_player)
+	await _wait(1.0)
+	_check("the cube turns when you push it", cube._cube.rotation.y > 0.3, cube._cube.rotation.y)
+	await _wait(6.0)
+	_check("and stops again", cube.spin == 0.0, cube.spin)
+	var tower := neighborhood.get_node("ClockTower") as Landmark
+	DayTime.find(self).set_hour(15.0)
+	await _wait(0.7)
+	_check("the tower clock says three", absf(angle_difference(tower._hands[0].rotation.z, -TAU / 4.0)) < 0.03, tower._hands[0].rotation.z)
 
 
 ## Looks around from random places on the ground.
@@ -141,7 +177,7 @@ func _test_camera() -> void:
 	body.radius = 0.35
 	body.height = 1.8
 	while checked < 2000:
-		var spot := Vector3(rng.randf_range(-240, 240), 0.12, rng.randf_range(-240, 240))
+		var spot := Vector3(rng.randf_range(-590, 590), 0.12, rng.randf_range(-590, 590))
 		var hit := _ray(spot + Vector3.UP * 200, spot)
 		if not hit.is_empty() and hit.position.y > 0.2:
 			continue # There is a roof or a tree here.

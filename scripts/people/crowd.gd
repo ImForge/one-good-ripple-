@@ -26,6 +26,7 @@ var player: Player
 var _walkways: Walkways
 var _graphics: Graphics
 var _benches: Array[Transform3D] = []
+var _benches_near := Nearby.new()
 var _taken := {} # Which bench each sitting person uses.
 var _started := false
 var _wait := 0.0
@@ -39,6 +40,7 @@ func _ready() -> void:
 	player = get_parent().get_node("Player")
 	var spots: Array = (get_parent().get_node("Neighborhood") as CityBuilder).city.benches
 	for i in range(0, spots.size(), 3):
+		_benches_near.add(_benches.size(), Vector3(spots[i], 0.0, spots[i + 1]))
 		_benches.append(Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], CityBuilder.CURB_HEIGHT, spots[i + 1])))
 
 
@@ -196,8 +198,9 @@ func _let_someone_greet() -> void:
 
 
 func _find_bench() -> int:
-	for attempt in 12:
-		var index := randi() % _benches.size()
+	var near := _benches_near.find(player.global_position, APPEAR_FARTHEST)
+	for attempt in mini(12, near.size()):
+		var index := near[randi() % near.size()]
 		var distance := _benches[index].origin.distance_to(player.global_position)
 		if distance > APPEAR_CLOSEST and distance < APPEAR_FARTHEST and index not in _taken.values():
 			return index
@@ -207,7 +210,7 @@ func _find_bench() -> int:
 ## The closest bench nobody sits on, or IDENTITY if there is none.
 func find_free_bench(near: Vector3, farthest: float) -> Transform3D:
 	var best := Transform3D.IDENTITY
-	for i in _benches.size():
+	for i in _benches_near.find(near, farthest):
 		var distance := _benches[i].origin.distance_to(near)
 		if distance < farthest and i not in _taken.values():
 			farthest = distance

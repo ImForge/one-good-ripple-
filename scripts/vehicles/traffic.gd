@@ -14,6 +14,7 @@ const CLOSEST := 40.0          ## Never appears closer than this...
 const FARTHEST := 125.0
 const GONE := 150.0
 const HIDDEN := 95.0          ## ...nor in view, unless it is this far away.
+const LIGHTS_WORK := 190.0     ## Traffic lights farther away than this can't be seen.
 const APART := 13.0
 const TO_CROSS := 9.0          ## Seconds people need to get to the other side.
 const ROOM_EACH := 20.0        ## New cars only start where every car has this much street.
@@ -31,6 +32,7 @@ class Lane:
 	var from := -1             ## Which crossing it leaves, or -1 at the edge of the map.
 	var to := -1
 	var ways: Array[Turn] = [] ## Where you can go at the end.
+	var before: Array[Lane] = [] ## The lanes that lead into this one.
 	var is_second := false     ## Crossings have two directions, which take turns.
 	var street := ""
 
@@ -46,6 +48,7 @@ class Crossing:
 	var offset := 0.0
 	var inside: Array[TrafficCar] = []
 	var middle := Vector3.ZERO
+	var arriving: Array[Lane] = []
 
 var lanes: Array[Lane] = []
 var crossings: Array[Crossing] = []
@@ -53,6 +56,8 @@ var cars: Array[TrafficCar] = []
 var clock := 0.0
 
 var _signals: Array[TrafficLight] = []
+var _signals_near: Array[TrafficLight] = []
+var _lanes_near := Nearby.new()
 var _player: Player
 var _graphics: Graphics
 var _crowd: Crowd
@@ -71,12 +76,14 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	clock += delta
-	for light in _signals:
+	for light in _signals_near:
 		light.show_light(get_light(light.lane))
 	_wait -= delta
 	if _wait > 0.0:
 		return
 	_wait = 0.25
+	_signals_near = _signals.filter(func(light: TrafficLight) -> bool:
+		return light.global_position.distance_squared_to(_player.global_position) < LIGHTS_WORK * LIGHTS_WORK)
 	for car: TrafficCar in cars.duplicate():
 		var distance := car.global_position.distance_to(_player.global_position)
 		if distance > GONE or ((car.blocked_for > 30.0 or (car.slow_for > 25.0 and distance > 45.0)) and not _is_seen(car.global_position)):
@@ -117,8 +124,8 @@ func may_walk(spot: Vector3, direction: Vector3) -> bool:
 	for i in crossings.size():
 		if not crossings[i].has_lights or crossings[i].middle.distance_to(spot) > 17.0:
 			continue
-		for lane in lanes:
-			if lane.to == i and absf(_get_end_direction(lane).dot(direction)) < 0.7 and get_seconds_of_red(lane) < TO_CROSS:
+		for lane in crossings[i].arriving:
+			if absf(_get_end_direction(lane).dot(direction)) < 0.7 and get_seconds_of_red(lane) < TO_CROSS:
 				return false
 		return true
 	return true
@@ -239,7 +246,10 @@ func is_abandoned(spot: Vector3) -> bool:
 
 
 func _add_somewhere(at_start: bool) -> void:
-	var lane: Lane = lanes.pick_random()
+	var near := _lanes_near.find(_player.global_position, FARTHEST)
+	if near.is_empty():
+		return
+	var lane := lanes[near[randi() % near.size()]]
 	var along := randf_range(4.0, maxf(lane.length - 6.0, 4.0))
 	var spot := TrafficCar.read_path(lane.points, along)
 	var distance := spot.distance_to(_player.global_position)
@@ -253,7 +263,10 @@ func _add_somewhere(at_start: bool) -> void:
 ## would drive somewhere else, and the street you stand in would stay empty.
 func _add_on_the_way() -> void:
 	var here := _player.global_position
-	var near := lanes.filter(func(lane: Lane) -> bool: return _get_distance(lane, here) < PASSES_BY)
+	var near: Array[Lane] = []
+	for i in _lanes_near.find(here, PASSES_BY):
+		if _get_distance(lanes[i], here) < PASSES_BY:
+			near.append(lanes[i])
 	if near.is_empty():
 		_add_somewhere(false)
 		return
@@ -270,7 +283,7 @@ func _add_on_the_way() -> void:
 					route.remove_at(0)
 					car.follow(route)
 					return
-			var before := lanes.filter(func(other: Lane) -> bool: return other not in route and other.ways.any(func(turn: Turn) -> bool: return turn.next == lane))
+			var before := lane.before.filter(func(other: Lane) -> bool: return other not in route)
 			if before.is_empty():
 				break
 			route.push_front(before.pick_random())
@@ -305,12 +318,17 @@ func _read_lanes(city: Dictionary) -> void:
 		for i in range(0, data.points.size(), 2):
 			lane.points.append(Vector3(data.points[i], 0.0, data.points[i + 1]))
 		lane.length = _measure(lane.points)
+		var area := Rect2(lane.points[0].x, lane.points[0].z, 0.0, 0.0)
+		for point in lane.points:
+			area = area.expand(Vector2(point.x, point.z))
+		_lanes_near.add_area(lanes.size(), area)
 		lanes.append(lane)
 	for i in crossings.size():
 		var ends := PackedVector3Array()
 		for lane in lanes:
 			if lane.to == i:
 				ends.append(lane.points[-1])
+				crossings[i].arriving.append(lane)
 			if lane.from == i:
 				ends.append(lane.points[0])
 		for end in ends:
@@ -331,6 +349,8 @@ func _read_lanes(city: Dictionary) -> void:
 		var onward := lane.ways.filter(func(turn: Turn) -> bool: return absf(turn.angle) < 2.6)
 		if not onward.is_empty():
 			lane.ways.assign(onward)
+		for turn in lane.ways:
+			turn.next.before.append(lane)
 		if crossings[lane.to].has_lights and city.lanes[i].pole:
 			var light := TrafficLight.new()
 			light.setup(lane, Vector3(city.lanes[i].pole[0], CityBuilder.CURB_HEIGHT, city.lanes[i].pole[1]), direction)
