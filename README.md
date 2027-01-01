@@ -81,10 +81,12 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
    the cashier. Then find out what happens if you don't.
 9. Borrow a car, press **V**, and drive to a gas station.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
-11. Look for two people arguing. You have a few seconds to calm them down.
-12. Press **F6** until it rains.
-13. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
-14. Press **F3** and run across the map. Aim for about 60. If it is lower, press
+11. Two small quests: if someone's pages fly off in the wind, run after them. If Rosa
+   whispers about a birthday, help her. They also text you.
+12. Look for two people arguing. You have a few seconds to calm them down.
+13. Press **F6** until it rains.
+14. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
+15. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
 The test level from milestone 1 is still here: open `scenes/test_level.tscn` and
@@ -196,6 +198,7 @@ keyboard alone while they run.
 | `tests/life_test.tscn` | Every street scene, from start to end | |
 | `tests/gym_test.tscn` | Every machine in all three gyms | |
 | `tests/phone_test.tscn` | Every answer to every text, benches and the quests | |
+| `tests/quest_test.tscn` | The lost poem and the surprise party, from start to end | |
 | `tests/day_test.tscn` | The clock, the sun and the lamps | |
 | `tests/traffic_test.tscn` | Crashes, jams, red lights, and cars that pass by you | |
 | `tests/shop_test.tscn` | Every shop, buying, selling, stealing, gas | |

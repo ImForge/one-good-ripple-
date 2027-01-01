@@ -22,7 +22,8 @@ someone has looked at it. Something that only looks right is "partly done".
 - Punching, blocking, kicking, grabbing, carrying and throwing, with sounds. You can be
   knocked out, which costs some cash.
 - Pockets, cash, food that heals, and things you can give away.
-- A phone with 10 people and 41 ways to answer, three quests, a date.
+- A phone with 12 people and more than 50 ways to answer, five quests, a date. The two
+  newest quests are a poem lost in the wind and a surprise party for the old mailman.
 
 **Vehicles**
 - Every parked car, motorcycle and bicycle can be used, and so can the helicopter.
@@ -35,7 +36,7 @@ someone has looked at it. Something that only looks right is "partly done".
 - 39 different neighbors with names, jobs and moods. They remember what you did, tell
   each other, ask for favors, give directions, and like some presents more than others.
 - They fall, run away, fight back or shout, depending on who they are.
-- 21 street scenes, among them a hot dog cart you can buy from and an argument that
+- 23 street scenes, among them a hot dog cart you can buy from and an argument that
   becomes a fight unless you calm them down.
 - Eight kinds of shops with cashiers. You can buy, sell, get caught stealing, and make
   up for it.
