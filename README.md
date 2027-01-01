@@ -25,7 +25,7 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Action | Key |
 | --- | --- |
 | Walk, run, jump, crouch | W A S D, hold Shift, Space, C |
-| Use what the screen says: doors, people, shelves, cars, seats | E |
+| Use what the screen says: doors, curtains, people, shelves, cars, seats | E |
 | Choose an answer | 1, 2, 3 and so on |
 | Phone, next chat | P, Tab |
 | Your pockets: eat, drink, give, see what you carry | I |
@@ -163,6 +163,7 @@ city.tscn                  the game
 | `scripts/towers/tower_building.gd` | A tower. `tower_interior.gd` furnishes it, `office_crew.gd` are the people in it |
 | `scripts/lifts/lift.gd` | A lift. `lift_landing.gd` are the doors on each floor, `lift_panel.gd` the buttons |
 | `scripts/city/furniture.gd` | Shapes of the furniture |
+| `scripts/city/curtains.gd` | Curtains for any window. `shaders/curtain.gdshader` makes them sway |
 | `scripts/city/interiors.gd` | Loads insides when you come close, removes them when you leave |
 | `scripts/city/mesh_kit.gd` | Joins many small shapes into one fast one |
 | `scripts/city/surfaces.gd` | Every material, by name |
@@ -212,6 +213,7 @@ keyboard alone while they run.
 | `tests/interior_test.tscn` | Every door, room and staircase in a sample of 30 buildings, up to the roof. Add `-- 0 130` for all of them | About 20 minutes |
 | `tests/lift_test.tscn` | Every lift: calling it, riding, the buttons, the doors. Takes numbers too | |
 | `tests/detail_test.tscn` | Nothing small stands in the way, and no tree grows into a house | |
+| `tests/curtain_test.tscn` | Curtains in every window, and opening and closing them | Under a minute |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |

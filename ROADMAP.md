@@ -16,6 +16,7 @@ someone has looked at it. Something that only looks right is "partly done".
   horse in Union Square, the Astor Place cube you can spin, and the West 4th Street courts.
 - 1,826 more real buildings past the edge, so no street ends in front of nothing.
 - Shop windows show what the sign above them says they sell.
+- Curtains in every apartment window. They sway, more when it is windy, and E draws them.
 - Day and night (48 minutes), with rooms, street lamps and headlights that go on.
 - Weather: sunny, cloudy, rain, thunderstorms and fog, with wet roads, puddles, wind in
   the trees, umbrellas, and tires that slip more in the wet. F6 shows the next one.
