@@ -1,6 +1,6 @@
 .godot/
 *.translation
-export_presets.cfg
+build/
 .DS_Store
 __pycache__/
 tools/people/node_modules/

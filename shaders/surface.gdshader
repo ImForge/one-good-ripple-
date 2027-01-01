@@ -70,7 +70,9 @@ void fragment() {
 	surface.rgb = mix(vec3(dot(surface.rgb, vec3(0.4, 0.45, 0.15))), surface.rgb, texture_color);
 	vec3 color = surface.rgb * tint;
 	if (use_vertex_color) {
-		color *= pow(COLOR.rgb, vec3(2.2));
+		// The phone renderer mixes colors the way they are written, without converting
+		// them to real amounts of light first. Converting here anyway made them far too dark.
+		color *= OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	}
 	if (large_variation > 0.0) {
 		vec3 broad = texture(color_map, surface_uv * 0.083 + 0.37).rgb;

@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bybtnjiqwx1r8"
 path.s3tc="res://.godot/imported/pilot_male_01_body_color.jpg-feb3d03f8675aa3e834fc66c51214317.s3tc.ctex"
+path.etc2="res://.godot/imported/pilot_male_01_body_color.jpg-feb3d03f8675aa3e834fc66c51214317.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/pilot_male_01_body_color.jpg"
-dest_files=["res://.godot/imported/pilot_male_01_body_color.jpg-feb3d03f8675aa3e834fc66c51214317.s3tc.ctex"]
+dest_files=["res://.godot/imported/pilot_male_01_body_color.jpg-feb3d03f8675aa3e834fc66c51214317.s3tc.ctex", "res://.godot/imported/pilot_male_01_body_color.jpg-feb3d03f8675aa3e834fc66c51214317.etc2.ctex"]
 
 [params]
 

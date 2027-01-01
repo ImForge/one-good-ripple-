@@ -53,26 +53,28 @@ func _ready() -> void:
 	# Layer 1 is the solid world. Layer 2, the map's invisible edge, is left out.
 	_query.collision_mask = 1
 
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not Handheld.is_on():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_since_mouse = 0.0
-		yaw = wrapf(yaw - event.relative.x * mouse_sensitivity, -PI, PI)
-		pitch = clampf(
-			pitch - event.relative.y * mouse_sensitivity,
-			deg_to_rad(lowest_angle),
-			deg_to_rad(highest_angle)
-		)
+		look(event.relative * mouse_sensitivity)
 	elif event.is_action_pressed("toggle_view"):
 		first_person = not first_person
 	elif event.is_action_pressed("ui_cancel"):
 		# Esc gives the mouse pointer back.
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton and event.pressed and not Handheld.is_on():
 		# Clicking the window takes it again.
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Turns the view. The mouse and a finger both end up here. In radians.
+func look(turn: Vector2) -> void:
+	_since_mouse = 0.0
+	yaw = wrapf(yaw - turn.x, -PI, PI)
+	pitch = clampf(pitch - turn.y, deg_to_rad(lowest_angle), deg_to_rad(highest_angle))
 
 
 ## Moves back to see the whole car, and swings around behind it by itself.

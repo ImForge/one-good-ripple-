@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cv1ooth2xhldw"
 path.s3tc="res://.godot/imported/male_adult_05_body_color.jpg-5d0bb01bee354439363b489178aaed19.s3tc.ctex"
+path.etc2="res://.godot/imported/male_adult_05_body_color.jpg-5d0bb01bee354439363b489178aaed19.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/people/male_adult_05_body_color.jpg"
-dest_files=["res://.godot/imported/male_adult_05_body_color.jpg-5d0bb01bee354439363b489178aaed19.s3tc.ctex"]
+dest_files=["res://.godot/imported/male_adult_05_body_color.jpg-5d0bb01bee354439363b489178aaed19.s3tc.ctex", "res://.godot/imported/male_adult_05_body_color.jpg-5d0bb01bee354439363b489178aaed19.etc2.ctex"]
 
 [params]
 

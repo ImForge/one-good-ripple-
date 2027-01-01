@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cp8jhfc0dg0x7"
 path.s3tc="res://.godot/imported/pavers_color.png-0221db04d3a420d8152d538b9bec1501.s3tc.ctex"
+path.etc2="res://.godot/imported/pavers_color.png-0221db04d3a420d8152d538b9bec1501.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pavers_color.png"
-dest_files=["res://.godot/imported/pavers_color.png-0221db04d3a420d8152d538b9bec1501.s3tc.ctex"]
+dest_files=["res://.godot/imported/pavers_color.png-0221db04d3a420d8152d538b9bec1501.s3tc.ctex", "res://.godot/imported/pavers_color.png-0221db04d3a420d8152d538b9bec1501.etc2.ctex"]
 
 [params]
 
