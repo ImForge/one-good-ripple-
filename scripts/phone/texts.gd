@@ -4,7 +4,8 @@ class_name Texts
 ## from: who writes. texts: what they say, one bubble each.
 ## replies: what you can answer. Each has say (the button and your bubble), and then
 ## maybe: then (their answer), replies (it goes on), ripple (you helped someone), and
-## start: "date" for a table with Maya, "gym" for the way to the nearest gym.
+## start: "date" for a table with Maya, "gym" for the way to the nearest gym, or the
+## name of a quest from scripts/life/acts.
 
 ## These arrive by themselves, in a random order, except that FIRST is always first.
 const FIRST := {
@@ -26,6 +27,24 @@ const ANY: Array[Dictionary] = [
 				{say = "Nice try, cake lady", then = ["respect. offer stands forever btw"]}]},
 			{say = "That's so kind, but I'm not dating right now", then = ["thank you for just saying it. most people disappear", "friends who wave at each other?"], replies = [
 				{say = "Friends who wave.", then = ["\u2665"], ripple = "An honest no is kind too."}]},
+		],
+	},
+	{
+		from = "Rosa", texts = ["it's Rosa! do you know Walter, who used to bring the mail?", "it's his birthday and he thinks everyone forgot", "nobody forgot. I have a cake and NO plan. help?"],
+		replies = [
+			{say = "I'm in. Where are you?", then = ["on the sidewalk, next to way too many balloons", "hurry, I can't hide a cake this big"], start = "surprise_party"},
+			{say = "How big is the cake?", then = ["it has its own table"], replies = [
+				{say = "On my way.", then = ["look for the balloons!!"], start = "surprise_party"},
+				{say = "Save me a piece", then = ["of course. it's not like we'll run out"]}]},
+			{say = "I can't today, sorry", then = ["no problem! wave at him if you see him"]},
+		],
+	},
+	{
+		from = "Ines", texts = ["hi, we met once at the library. I'm reading a poem on the street today", "my first time in front of people. and it is VERY windy"],
+		replies = [
+			{say = "I'll come and listen", then = ["really?? ok. ok! now I have to do it", "I'm holding the pages very tight"], start = "lost_pages"},
+			{say = "Put a rock on the pages", then = ["I am a poet, I don't own a rock"]},
+			{say = "You'll be great", then = ["I've read that text four times now. thank you"]},
 		],
 	},
 	{
@@ -106,6 +125,10 @@ const AFTER := {
 		replies = [{say = "Give him a scratch from me", then = ["Done. He sighed."]}, {say = "Tell him no more food trucks", then = ["He says he can't promise that."]}]},
 	"nurse": {from = "The nurse", texts = ["Made it. First patient today: a boy with a broken arm and forty questions.", "He wanted to know who drove me. I said a superhero with a borrowed car."],
 		replies = [{say = "Technically correct", then = ["He drew you. You have a cape and very big arms."]}, {say = "How's the arm?", then = ["Green cast. His choice. He'll be fine."]}]},
+	"poem": {from = "Ines", texts = ["I did it. I read it out loud and nobody left", "someone asked for a copy. of MY poem"],
+		replies = [{say = "Page three was my favorite", then = ["that was the one that hit you in the face", "mine too"]}, {say = "Get a stapler", then = ["I have bought a stapler."]}]},
+	"walter": {from = "Rosa", texts = ["Walter is still telling everybody about it", "he kept the candles. all of them. in his coat pocket"],
+		replies = [{say = "Best mailman ever", then = ["forty years and he never lost a letter", "he lost one. he still talks about it"]}, {say = "Is there cake left?", then = ["there will be cake left until spring"]}]},
 	"after_date": {from = "Maya", texts = ["home safe", "I'm still smiling, it's getting annoying"],
 		replies = [{say = "Same. My face hurts.", then = ["good", "next time the cake is on you"]}, {say = "Next time I get there first and eat two", then = ["you wouldn't dare"]}]},
 	"after_bad_date": {from = "Maya", texts = ["hey, thanks for coming today", "I think we're more wave-at-each-other people. no hard feelings?"],
