@@ -54,7 +54,7 @@ someone has looked at it. Something that only looks right is "partly done".
 ## Partly done
 
 - **Speed on a phone:** the first view needs about half the drawing work of the computer's
-  low setting (735 instead of 1,381 draw calls), and the sharpness follows the speed. It
+  low setting (about 755 instead of 1,381 draw calls), and the sharpness follows the speed. It
   has not been tried on a real phone yet.
 - **iPhone:** nobody has exported it yet. That needs a Mac.
 
