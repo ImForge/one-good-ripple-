@@ -9,8 +9,8 @@ someone has looked at it. Something that only looks right is "partly done".
 ## Done
 
 **The neighborhood**
-- 500 x 500 m of Greenwich Village from real map data, 324 buildings. 20 have stairs,
-  apartments and a roof, 20 have a real shop, 3 have a gym.
+- 500 x 500 m of Greenwich Village from real map data, 324 buildings. 103 have stairs,
+  lifts, rooms on every floor and a roof (15 of them are towers with offices), 20 have a real shop, 3 have a gym.
 - Shop windows show what the sign above them says they sell.
 - Day and night (48 minutes), with rooms, street lamps and headlights that go on.
 - Weather: sunny, cloudy, rain, thunderstorms and fog, with wet roads, puddles, wind in
@@ -48,7 +48,7 @@ someone has looked at it. Something that only looks right is "partly done".
 
 ## Partly done
 
-- **Most buildings are only a front.** The 20 homes, 20 shops and 3 gyms are real
+- **Most buildings are only a front.** The 88 homes, 15 towers, 20 shops and 3 gyms are real
   inside. The other windows are painted by a shader, and those doors don't open.
 - **New conversations are text only.** Greetings, complaints and older scenes have voices.
 - **Speed:** measured without a graphics card. Everything the processor does takes 3 to
@@ -67,7 +67,7 @@ someone has looked at it. Something that only looks right is "partly done".
 1. **Saving** cash, things, ripples and what people think of you.
 2. **Speed on a GTX 1650**, once it has been tried there.
 3. **Homes and daily routines** for neighbors, and shop hours.
-4. **More real insides:** offices, a diner to sit in, a laundromat.
+4. **More real insides:** a diner to sit in, a laundromat.
 5. **Dents, scratches and broken lights.**
 6. **Voices** for shopkeepers and conversations.
 7. **More quests**, a taxi you can hail, buses.

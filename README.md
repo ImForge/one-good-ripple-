@@ -68,10 +68,13 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 
 1. You start in the park, facing the Arch. Walk through it and up Fifth Avenue.
 2. Find a door with a **dark green canopy, a house number and two small lamps**.
-   Those are the 20 buildings you can enter. Press **E** to open the door.
+   Those are the 103 buildings you can enter. Press **E** to open the door.
 3. Climb the stairs. Every floor has an apartment with a living room, kitchen,
    bathroom and one or two bedrooms. The fridge opens too.
-4. Keep climbing until you reach the roof door.
+4. Or take the **lift**. Press **E** at the call button, step in, and press **E** to turn to
+   the buttons. Aim at a floor and press **E**, or type its number. **R** (or **0**) is the
+   roof. On a phone the buttons are a list you can tap. 15 of the buildings are **towers**
+   with a front desk, offices, a canteen and flats.
 5. Press **V** in small rooms. First-person view is easier there.
 6. Wait for your **phone** to buzz and press **P**. If Coach Rick writes, ask him for the
    way to the gym. If Maya writes, well, that is up to you.
@@ -100,7 +103,7 @@ city.tscn                  the game
 ├── WorldEnvironment, Sun  sky, haze and light
 ├── Graphics               the F4 quality setting
 ├── Neighborhood           builds the whole city when the game starts
-├── Interiors              loads the inside of buildings near you
+├── Interiors              loads the floors around you in buildings near you
 ├── Player                 an instance of player.tscn
 │   ├── CollisionShape3D   the invisible capsule that bumps into things
 │   ├── Model              the visible body
@@ -143,6 +146,9 @@ city.tscn                  the game
 | `scripts/city/street_props.gd` | Shapes of lamps, benches, cars, trees |
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
 | `scripts/city/interior_builder.gd` | Its floors, walls, stairs and rooms |
+| `scripts/city/open_houses.gd` | Picks which other buildings get a real inside |
+| `scripts/towers/tower_building.gd` | A tower. `tower_interior.gd` furnishes it, `office_crew.gd` are the people in it |
+| `scripts/lifts/lift.gd` | A lift. `lift_landing.gd` are the doors on each floor, `lift_panel.gd` the buttons |
 | `scripts/city/furniture.gd` | Shapes of the furniture |
 | `scripts/city/interiors.gd` | Loads insides when you come close, removes them when you leave |
 | `scripts/city/mesh_kit.gd` | Joins many small shapes into one fast one |
@@ -190,7 +196,8 @@ keyboard alone while they run.
 | --- | --- | --- |
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
 | `tests/city_test.tscn` | Every roof and wall, and running across the map | About 5 minutes |
-| `tests/interior_test.tscn` | Every door, room and staircase in all 20 buildings, up to the roof | About 15 minutes |
+| `tests/interior_test.tscn` | Every door, room and staircase in all 103 buildings, up to the roof. Add `-- 0 20` for only the first 20 | More than an hour |
+| `tests/lift_test.tscn` | Every lift: calling it, riding, the buttons, the doors. Takes numbers too | |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |

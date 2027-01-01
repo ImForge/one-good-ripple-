@@ -24,15 +24,25 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	var here := player.global_position
-	player.is_indoors = buildings.any(func(building: EnterableBuilding) -> bool: return building.contains(here)) \
+	# Most buildings are far away, so leave those out before measuring precisely.
+	var nearest: Array[EnterableBuilding] = []
+	for building in buildings:
+		var reach := UNLOAD_DISTANCE + (building.width + building.depth) / 2.0
+		if absf(building.position.x - here.x) < reach and absf(building.position.z - here.z) < reach:
+			nearest.append(building)
+		else:
+			building.unload_interior()
+	player.is_indoors = nearest.any(func(building: EnterableBuilding) -> bool: return building.contains(here)) \
 		or get_tree().get_nodes_in_group(ShopRoom.GROUP).any(func(shop: ShopRoom) -> bool: return shop.contains(here))
-	var nearest := buildings.duplicate()
 	nearest.sort_custom(func(a: EnterableBuilding, b: EnterableBuilding) -> bool:
 		return a.distance_to(here) < b.distance_to(here))
+	var has_built := false
 	for i in nearest.size():
 		var distance: float = nearest[i].distance_to(here)
 		if i < LIMIT and distance < LOAD_DISTANCE:
 			nearest[i].load_interior()
-			nearest[i].light_floors_near(here.y)
+			# One floor at a time in the whole street, and the nearest building first.
+			if not has_built:
+				has_built = nearest[i].update_floors(here.y)
 		elif distance > UNLOAD_DISTANCE or i >= LIMIT:
 			nearest[i].unload_interior()
