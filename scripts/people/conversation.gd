@@ -131,6 +131,8 @@ func _tell_day() -> void:
 	if randf() < 0.6:
 		if Weather.get_rain(_person) > 0.3:
 			lines = SmallTalk.RAIN
+		elif Weather.get_snow(_person) > 0.2:
+			lines = SmallTalk.SNOW
 		elif Weather.get_fog(_person) > 0.4:
 			lines = SmallTalk.FOG
 		elif hour > 20.5 or hour < 4.5:

@@ -246,10 +246,10 @@ func _close_door_behind(side: float) -> void:
 	tween.tween_method(func(open: float) -> void: _move_door(side, open), 1.0, 0.0, 0.4).set_delay(0.15)
 
 
-## Wet roads are slippery, and need more room to stop.
+## Wet and snowy roads are slippery, and need more room to stop.
 func _feel_road() -> void:
 	if Engine.get_physics_frames() % 30 == 0:
-		_grip = 1.0 - 0.24 * Weather.get_wet(self)
+		_grip = 1.0 - maxf(0.24 * Weather.get_wet(self), 0.36 * Seasons.get_cover(self))
 
 
 func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:

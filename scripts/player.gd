@@ -202,7 +202,7 @@ func _push_things(speed: float) -> void:
 
 ## Running is louder than walking.
 func _play_step(extra := 0.0) -> void:
-	var surface := "step_water" if in_water else "step_wood" if is_indoors else "step_pavement"
+	var surface := "step_water" if in_water else "step_wood" if is_indoors else "step_snow" if Seasons.get_cover(self) > 0.4 else "step_pavement"
 	var loudness := lerpf(-17.0, -10.0, clampf(get_ground_speed() / run_speed, 0.0, 1.0))
 	Sounds.play(surface, self, global_position, loudness + extra, 20.0)
 
