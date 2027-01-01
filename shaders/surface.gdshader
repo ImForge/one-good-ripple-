@@ -108,6 +108,7 @@ void fragment() {
 		vec2 blur = fwidth(ground.xy);
 		// A sidewalk picture has two by two squares on it.
 		color *= wear > 1.5 ? sidewalk_wear(surface_uv * 2.0, ground.xy, blur) : vec3(road_wear(ground.xy, blur));
+	}
 	if (is_grass > 0.0) {
 		color *= mix(vec3(1.0), vec3(1.05, 1.18, 0.85), blossom);
 		color = mix(color, dot(color, vec3(0.3, 0.6, 0.1)) * vec3(1.45, 1.05, 0.50), autumn * 0.45);

@@ -114,21 +114,18 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
    the cashier. Then find out what happens if you don't.
 9. Borrow a car, press **V**, and drive to a gas station.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
-11. Look for two people arguing. You have a few seconds to calm them down.
-12. Press **F6** until it rains, and **F7** until it is winter. Then look for people building
-   a snowman on the grass, and help them with **E**.
-13. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
-14. Go sightseeing. The **clock tower** of the old Jefferson Market courthouse is north-west
-   of the park, and its clocks are right. **Washington on his horse** stands in Union Square,
-   far to the north-east. On Astor Place, east of the park, **push the big black cube**.
-12. Look for people you can join: a cup game, a chess table, a portrait painter, a guitarist,
-    a frisbee in the park, a stoop sale, or neighbors picking up litter.
 11. Two small quests: if someone's pages fly off in the wind, run after them. If Rosa
    whispers about a birthday, help her. They also text you.
 12. Look for two people arguing. You have a few seconds to calm them down.
-13. Press **F6** until it rains.
-14. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
-15. Press **F3** and run across the map. Aim for about 60. If it is lower, press
+13. Look for people you can join: a cup game, a chess table, a portrait painter, a guitarist,
+    a frisbee in the park, a stoop sale, or neighbors picking up litter.
+14. Press **F6** until it rains, and **F7** until it is winter. Then look for people building
+   a snowman on the grass, and help them with **E**.
+15. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
+16. Go sightseeing. The **clock tower** of the old Jefferson Market courthouse is north-west
+   of the park, and its clocks are right. **Washington on his horse** stands in Union Square,
+   far to the north-east. On Astor Place, east of the park, **push the big black cube**.
+17. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
 **Ripple Pass:** use the wooden signpost near the start to visit a snowy mountain road with

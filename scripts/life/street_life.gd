@@ -233,6 +233,7 @@ func _choose() -> String:
 		if is_here or _clock < _free_at.get(act_name, 0.0):
 			continue
 		if is_raining and ALL[act_name].get("dry", false):
+			continue
 		if ALL[act_name].get("needs_snow", false) and Seasons.get_cover(self) < Seasons.DEEP:
 			continue
 		names.append(act_name)

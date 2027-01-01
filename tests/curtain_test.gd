@@ -33,10 +33,14 @@ func _visit(home: EnterableBuilding) -> void:
 	_stand(home.global_transform * Vector3(-home.width / 2.0 + 1.5, 0.2, home.depth / 2.0 + 1.3), home.global_basis.z)
 	while not home.is_loaded:
 		await get_tree().physics_frame
+	await _wait(0.6)
 	var all := home.find_children("Curtains*", "Curtains", true, false)
 	var wanted := 0
 	for side: String in ["front", "right", "back"]:
 		for hole in home.get_holes(side):
+			# Only the floors around you exist.
+			if not home.has_floor(floori(hole.position.y / CityBuilder.FLOOR_HEIGHT + 0.01)):
+				continue
 			if hole.position.y > home.floor_y(1) or (not home.has_gym and hole.size.y < 2.0):
 				wanted += 1
 	_check("%s: curtains in every window but the gym's" % title, all.size() == wanted, "%d of %d" % [all.size(), wanted])

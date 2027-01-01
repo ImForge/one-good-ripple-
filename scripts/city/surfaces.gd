@@ -1,3 +1,4 @@
+@tool
 class_name Surfaces
 extends Object
 ## Every material in the city, by name. Each one is made once and then shared.
@@ -8,18 +9,8 @@ const TEXTURES := "res://assets/textures/"
 ## name: settings for shaders/surface.gdshader. "texture" picks the image pair.
 const SETTINGS := {
 	# Outside
-	"road": {"wear": 1.0, "gets_wet": 1.0, "texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
-	"pavement": {"wear": 2.0, "gets_wet": 1.0, "texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
-	"path": {"gets_wet": 1.0, "texture": "pavers", "meters": 2.2, "large_variation": 0.35},
-	"grass": {"gets_wet": 0.45, "texture": "grass", "meters": 3.0, "large_variation": 0.6},
-	"lot": {"gets_wet": 1.0, "texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
-	"roof": {"gets_wet": 1.0, "texture": "roof", "meters": 4.0, "large_variation": 0.5},
-	"court": {"texture": "asphalt", "meters": 3.0, "tint": Color(1.6, 1.6, 1.6), "texture_color": 0.0, "large_variation": 0.25, "gets_wet": 1.0},
-	"court_line": {"texture": "asphalt", "meters": 3.0, "tint": Color(2.4, 2.4, 2.35), "texture_color": 0.0, "gets_wet": 0.8},
-	"road_paint": {"gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6, "night_glow": 0.04},
-	"yellow_paint": {"gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 0.72, 0.16), "glow": Color(0.52, 0.34, 0.05), "glow_strength": 0.6, "night_glow": 0.04},
-	"road": {"gets_snow": 0.50, "gets_leaves": 0.12, "gets_wet": 1.0, "texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
-	"pavement": {"gets_snow": 0.72, "gets_leaves": 0.40, "gets_wet": 1.0, "texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
+	"road": {"wear": 1.0, "gets_snow": 0.50, "gets_leaves": 0.12, "gets_wet": 1.0, "texture": "asphalt", "meters": 4.0, "large_variation": 0.5},
+	"pavement": {"wear": 2.0, "gets_snow": 0.72, "gets_leaves": 0.40, "gets_wet": 1.0, "texture": "pavement", "meters": 3.0, "floor_turn": -0.507, "large_variation": 0.35},
 	"path": {"gets_snow": 0.70, "gets_leaves": 0.65, "gets_wet": 1.0, "texture": "pavers", "meters": 2.2, "large_variation": 0.35},
 	"grass": {"gets_snow": 1.0, "gets_leaves": 1.0, "is_grass": 1.0, "gets_wet": 0.45, "texture": "grass", "meters": 3.0, "large_variation": 0.6},
 	"lot": {"gets_snow": 0.85, "gets_leaves": 0.25, "gets_wet": 1.0, "texture": "pavement", "meters": 4.0, "floor_turn": -0.507, "tint": Color(0.8, 0.8, 0.8), "large_variation": 0.5},
@@ -27,6 +18,7 @@ const SETTINGS := {
 	"court": {"gets_snow": 0.18, "gets_leaves": 0.15, "texture": "asphalt", "meters": 3.0, "tint": Color(1.6, 1.6, 1.6), "texture_color": 0.0, "large_variation": 0.25, "gets_wet": 1.0},
 	"court_line": {"texture": "asphalt", "meters": 3.0, "tint": Color(2.4, 2.4, 2.35), "texture_color": 0.0, "gets_wet": 0.8},
 	"road_paint": {"gets_snow": 0.42, "gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 1.0, 0.97), "glow": Color(0.5, 0.5, 0.48), "glow_strength": 0.6, "night_glow": 0.04},
+	"yellow_paint": {"gets_snow": 0.42, "gets_wet": 0.9, "texture": "asphalt", "meters": 4.0, "tint": Color(1.0, 0.72, 0.16), "glow": Color(0.52, 0.34, 0.05), "glow_strength": 0.6, "night_glow": 0.04},
 	"brick": {"texture": "brick", "meters": 1.8, "tint": Color(1.45, 1.45, 1.45), "texture_color": 0.30},
 	"stone": {"texture": "stone", "meters": 3.2},
 	"trim_stone": {"texture": "stone", "meters": 3.2, "tint": Color(1.45, 1.45, 1.45)},
