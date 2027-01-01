@@ -143,7 +143,7 @@ city.tscn                  the game
 | `scripts/court/hoop_game.gd` | The rules of a basketball game. `baller.gd` is one player |
 | `scripts/preloader.gd` | Reads files in the background, so the picture never stops |
 | `scripts/city/city_builder.gd` | Turns `city/city.json` into a 3D city |
-| `scripts/city/building_details.gd` | Cornices, signs and fire escapes, only for the blocks around you |
+| `scripts/city/facade_details.gd` | Cornices, signs and fire escapes, only for the blocks around you |
 | `scripts/city/landmark.gd`, `spinning_cube.gd` | The clock tower, the rider and the cube |
 | `scripts/city/backdrop.gd` | The buildings past the edge of the map |
 | `scripts/city/nearby.gd` | Finds what is close to you without checking the whole map |

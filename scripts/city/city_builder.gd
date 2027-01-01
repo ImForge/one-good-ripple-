@@ -358,8 +358,8 @@ func _build_buildings() -> void:
 		add_child(roofs.make_node("Roofs" + suffix))
 		add_child(MeshKit.solid_body("BuildingsBody" + suffix, solid))
 	# Cornices, awnings, window frames and fire escapes only exist near the player.
-	var details := BuildingDetails.new()
-	details.name = "BuildingDetails"
+	var details := FacadeDetails.new()
+	details.name = "FacadeDetails"
 	details.setup(city, chunks, _shop_spots)
 	add_child(details)
 

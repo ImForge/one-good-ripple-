@@ -1,5 +1,5 @@
 @tool
-class_name BuildingDetails
+class_name FacadeDetails
 extends Node3D
 ## The small things on the outside of buildings: cornices, ledges, awnings, shop
 ## signs, raised window frames and fire escapes.

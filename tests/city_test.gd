@@ -135,7 +135,7 @@ func _test_edges() -> void:
 
 ## Cornices, signs and fire escapes come and go with the player.
 func _test_details() -> void:
-	var details := _player.get_parent().get_node("Neighborhood/BuildingDetails") as BuildingDetails
+	var details := _player.get_parent().get_node("Neighborhood/FacadeDetails") as FacadeDetails
 	await _place(Vector2(28, -69), 3.0)
 	var at_first := details._made.size()
 	var block := details._made.keys()[0] as Vector2i
