@@ -67,6 +67,29 @@ func close() -> void:
 	visible = false
 
 
+## Rows far enough apart for a finger.
+func make_room_for_fingers() -> void:
+	for label: Label in [_list, _prices]:
+		label.add_theme_constant_override("line_spacing", 19)
+
+
+## Which row of the page is at this spot of the screen, from 0, or -1.
+func get_row_at(spot: Vector2) -> int:
+	var area := _list.get_global_rect()
+	var rows := _list.get_line_count()
+	var row := floori((spot.y - area.position.y) / area.size.y * rows)
+	return row if row >= 0 and row < rows else -1
+
+
+func has_more() -> bool:
+	return _lines.size() > PAGE
+
+
+## "change" gets the help at the bottom and returns what to show instead.
+func translate(change: Callable) -> void:
+	_help.text = change.call(_help.text)
+
+
 func _show() -> void:
 	var words: Array[String] = []
 	var prices: Array[String] = []

@@ -46,7 +46,17 @@ someone has looked at it. Something that only looks right is "partly done".
 - People wait at the curb until it is safe to cross.
 - Two basketball courts with three against three. Watch, or join a team.
 
+**On a phone**
+- Touch controls for everything a key does: walking, fighting, shops, texts, basketball,
+  driving and flying. They press the same keys, so new things with E, questions and lists
+  work on a phone without extra work.
+
 ## Partly done
+
+- **Speed on a phone:** the first view needs about half the drawing work of the computer's
+  low setting (735 instead of 1,381 draw calls), and the sharpness follows the speed. It
+  has not been tried on a real phone yet.
+- **iPhone:** nobody has exported it yet. That needs a Mac.
 
 - **Most buildings are only a front.** The 20 homes, 20 shops and 3 gyms are real
   inside. The other windows are painted by a shader, and those doors don't open.

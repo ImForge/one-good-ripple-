@@ -150,6 +150,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start_pass(_holder, you)
 
 
+## True while you have the ball.
+func has_ball() -> bool:
+	return you != null and _holder == you
+
+
 ## How far the shot is, for the bar on the screen. Below 0 there is none.
 func get_charge() -> float:
 	return _charge
