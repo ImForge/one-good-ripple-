@@ -12,6 +12,7 @@ someone has looked at it. Something that only looks right is "partly done".
 - 500 x 500 m of Greenwich Village from real map data, 324 buildings. 20 have stairs,
   apartments and a roof, 20 have a real shop, 3 have a gym.
 - Shop windows show what the sign above them says they sell.
+- Curtains in every apartment window. They sway, more when it is windy, and E draws them.
 - Day and night (48 minutes), with rooms, street lamps and headlights that go on.
 - Weather: sunny, cloudy, rain, thunderstorms and fog, with wet roads, puddles, wind in
   the trees, umbrellas, and tires that slip more in the wet. F6 shows the next one.

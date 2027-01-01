@@ -125,15 +125,18 @@ vec3 shop_color(vec2 spot, vec2 room_size, vec3 sight, vec2 id, int kind) {
 }
 
 // Some windows have their blind pulled down, some have curtains, some neither.
-vec4 curtains(vec2 pane, vec2 id) {
+// The curtains sway a little, more at the bottom than at the top.
+vec4 curtains(vec2 pane, vec2 id, float time) {
 	float kind = room_random(id + 11.3);
 	vec3 cloth = mix(vec3(0.80, 0.77, 0.70), vec3(0.45, 0.32, 0.28), step(0.75, room_random(id + 13.0)));
-	float folds = 0.82 + 0.18 * sin(pane.x * 60.0);
+	float low = 1.0 - pane.y;
+	float sway = sin(time * 1.5 - low * 3.0 + (id.x + id.y) * 1.7) * low * low;
+	float folds = 0.82 + 0.18 * sin(pane.x * 60.0 + sway * 0.8);
 	if (kind < 0.35) {
 		return vec4(cloth * 0.95, step(1.0 - 0.75 * room_random(id + 17.0), pane.y));
 	}
 	if (kind < 0.65) {
-		return vec4(cloth * folds, step(0.27, abs(pane.x - 0.5)));
+		return vec4(cloth * folds, step(0.27 + 0.018 * sway, abs(pane.x - 0.5)));
 	}
 	return vec4(0.0);
 }

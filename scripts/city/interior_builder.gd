@@ -36,6 +36,7 @@ static func build_floor(home: EnterableBuilding, parent: Node3D, level: int) -> 
 		GymBuilder.furnish(home, root, kit)
 	else:
 		_furnish(home, root, kit, level, rng)
+	Curtains.dress_floor(home, root, kit, level)
 
 	var mesh := kit.make_node("Rooms")
 	mesh.layers = EnterableBuilding.INDOOR_LAYER

@@ -25,7 +25,7 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Action | Key |
 | --- | --- |
 | Walk, run, jump, crouch | W A S D, hold Shift, Space, C |
-| Use what the screen says: doors, people, shelves, cars, seats | E |
+| Use what the screen says: doors, curtains, people, shelves, cars, seats | E |
 | Choose an answer | 1, 2, 3 and so on |
 | Phone, next chat | P, Tab |
 | Your pockets: eat, drink, give, see what you carry | I |
@@ -144,6 +144,7 @@ city.tscn                  the game
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
 | `scripts/city/interior_builder.gd` | Its floors, walls, stairs and rooms |
 | `scripts/city/furniture.gd` | Shapes of the furniture |
+| `scripts/city/curtains.gd` | Curtains for any window. `shaders/curtain.gdshader` makes them sway |
 | `scripts/city/interiors.gd` | Loads insides when you come close, removes them when you leave |
 | `scripts/city/mesh_kit.gd` | Joins many small shapes into one fast one |
 | `scripts/city/surfaces.gd` | Every material, by name |
@@ -191,6 +192,7 @@ keyboard alone while they run.
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
 | `tests/city_test.tscn` | Every roof and wall, and running across the map | About 5 minutes |
 | `tests/interior_test.tscn` | Every door, room and staircase in all 20 buildings, up to the roof | About 15 minutes |
+| `tests/curtain_test.tscn` | Curtains in every window, and opening and closing them | Under a minute |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |
