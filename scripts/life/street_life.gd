@@ -13,6 +13,7 @@ const CHANCE: Array[float] = [10.0, 5.0, 2.0, 0.5]
 const FOLDER := "res://scripts/life/acts/"
 
 ## room: meters of free space it needs around it. rest: seconds before it returns.
+## dry: nobody does this in the rain.
 const ALL := {
 	"food_cart": {rarity = Rarity.COMMON, room = 1.7, rest = 60.0},
 	"street_fight": {rarity = Rarity.UNCOMMON, room = 1.5, rest = 420.0},
@@ -34,6 +35,17 @@ const ALL := {
 	"need_a_ride": {rarity = Rarity.UNCOMMON, room = 1.0, rest = 900.0},
 	"star": {rarity = Rarity.RARE, room = 2.4, rest = 400.0},
 	"mafia": {rarity = Rarity.RARE, room = 1.8, rest = 400.0},
+	# Things people do that you can join in with.
+	"busker": {rarity = Rarity.COMMON, room = 2.0, rest = 200.0, dry = true},
+	"stoop_sale": {rarity = Rarity.COMMON, room = 1.8, rest = 200.0, dry = true},
+	"bubble_maker": {rarity = Rarity.COMMON, room = 2.0, rest = 200.0, dry = true},
+	"litter_crew": {rarity = Rarity.COMMON, room = 2.0, rest = 300.0, dry = true},
+	"cup_game": {rarity = Rarity.COMMON, room = 1.7, rest = 240.0, dry = true},
+	"chess_table": {rarity = Rarity.COMMON, room = 1.8, rest = 240.0, dry = true},
+	"tourist_photo": {rarity = Rarity.UNCOMMON, room = 1.8, rest = 300.0, dry = true},
+	"frisbee": {rarity = Rarity.COMMON, room = 4.4, rest = 240.0, dry = true},
+	"portrait_artist": {rarity = Rarity.UNCOMMON, room = 2.0, rest = 240.0, dry = true},
+	"chalk_artist": {rarity = Rarity.UNCOMMON, room = 2.0, rest = 300.0, dry = true},
 	"cone_talk": {rarity = Rarity.VERY_RARE, room = 1.2, rest = 900.0},
 }
 
@@ -47,7 +59,7 @@ const FARTHEST := 75.0
 const GONE := 105.0
 
 ## How many scenes play around you, for low, medium and high graphics.
-@export var amounts: Array[int] = [4, 6, 8]
+@export var amounts: Array[int] = [4, 7, 10]
 
 var crowd: Crowd
 var acts: Array[Act] = []
@@ -115,6 +127,7 @@ func start(act_name: String, where := Vector3.INF) -> Act:
 	act.set_meta("act", act_name)
 	act.life = self
 	act.player = _player
+	act.needs_dry = ALL.has(act_name) and ALL[act_name].get("dry", false)
 	add_child(act, true)
 	act.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), where)
 	act.set_up()
@@ -196,9 +209,12 @@ func _choose() -> String:
 	var names: Array[String] = []
 	var total := 0.0
 	var chances: Array[float] = []
+	var is_raining := Weather.get_rain(self) > 0.15
 	for act_name: String in ALL:
 		var is_here := acts.any(func(act: Act) -> bool: return act.get_meta("act") == act_name)
 		if is_here or _clock < _free_at.get(act_name, 0.0):
+			continue
+		if is_raining and ALL[act_name].get("dry", false):
 			continue
 		names.append(act_name)
 		total += CHANCE[ALL[act_name].rarity]

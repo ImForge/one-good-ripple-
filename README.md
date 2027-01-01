@@ -90,6 +90,10 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 14. Go sightseeing. The **clock tower** of the old Jefferson Market courthouse is north-west
    of the park, and its clocks are right. **Washington on his horse** stands in Union Square,
    far to the north-east. On Astor Place, east of the park, **push the big black cube**.
+12. Look for people you can join: a cup game, a chess table, a portrait painter, a guitarist,
+    a frisbee in the park, a stoop sale, or neighbors picking up litter.
+13. Press **F6** until it rains.
+14. Sit on a bench, hold **Space** until it is dark, and look at the Arch.
 15. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
@@ -234,3 +238,6 @@ keyboard alone while they run.
 - Sounds and voices were generated with ElevenLabs. See `tools/sounds`.
 - The textures were made for this game by `tools/make_textures.py`, and the signs, posters
   and graffiti by `tools/make_decals.py`. Every name on them is made up.
+- Sounds and voices were generated with ElevenLabs. See `tools/sounds`. The guitar is pure
+  math: `tools/sounds/make_guitar.py`.
+- The textures were made for this game by `tools/make_textures.py`.

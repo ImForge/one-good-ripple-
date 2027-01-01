@@ -44,8 +44,11 @@ someone has looked at it. Something that only looks right is "partly done".
 - 39 different neighbors with names, jobs and moods. They remember what you did, tell
   each other, ask for favors, give directions, and like some presents more than others.
 - They fall, run away, fight back or shout, depending on who they are.
-- 21 street scenes, among them a hot dog cart you can buy from and an argument that
+- 31 street scenes, among them a hot dog cart you can buy from and an argument that
   becomes a fight unless you calm them down.
+- Ten of them are things to join: bet on a cup game, solve five chess puzzles, have your
+  portrait painted, play frisbee, haggle at a stoop sale, pick up litter, tip a guitarist,
+  blow giant bubbles, take a photo for tourists, draw with chalk. Rain ends them.
 - Eight kinds of shops with cashiers. You can buy, sell, get caught stealing, and make
   up for it.
 
