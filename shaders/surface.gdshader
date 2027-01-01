@@ -120,6 +120,10 @@ void fragment() {
 	ALBEDO = color;
 	ROUGHNESS = clamp(surface.a * dullness, 0.03, 1.0);
 	METALLIC = metal;
+#ifdef LACQUER
+	CLEARCOAT = 1.0;
+	CLEARCOAT_ROUGHNESS = 0.06;
+#endif
 	NORMAL_MAP = texture(normal_map, surface_uv).rgb;
 	NORMAL_MAP_DEPTH = bumps;
 	if (gets_wet * wet > 0.001 && ground.z > 0.7) {

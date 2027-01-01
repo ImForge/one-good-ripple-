@@ -93,6 +93,9 @@ func _ready() -> void:
 	_graphics = city.get_node("Graphics")
 	_player = city.get_node("Player")
 	_weather = city.get_node_or_null("Weather")
+	if not city.get_node_or_null("Neighborhood") is CityBuilder:
+		apply() # The mountain has a sky, but no street lamps and no arch.
+		return
 	var spots: Array = (city.get_node("Neighborhood") as CityBuilder).city.lamps
 	for i in range(0, spots.size(), 3):
 		var place := Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], CityBuilder.CURB_HEIGHT, spots[i + 1]))

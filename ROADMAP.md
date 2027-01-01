@@ -57,6 +57,10 @@ someone has looked at it. Something that only looks right is "partly done".
 - Eight kinds of shops with cashiers. You can buy, sell, get caught stealing, and make
   up for it.
 
+**Ripple Pass**
+- A snowy mountain road with 9,000 pines, three detailed mountain cars, a bridge that breaks
+  behind you, a train you can ride and a blizzard. A signpost in the park takes you there.
+
 **Traffic and basketball**
 - Cars, taxis, motorcycles and cyclists that follow the real one-way streets, stop at
   red lights, signal, and drive around abandoned cars. They come past where you are.
