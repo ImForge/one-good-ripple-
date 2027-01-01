@@ -141,6 +141,11 @@ city.tscn                  the game
 | `scripts/preloader.gd` | Reads files in the background, so the picture never stops |
 | `scripts/city/city_builder.gd` | Turns `city/city.json` into a 3D city |
 | `scripts/city/street_props.gd` | Shapes of lamps, benches, cars, trees |
+| `scripts/city/street_details.gd` | Lane lines, manholes, tree beds, mailboxes, trash, litter and grass |
+| `scripts/city/building_details.gd` | Air conditioners, flower boxes, shop signs, flags, graffiti, rooftop machines |
+| `scripts/city/detail_shapes.gd` | The shapes of all those small things |
+| `scripts/city/detail_batch.gd` | Joins thousands of small things into a few fast meshes |
+| `scripts/city/ground_map.gd` | Answers "is this spot road, sidewalk or grass?" |
 | `scripts/city/enterable_building.gd` | The outside of a building you can enter |
 | `scripts/city/interior_builder.gd` | Its floors, walls, stairs and rooms |
 | `scripts/city/furniture.gd` | Shapes of the furniture |
@@ -190,6 +195,7 @@ keyboard alone while they run.
 | --- | --- | --- |
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
 | `tests/city_test.tscn` | Every roof and wall, and running across the map | About 5 minutes |
+| `tests/detail_test.tscn` | Nothing small stands in the way, and no tree grows into a house | |
 | `tests/interior_test.tscn` | Every door, room and staircase in all 20 buildings, up to the roof | About 15 minutes |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
@@ -209,4 +215,5 @@ keyboard alone while they run.
 - The people and their movements: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
   MIT License. See `assets/people/LICENSE.txt`.
 - Sounds and voices were generated with ElevenLabs. See `tools/sounds`.
-- The textures were made for this game by `tools/make_textures.py`.
+- The textures were made for this game by `tools/make_textures.py`, and the signs, posters
+  and graffiti by `tools/make_decals.py`. Every name on them is made up.
