@@ -83,8 +83,9 @@ void fragment() {
 			// The band where the shop's name would go.
 			float band = rect(p, vec2(-1.0, 0.76), vec2(2.0, 0.93), soft);
 			color = mix(color, trim * 1.6, band);
-		} else if (street && story < 0.5 && room_random(id + 37.0) > 0.78) {
-			// A front door, with a small window above it.
+		} else if (street && story < 0.5 && int(floor(UV.x)) % 4 == int(round(COLOR.a * 255.0)) % 3) {
+			// A front door, with a small window above it. Nobody can go in here, but you can
+			// knock: painted_doors.gd does the same sum to know where they are.
 			frame = rect(p, vec2(0.24, -1.0), vec2(0.76, 0.82), soft);
 			low = vec2(0.31, 0.67);
 			high = vec2(0.69, 0.77);

@@ -360,6 +360,11 @@ func _open_more_houses() -> void:
 	OpenHouses.open(city, taken)
 
 
+## Where the real shops are, as facade_details.gd uses it too.
+func get_shop_spots() -> Dictionary:
+	return _shop_spots
+
+
 func _add_enterable(building: Dictionary) -> void:
 	var home: EnterableBuilding = TowerBuilding.new() if building.entrance.get("kind") == "tower" else EnterableBuilding.new()
 	home.name = "Building%s" % building.bin

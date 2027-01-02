@@ -67,15 +67,16 @@ func _ride(number: int) -> String:
 		return "the doors did not open"
 	if not await _walk(lift, -0.9):
 		return "could not step in"
-	# The prompt first turns you to the buttons, and then you press the one you look at.
+	# E shows a list of floors, unless you look at one of the buttons.
 	_look_at(lift.to_global(Vector3(0, 1.5, -3.0)))
 	await _wait(0.1)
 	if not _interactor.target is LiftPanel:
 		return "no prompt inside the lift"
 	await _press("interact")
-	await _wait(0.6)
-	if lift.panel.find_aimed() < 0:
-		return "E did not turn to the buttons"
+	var list := Hud.find(self).panel
+	if not list.visible or list._lines.size() < _home.floors + 1:
+		return "E did not show the floors"
+	list.close()
 	var top := _home.floors - 1
 	for stop: int in [1, top, _home.floors, 0]:
 		if stop == lift.at:

@@ -32,6 +32,9 @@ const LANDING := 1.1
 const BATHROOM := 3.0
 const DOORWAY := Vector2(1.0, 2.1)
 const PARAPET := 0.9
+## Every door from the street that opens has this color, and no other door does.
+const OPENS := Color(0.95, 0.66, 0.08)
+const DOORS_SEEN := 110.0      ## The yellow ones are worth seeing from far away.
 ## The lift shaft, in the corner between the hall and the front wall.
 const LIFT_SIZE := Vector2(1.44, 1.56) ## Width and depth, as you see it from the hall.
 const LIFT_DOOR := 0.9
@@ -473,7 +476,7 @@ func _hide_small_things() -> void:
 	for child in get_children():
 		if child is Door or child is LiftLanding:
 			for part: GeometryInstance3D in child.find_children("*", "GeometryInstance3D", true, false):
-				part.visibility_range_end = 60.0
+				part.visibility_range_end = DOORS_SEEN if child == front_door or child == front_door.partner else 60.0
 
 
 ## The edges of a hole in the wall and, for windows, the frame and glass.
@@ -610,10 +613,14 @@ func _build_front_details(trim: Color, ledge: Color) -> void:
 	var canopy := Color(0.10, 0.24, 0.18)
 	kit.box("cloth", Vector3(door_x, 2.85, z + 0.65), Vector3(1.7, 0.05, 1.3), canopy, Basis(Vector3.RIGHT, 0.12))
 	kit.box("cloth", Vector3(door_x, 2.68, z + 1.29), Vector3(1.7, 0.24, 0.03), canopy)
+	kit.box("lamp_glow", Vector3(door_x, 2.56, z + 0.04), Vector3(1.1, 0.05, 0.05))
+	kit.box("cloth", Vector3(door_x, CityBuilder.CURB_HEIGHT + 0.012, z + 0.55), Vector3(1.3, 0.014, 0.8), OPENS.darkened(0.25))
 	for side: float in [-1.0, 1.0]:
 		var lamp := Vector3(door_x + side * 0.72, 2.05, z + 0.10)
 		kit.box("painted_metal", lamp, Vector3(0.10, 0.30, 0.10), Color(0.1, 0.1, 0.1))
 		kit.box("lamp_glow", lamp + Vector3(0, 0, 0.06), Vector3(0.07, 0.22, 0.03))
+	if has_lift():
+		_add_lift_sign(kit, Vector3(door_x + 0.98, 3.42, z))
 	add_child(kit.make_node("FrontDetails"))
 	if has_gym:
 		add_child(GymBuilder.make_sign(self))
@@ -629,10 +636,32 @@ func _build_front_details(trim: Color, ledge: Color) -> void:
 
 	front_door = Door.new()
 	front_door.name = "FrontDoor"
-	var paint: Color = [Color(0.10, 0.20, 0.16), Color(0.32, 0.07, 0.06), Color(0.08, 0.12, 0.24), Color(0.12, 0.12, 0.13)][seed_value % 4]
-	front_door.setup("front door", Vector3(1.1, 2.35, 0.06), paint, false, true)
+	front_door.setup("front door", Vector3(1.1, 2.35, 0.06), OPENS, false, true)
 	front_door.position = Vector3(door_x - 0.55, FLOOR_Y, z - 0.12)
 	add_child(front_door)
+
+
+## A sign that sticks out over the sidewalk, so you can read it while you walk past.
+## "spot" is where it touches the wall.
+func _add_lift_sign(kit: MeshKit, spot: Vector3) -> void:
+	var middle := spot + Vector3(0, 0, 0.50)
+	kit.box("painted_metal", middle, Vector3(0.10, 0.94, 0.70), Color(0.07, 0.08, 0.09))
+	for y: float in [-0.49, 0.49]:
+		kit.box("lamp_glow", middle + Vector3(0, y, 0), Vector3(0.12, 0.05, 0.74))
+		kit.box("painted_metal", spot + Vector3(0, y * 0.7, 0.07), Vector3(0.04, 0.04, 0.16), Color(0.07, 0.08, 0.09))
+	for side: float in [-1.0, 1.0]:
+		var words := Label3D.new()
+		words.text = "▲▼\nLIFT"
+		words.font_size = 96
+		words.pixel_size = 0.0030
+		words.line_spacing = -18.0
+		words.outline_size = 0
+		words.modulate = Color(1.0, 0.80, 0.25)
+		words.double_sided = false
+		words.position = middle + Vector3(side * 0.056, 0, 0)
+		words.rotation.y = side * PI / 2.0
+		words.visibility_range_end = 90.0
+		add_child(words)
 
 
 static func _get_far_glass() -> ShaderMaterial:
