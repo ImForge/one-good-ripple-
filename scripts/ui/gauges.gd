@@ -67,11 +67,13 @@ func _draw() -> void:
 func _draw_dash(font: Font, vehicle: Vehicle) -> void:
 	var middle := Vector2(size.x - 130.0, size.y - 112.0)
 	var speed := absf(vehicle.get_forward_speed()) * 2.237
+	# The dial goes up to what this one can do.
+	var most := maxf(80.0, ceilf(float(vehicle.get("top_speed")) * 2.237 / 20.0) * 20.0) if vehicle is Car else 80.0
 	const FROM := PI * 0.75
 	const TO := PI * 2.25
 	draw_circle(middle, 88.0, Color(0, 0, 0, 0.38))
 	draw_arc(middle, 76.0, FROM, TO, 48, Color(1, 1, 1, 0.18), 7.0, true)
-	draw_arc(middle, 76.0, FROM, lerpf(FROM, TO, clampf(speed / 80.0, 0.002, 1.0)), 48, GOLD, 7.0, true)
+	draw_arc(middle, 76.0, FROM, lerpf(FROM, TO, clampf(speed / most, 0.002, 1.0)), 48, GOLD, 7.0, true)
 	for i in 9:
 		var way := Vector2.from_angle(lerpf(FROM, TO, i / 8.0))
 		draw_line(middle + way * 62.0, middle + way * 69.0, Color(1, 1, 1, 0.6), 2.0, true)

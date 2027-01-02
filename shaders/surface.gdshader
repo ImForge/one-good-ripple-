@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/street_wear.gdshaderinc"
+#ifdef LACQUER
+#include "res://shaders/car_coat.gdshaderinc"
+#endif
 // Wraps a repeating texture around anything flat-sided, measured in real meters.
 // No hand-made texture coordinates needed: it looks at which way each face points.
 
@@ -14,8 +17,11 @@ uniform float metal = 0.0;
 uniform float texture_color = 1.0;     // 0 keeps only the light and dark of the picture.
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_strength = 0.0;
+uniform float glow_by_color = 0.0;     // 1 lets every shape glow in its own color.
 uniform float night_glow = 1.0;         // Multiplies the glow at night: lamps go up, paint goes dark.
+#ifndef LACQUER
 global uniform float night;
+#endif
 uniform bool use_vertex_color = true;
 uniform float floor_turn = 0.0;       // Turns floor patterns to line up with the streets.
 uniform float large_variation = 0.0;  // Hides the repeating on big areas.
@@ -173,8 +179,16 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.95, moss);
 	}
 #ifdef LACQUER
-	CLEARCOAT = 1.0;
-	CLEARCOAT_ROUGHNESS = 0.06;
+	// Car paint. Deep color below, with flakes of metal that sparkle up close, and a clear
+	// layer on top that mirrors the street. The steeper you look, the more it mirrors.
+	float facing = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	vec2 grain = surface_uv * 900.0;
+	float flake = fract(sin(dot(floor(grain), vec2(127.1, 311.7))) * 43758.5453);
+	float near = clamp(1.0 - (fwidth(grain.x) + fwidth(grain.y)) * 0.55, 0.0, 1.0);
+	ALBEDO *= mix(0.55, 1.12, facing) + step(0.93, flake) * near * 0.9 * facing;
+	SPECULAR = 0.28;
+	vec3 mirror_way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
+	vec3 coat = mirrored_street(mirror_way, vec3(ground.x, 0.0, ground.y)) * (0.03 + 0.62 * pow(1.0 - facing, 5.0));
 #endif
 	NORMAL_MAP = texture(normal_map, surface_uv).rgb;
 	NORMAL_MAP_DEPTH = bumps;
@@ -221,5 +235,8 @@ void fragment() {
 		ALBEDO *= mix(vec3(1.0), vec3(0.62, 0.71, 0.86), max(deep, hollow * 0.45) * snowy);
 #endif
 	}
-	EMISSION = (1.0 - snowy) * glow * glow_strength * mix(1.0, night_glow, night);
+	EMISSION = (1.0 - snowy) * glow * glow_strength * mix(1.0, night_glow, night) * mix(vec3(1.0), COLOR.rgb, glow_by_color);
+#ifdef LACQUER
+	EMISSION += coat * (1.0 - snowy);
+#endif
 }

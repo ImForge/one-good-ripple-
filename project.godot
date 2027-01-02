@@ -127,6 +127,14 @@ anti_aliasing/quality/screen_space_aa=1
 
 [shader_globals]
 
+sky_top={
+"type": "color",
+"value": Color(0.16, 0.36, 0.7, 1)
+}
+sky_horizon={
+"type": "color",
+"value": Color(0.68, 0.79, 0.89, 1)
+}
 night={
 "type": "float",
 "value": 0.0

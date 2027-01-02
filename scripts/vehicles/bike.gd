@@ -3,16 +3,19 @@ extends Vehicle
 ## A motorcycle or a bicycle.
 ##
 ## Balancing on two wheels is very hard for a computer. So underneath there are four
-## small invisible wheels that never fall over, and the bike you see leans on top of
-## them, exactly as far as physics says it should in that corner.
+## small invisible wheels that never fall over, and the bike you see leans on top of them.
+##
+## Like on a real bike, the lean comes first and the turn follows from it. You ask for a
+## lean, the rider needs a moment to tip the bike over, and how far it leans decides how
+## tight the corner gets. That is why it feels heavy in a good way, and never twitchy.
 
 const TYPES := {
-	motorcycle = {power = 1900.0, top_speed = 28.0, brake = 14.0, mass = 210.0, wheel = 0.31, axle = 0.70, seat = Vector3(0, 0.235, -0.22), bend = 0.30},
-	bicycle = {power = 420.0, top_speed = 9.5, brake = 4.5, mass = 85.0, wheel = 0.34, axle = 0.53, seat = Vector3(0, 0.42, -0.24), bend = 0.42},
+	motorcycle = {power = 1500.0, top_speed = 38.0, brake = 9.0, mass = 210.0, wheel = 0.31, axle = 0.70, seat = Vector3(0, 0.235, -0.22), bend = 0.30, lean = 43.0, tip = 9.0},
+	bicycle = {power = 210.0, top_speed = 9.5, brake = 5.5, mass = 85.0, wheel = 0.34, axle = 0.53, seat = Vector3(0, 0.42, -0.24), bend = 0.42, lean = 27.0, tip = 9.0},
 }
 const STEER_SLOW := deg_to_rad(32.0)
-const STEER_FAST := deg_to_rad(4.5)
-const LONGEST_LEAN := deg_to_rad(42.0)
+## Below this speed you keep your balance with the handlebar, above it by leaning.
+const LEANS_FROM := 3.2
 const STAND_LEAN := deg_to_rad(9.0)
 
 var type := "motorcycle"
@@ -22,6 +25,13 @@ var _settings: Dictionary
 var _wheels: Array[VehicleWheel3D] = []
 var _look: Node3D           ## Everything you see. This is what leans.
 var _parts: Dictionary
+## What is left of the engine after crashes, from 0 to 1.
+var engine_health := 1.0
+var _road_grip := 1.0       ## Less on a wet road.
+var _corner := 0.0          ## How far the rider leans into the corner, in radians. Left is plus.
+var _corner_speed := 0.0
+var _nod := 0.0
+var _last_speed := 0.0
 var _lean := -STAND_LEAN
 var _revs := 0.0
 var _foot_is_down := false
@@ -46,6 +56,8 @@ func _ready() -> void:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, 0.12, 0.0)
 	angular_damp = 1.0
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
 	seat = _settings.seat
 	steps_in = [0.35, 0.75, 0.8]
 	has_tank = type == "motorcycle"
@@ -137,28 +149,77 @@ func _on_empty() -> void:
 
 
 func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:
+	if Engine.get_physics_frames() % 30 == 0:
+		_road_grip = 1.0 - maxf(0.24 * Weather.get_wet(self), 0.36 * Seasons.get_cover(self))
 	var speed := get_forward_speed()
-	var slowing := gas * speed < 0.0 and absf(speed) > 0.8
-	var limit: float = _settings.top_speed if gas > 0.0 else 1.8 # Backing up is done with your feet.
-	engine_force = 0.0 if slowing or handbrake else gas * _settings.power * clampf(1.0 - absf(speed) / limit, 0.0, 1.0)
-	var stop: float = _settings.brake if slowing or handbrake else 0.25 if gas == 0.0 else 0.0
+	var fast := absf(speed)
+	var slowing := gas * speed < 0.0 and fast > 0.8
+	var top: float = _settings.top_speed
+	var push: float = gas * _settings.power * engine_health
+	if gas > 0.0: # Strong at first. Then the air pushes back more and more.
+		push *= minf(1.0, 0.4 * top / maxf(fast, 0.1))
+	else: # Backing up is done with your feet.
+		push *= 0.6 * clampf(1.0 - fast / 1.8, 0.0, 1.0)
+	if slowing or handbrake:
+		push = 0.0
+	var air: float = 0.4 * _settings.power / (top * top * 1.06)
+	apply_central_force(-linear_velocity * linear_velocity.length() * air)
+	var stop: float = _settings.brake * _road_grip if slowing or handbrake else 0.35 if gas == 0.0 else 0.0
+	if handbrake and driver == null:
+		stop = 20.0
 	for wheel in _wheels:
-		wheel.brake = stop
-	var most := lerpf(STEER_SLOW, STEER_FAST, clampf(absf(speed) / 13.0, 0.0, 1.0))
-	steering = move_toward(steering, turn * most, delta * (1.1 if turn != 0.0 else 1.8))
+		wheel.engine_force = 0.0 if wheel.use_as_steering else push / 2.0
+		wheel.brake = stop * mass / 4.0 / Engine.physics_ticks_per_second
+	_steer(turn, fast, delta)
+	_stay_up()
 	_parts.brake_light.visible = slowing or (handbrake and driver != null)
 
 
-## In a corner you are pushed outward, so you lean inward until both cancel out:
-## the slope of the lean is speed times turning speed, divided by gravity.
+## First the lean, then the corner: how much you turn is speed, lean and gravity.
+func _steer(turn: float, fast: float, delta: float) -> void:
+	var axles: float = _settings.axle * 2.0
+	# Nobody leans further than the corner needs when the handlebar is turned all the way.
+	var most := minf(deg_to_rad(_settings.lean) * lerpf(0.6, 1.0, _road_grip), atan(fast * fast * tan(STEER_SLOW) / axles / 9.8))
+	var goal := turn * most if driver else 0.0
+	# A spring that never swings past its goal. Coming back up is a bit quicker.
+	var quick: float = _settings.tip * (1.25 if absf(goal) < absf(_corner) else 1.0)
+	_corner_speed += ((goal - _corner) * quick * quick - _corner_speed * 2.0 * quick) * delta
+	_corner += _corner_speed * delta
+	var by_hand := turn * STEER_SLOW
+	var by_lean := atan(axles * 9.8 * tan(_corner) / maxf(fast * fast, 1.0))
+	var aim := lerpf(by_hand, by_lean, smoothstep(LEANS_FROM * 0.5, LEANS_FROM, fast))
+	steering = lerpf(steering, clampf(aim, -STEER_SLOW, STEER_SLOW), 1.0 - exp(-14.0 * delta))
+	if fast > 1.0:
+		var wanted := get_forward_speed() * tan(steering) / axles
+		apply_torque(global_basis.y * (wanted - angular_velocity.dot(global_basis.y)) * mass * 1.6)
+
+
+## The invisible wheels are close together. This keeps them flat on the ground.
+func _stay_up() -> void:
+	var normal := Vector3.ZERO
+	for wheel in _wheels:
+		if wheel.is_in_contact():
+			normal += wheel.get_contact_normal()
+	if normal == Vector3.ZERO:
+		normal = Vector3.UP # In the air you keep it level yourself.
+	var tip := global_basis.y.cross(normal.normalized())
+	var spin := angular_velocity - global_basis.y * angular_velocity.dot(global_basis.y)
+	apply_torque((tip * 30.0 - spin * 4.0) * mass * 0.5)
+
+
 func _lean_into_corner(delta: float) -> void:
 	var goal := -STAND_LEAN
 	if driver:
-		goal = clampf(-atan(get_forward_speed() * angular_velocity.y / 9.8), -LONGEST_LEAN, LONGEST_LEAN)
+		goal = -_corner
 		if _foot_is_down:
 			goal = -deg_to_rad(5.0)
-	_lean = lerpf(_lean, goal, 1.0 - exp(-7.0 * delta))
-	_look.rotation.z = _lean
+	_lean = lerpf(_lean, goal, 1.0 - exp(-(16.0 if driver and not _foot_is_down else 7.0) * delta))
+	# The fork dives when you brake, and the front gets light when you speed up.
+	var speed := get_forward_speed()
+	var pull := clampf((speed - _last_speed) / delta, -10.0, 8.0)
+	_last_speed = speed
+	_nod = lerpf(_nod, -pull * 0.006, 1.0 - exp(-6.0 * delta))
+	_look.rotation = Vector3(_nod if driver else 0.0, 0.0, _lean)
 
 
 func _turn_parts(gas: float, delta: float) -> void:
@@ -166,7 +227,8 @@ func _turn_parts(gas: float, delta: float) -> void:
 	var roll: float = speed * delta / _settings.wheel
 	_parts.front_wheel.rotate_x(roll)
 	_parts.back_wheel.rotate_x(roll)
-	_parts.steering.rotation.y = steering
+	# To tip a bike over, you first push the handlebar the other way for a moment.
+	_parts.steering.rotation.y = steering - clampf(_corner_speed * 0.035, -0.06, 0.06)
 	if type == "bicycle":
 		# You only pedal when you want to go faster. Otherwise it just rolls.
 		if gas > 0.0:
@@ -199,6 +261,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_enter() -> void:
+	_corner = 0.0
+	_corner_speed = 0.0
 	_foot_is_down = false
 	driver.bend_forward(_settings.bend)
 	if type == "motorcycle" and can_run():
