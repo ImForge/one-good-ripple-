@@ -27,32 +27,32 @@ const TYPES := {
 		top = [[-2.02, 0.86], [-1.95, 0.99], [-1.6, 1.03], [-0.6, 1.02], [1.0, 1.00], [1.55, 0.95], [1.95, 0.85], [2.12, 0.72]],
 		roof = [[-2.02, 0.96], [-1.88, 1.18], [-1.60, 1.42], [-0.8, 1.53], [-0.1, 1.53], [0.28, 1.45], [0.72, 1.22], [1.12, 0.98]],
 		pillars = [-0.36, -1.30], wheel = 0.32, axle = 1.30, seat_lift = 0.03, lid = "hatch", style = "hatchback",
-		flare = [0.02, 0.03], power = 4700.0, top_speed = 29.0, grip = 0.98,
+		flare = [0.02, 0.03], power = 6600.0, top_speed = 30.0, grip = 0.98,
 	},
 	suv = {
 		top = [[-2.30, 0.96], [-2.24, 1.10], [-1.8, 1.15], [-0.6, 1.14], [1.0, 1.12], [1.65, 1.08], [2.10, 1.00], [2.28, 0.84]],
 		roof = [[-2.28, 1.08], [-2.16, 1.34], [-1.98, 1.60], [-1.2, 1.72], [-0.1, 1.72], [0.32, 1.63], [0.74, 1.38], [1.14, 1.10]],
 		pillars = [-0.36, -1.32], wheel = 0.37, axle = 1.42, seat_lift = 0.16, lid = "hatch", style = "suv",
-		flare = [0.03, 0.03], power = 6800.0, top_speed = 30.0, grip = 0.90,
+		flare = [0.03, 0.03], power = 9600.0, top_speed = 30.0, grip = 0.90,
 	},
 	van = {
 		top = [[-2.50, 0.95], [-2.46, 1.12], [-1.9, 1.15], [-0.6, 1.15], [1.2, 1.12], [1.85, 1.04], [2.25, 0.92], [2.42, 0.76]],
 		roof = [[-2.50, 1.10], [-2.46, 1.70], [-2.36, 2.02], [-1.4, 2.10], [0.1, 2.08], [0.55, 1.94], [0.98, 1.56], [1.42, 1.10]],
 		pillars = [-0.36, -0.40], wheel = 0.36, axle = 1.55, seat_lift = 0.18, no_back_windows = true, back_seats = false, lid = "hatch", style = "van",
-		power = 6000.0, top_speed = 26.0, grip = 0.82,
+		power = 8600.0, top_speed = 28.0, grip = 0.82,
 	},
 	pickup = {
 		top = [[-2.78, 1.02], [-2.72, 1.14], [-1.9, 1.15], [-0.9, 1.15], [1.0, 1.13], [1.7, 1.11], [2.28, 1.05], [2.48, 0.86]],
 		roof = [[-0.99, 1.13], [-0.94, 1.42], [-0.84, 1.68], [-0.5, 1.77], [-0.1, 1.78], [0.30, 1.69], [0.74, 1.42], [1.16, 1.11]],
 		pillars = [-0.40, -0.44], wheel = 0.40, axle = 1.62, seat_lift = 0.20, back_seats = false, lid = "gate", style = "pickup",
-		flare = [0.05, 0.05], power = 7600.0, top_speed = 29.0, grip = 0.84,
+		flare = [0.05, 0.05], power = 10800.0, top_speed = 29.0, grip = 0.84,
 	},
 	muscle = {
 		top = [[-2.36, 0.88], [-2.27, 1.01], [-1.7, 1.03], [-1.0, 1.01], [0.0, 0.96], [1.0, 0.96], [1.7, 0.95], [2.26, 0.90], [2.44, 0.74]],
 		roof = [[-1.78, 1.01], [-1.42, 1.10], [-0.92, 1.28], [-0.45, 1.365], [-0.1, 1.37], [0.20, 1.31], [0.58, 1.13], [0.98, 0.95]],
 		pillars = [-0.62, -1.02], wheel = 0.35, axle = 1.43, seat_lift = -0.03, half = 0.95, section = "sharp", two_doors = true, style = "muscle", lid_low = 0.93,
 		flare = [0.03, 0.05], nose_in = 0.10, tail_in = 0.10, low = 0.20, track = 0.82, tire = 1.15, rim = "five",
-		power = 9500.0, top_speed = 42.0, grip = 1.06, drive = "back", voice = 0.82,
+		power = 10500.0, top_speed = 42.0, grip = 1.06, drive = "back", voice = 0.82,
 	},
 	gt = {
 		top = [[-2.24, 0.82], [-2.14, 0.95], [-1.6, 0.98], [-0.8, 0.93], [0.2, 0.89], [1.0, 0.88], [1.6, 0.85], [2.06, 0.74], [2.34, 0.55]],
@@ -88,20 +88,20 @@ const USUAL := {
 	half = 0.92, cabin = [0.845, 0.61], flare = [0.0, 0.0], crown = [[-3.0, 0.05], [3.0, 0.05]], section = "soft", scoop = 0.0, lid = "deck", lid_low = 0.58,
 	style = "sedan", nose_in = 0.24, tail_in = 0.17, low = 0.0, track = 0.80, tire = 1.0, rim = "twin", back_seats = true, two_doors = false,
 	doors_up = false, engine_behind = false, no_back_windows = false, paints = "city",
-	power = 5600.0, top_speed = 31.0, grip = 1.0, drive = "front", voice = 1.0,
+	power = 7400.0, top_speed = 31.0, grip = 1.0, drive = "front", voice = 1.0,
 }
 ## The cross-section, from the sill up over the shoulder to the middle:
 ## [part of the half width, part of the height].
 const SIDE: Array[Vector2] = [
 	Vector2(0.86, 0.0), Vector2(0.93, 0.05), Vector2(0.965, 0.14), Vector2(0.985, 0.25), Vector2(0.995, 0.36),
 	Vector2(1.0, 0.47), Vector2(1.0, 0.58), Vector2(0.995, 0.68), Vector2(0.975, 0.755), Vector2(0.972, 0.84),
-	Vector2(0.95, 0.91), Vector2(0.90, 0.965), Vector2(0.80, 1.0), Vector2(0.55, 1.03), Vector2(0.28, 1.045), Vector2(0.0, 1.05),
+	Vector2(0.95, 0.91), Vector2(0.90, 0.965), Vector2(0.80, 1.0), Vector2(0.56, 1.03), Vector2(0.28, 1.045), Vector2(0.0, 1.05),
 ]
 ## The same, with an edge along the side that catches the light.
 const SHARP: Array[Vector2] = [
 	Vector2(0.86, 0.0), Vector2(0.945, 0.04), Vector2(0.965, 0.12), Vector2(0.955, 0.22), Vector2(0.945, 0.34),
 	Vector2(0.952, 0.46), Vector2(0.972, 0.57), Vector2(0.993, 0.67), Vector2(1.0, 0.735), Vector2(0.982, 0.80),
-	Vector2(0.945, 0.88), Vector2(0.89, 0.95), Vector2(0.80, 1.0), Vector2(0.55, 1.03), Vector2(0.28, 1.045), Vector2(0.0, 1.05),
+	Vector2(0.945, 0.88), Vector2(0.89, 0.95), Vector2(0.80, 1.0), Vector2(0.56, 1.03), Vector2(0.28, 1.045), Vector2(0.0, 1.05),
 ]
 const FAR_SIDE: Array[int] = [0, 2, 5, 8, 10, 12, 15] ## Which of those points a far-away car keeps.
 ## The nose and the tail: how far they bulge out, and how finely they are drawn.
@@ -187,9 +187,9 @@ func _get_lid_end() -> float:
 ## Is this spot on the outside part of the lid? "part" is 0 in the middle and 1 at the edge.
 func _is_lid(x: float, up: float, part: float) -> bool:
 	match type.lid:
-		"deck": return x < _get_lid_end() and up >= 0.99
-		"hatch": return x < type.roof[1][0] and up >= 0.99
-		"frunk": return x > _get_lid_end() and x < front - 0.30 and up >= 0.99 and part < 0.80
+		"deck": return x < _get_lid_end() and up >= 0.99 and part < 0.56
+		"hatch": return x < maxf(type.roof[1][0], type.roof[0][0] + 0.14) and up >= 0.99
+		"frunk": return x > _get_lid_end() and x < front - 0.30 and up >= 0.99 and part < 0.56
 	return false
 
 

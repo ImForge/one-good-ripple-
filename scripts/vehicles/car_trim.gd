@@ -177,7 +177,7 @@ static func _draw_number(kit: MeshKit, at: Vector3, end: float, is_close: bool) 
 	kit.box("plain", at, Vector3(0.012, 0.15, 0.31), PLATE)
 	if is_close:
 		var turn := Basis(Vector3.UP, end * PI / 2.0)
-		KitShapes.text(kit, "plain", "RPL 2027", Transform3D(turn, at + Vector3(end * 0.008, -0.008, 0)), 0.078, INK, 0.002)
+		KitShapes.text(kit, "plain", "RPL 2027", Transform3D(turn, at + Vector3(end * 0.008, -0.010, 0)), 0.066, INK, 0.002)
 		KitShapes.text(kit, "plain", "NEW YORK", Transform3D(turn, at + Vector3(end * 0.008, 0.053, 0)), 0.030, INK, 0.002)
 
 

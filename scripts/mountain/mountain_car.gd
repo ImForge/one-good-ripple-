@@ -21,7 +21,7 @@ func _ready() -> void:
 	MountainLook.prepare()
 	super()
 	mass = 1750.0
-	power = 9800.0
+	power = 14000.0 # The pass is steep.
 	top_speed = 22.0
 	endurance = 900.0
 	camera_distance = 6.8

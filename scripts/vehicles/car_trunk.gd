@@ -47,11 +47,17 @@ static func get_space(shape: CarShape) -> Dictionary:
 			return {from = shape._get_lid_end() + 0.03, to = shape.front - 0.36, half = 0.40, floor = 0.34, rim = shape.get_top(1.5, 0.0).y - 0.03}
 		"gate":
 			return {from = shape.back + 0.12, to = type.roof[0][0] - 0.10, half = 0.50, floor = 0.755, rim = 1.10}
-	return {from = shape.back + 0.13, to = -1.42, half = 0.58, floor = 0.42 if type.low == 0.0 else 0.46, rim = shape.get_height(shape.back + 0.2) - 0.03}
+	return {from = shape.back + 0.13, to = -1.42, half = 0.50, floor = 0.42 if type.low == 0.0 else 0.46, rim = shape.get_height(shape.back + 0.2) - 0.03}
 
 
 func _ready() -> void:
 	add_child(_make_box())
+	var lamp := OmniLight3D.new() # Only shines while the trunk is open, like a real one.
+	lamp.position = Vector3((_space.from + _space.to) / 2.0, _space.rim - 0.02, 0.0)
+	lamp.light_color = Color(1.0, 0.90, 0.76)
+	lamp.light_energy = 0.55
+	lamp.omni_range = 1.1
+	add_child(lamp)
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash(car.global_position.snapped(Vector3.ONE * 0.5))
 	_pack(luck)
@@ -115,7 +121,7 @@ func _draw_box(kit: MeshKit, shape: CarShape) -> void:
 	for side: float in [1.0, -1.0]:
 		kit.box("carpet", Vector3(middle.x, (low + rim) / 2.0, side * half), Vector3(to - from, rim - low, 0.03), carpet.darkened(0.15))
 		# The ledge between the room and the metal, with rubber on it against the rain.
-		kit.box("car_dark", Vector3(middle.x, rim, side * (half + (0.07 if shape.type.lid != "frunk" else 0.13))), Vector3(to - from, 0.02, 0.16 if shape.type.lid != "frunk" else 0.28))
+		kit.box("car_dark", Vector3(middle.x, rim, side * (half + 0.07)), Vector3(to - from, 0.02, 0.16))
 		KitShapes.tube(kit, "car_dark", PackedVector3Array([Vector3(from, rim + 0.012, side * (half + 0.02)), Vector3(to, rim + 0.012, side * (half + 0.02))]), 0.010, Color.WHITE, 6)
 		KitShapes.pad(kit, "lamp_glow", Vector3(middle.x, rim - 0.07, side * (half - 0.018)), Vector3(0.08, 0.028, 0.012), Color.WHITE, 0.3, Basis.IDENTITY, 8)
 		for x: float in [from + 0.07, to - 0.07]: # Steel loops to tie things down.
@@ -125,10 +131,10 @@ func _draw_box(kit: MeshKit, shape: CarShape) -> void:
 	if shape.type.lid != "frunk":
 		var up: float = (shape.type.lid_low if shape.type.lid == "deck" else 0.47) + 0.02
 		lip = minf(rim, lerpf(shape.get_bottom(shape.back), shape.get_height(shape.back), up))
-		kit.box("car_dark", Vector3((from + shape.back) / 2.0 - 0.02, lip - 0.01, 0), Vector3(from - shape.back + 0.06, 0.02, half * 2.0 + 0.10))
+		kit.box("car_dark", Vector3((from + shape.back) / 2.0 - 0.02, lip - 0.01, 0), Vector3(from - shape.back + 0.06, 0.02, half * 2.0 + 0.26))
 	else: # Covers around the room, up to the fenders and the nose.
-		kit.box("car_dark", Vector3((to + shape.front - 0.28) / 2.0, rim - 0.04, 0), Vector3(shape.front - 0.28 - to, 0.02, 1.25))
-		kit.box("car_dark", Vector3(from - 0.06, rim - 0.01, 0), Vector3(0.12, 0.02, 1.30))
+		kit.box("car_dark", Vector3((to + shape.front - 0.28) / 2.0, rim - 0.06, 0), Vector3(shape.front - 0.28 - to, 0.02, 0.96))
+		kit.box("car_dark", Vector3(from - 0.06, rim - 0.01, 0), Vector3(0.12, 0.02, 1.06))
 	for wall: Array in [[from, rim if shape.type.lid == "frunk" else lip], [to, rim]]:
 		kit.box("carpet", Vector3(wall[0], (low + wall[1]) / 2.0, 0), Vector3(0.03, wall[1] - low, half * 2.0), carpet.darkened(0.15))
 	if shape.type.lid == "deck": # The dark behind the seats' back.
@@ -154,7 +160,7 @@ static func draw_lid_inside(kit: MeshKit, shape: CarShape) -> void:
 		for i in 7:
 			var row := PackedVector3Array()
 			for k in 9:
-				row.append(shape.get_top(lerpf(from, to, i / 6.0), lerpf(-0.9, 0.9, k / 8.0), -0.028))
+				row.append(shape.get_top(lerpf(from, to, i / 6.0), lerpf(-0.68, 0.68, k / 8.0), -0.028))
 			rows.append(row)
 		KitShapes.grid(kit, "carpet", rows, dark, Vector3.DOWN)
 		if shape.type.lid == "deck":

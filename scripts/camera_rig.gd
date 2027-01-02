@@ -18,6 +18,9 @@ extends Node3D
 const BALL_RADIUS := 0.2
 ## Closer than this, the player's own body would fill the screen, so hide it.
 const HIDE_BODY_DISTANCE := 0.7
+## At this speed, in meters per second, the view is at its widest and furthest back.
+const FAST := 45.0
+const WIDER := 15.0            ## Degrees.
 
 ## Seeing through the player's own eyes. Handy in small rooms.
 var first_person := false
@@ -32,11 +35,15 @@ var _lower_goal := 0.0
 var _vehicle: Vehicle
 var _since_mouse := INF
 var _vehicle_facing := 0.0
+var _rush := 0.0               ## 0 standing still, 1 very fast. Changes smoothly.
+var _pull := 0.0               ## How much you are pressed into the seat now.
+var _vehicle_speed := 0.0
 var _head_is_hidden := false
 var _body_is_hidden := false
 var _query := PhysicsShapeQueryParameters3D.new()
 
 @onready var _camera: Camera3D = $Camera3D
+@onready var _usual_fov := _camera.fov
 @onready var _body_model: Node3D = target.get_node("Model")
 
 
@@ -100,12 +107,29 @@ func lower(meters: float) -> void:
 func _swing_behind(delta: float) -> void:
 	_since_mouse += delta
 	var speed := _vehicle.get_forward_speed()
-	if _since_mouse < 1.2 or absf(speed) < 1.5 or not _vehicle.camera_swings:
+	if _since_mouse < 0.9 or absf(speed) < 1.5 or not _vehicle.camera_swings:
 		return
 	var front := _vehicle.get_front() * signf(speed + 3.0) # Look back only when really reversing.
-	var blend := 1.0 - exp(-2.4 * delta)
-	yaw = lerp_angle(yaw, atan2(-front.x, -front.z), blend)
+	var blend := 1.0 - exp(-lerpf(2.6, 5.5, clampf(absf(speed) / 20.0, 0.0, 1.0)) * delta)
+	# Drivers look into the corner, not straight over the hood.
+	var ahead := clampf(_vehicle.angular_velocity.y * 0.16, -0.20, 0.20) if speed > 3.0 else 0.0
+	yaw = lerp_angle(yaw, atan2(-front.x, -front.z) + ahead, blend)
 	pitch = lerpf(pitch, deg_to_rad(-6.0 if first_person else -12.0), blend * 0.5)
+
+
+## Speed you can feel: a wider view, a bit more distance, and the car runs ahead of the
+## camera for a moment when you step on the gas.
+func _feel_speed(delta: float) -> void:
+	var speed := 0.0
+	if _vehicle and _vehicle.is_driven():
+		speed = absf(_vehicle.get_forward_speed())
+	var change := (speed - _vehicle_speed) / maxf(delta, 0.001)
+	_vehicle_speed = speed
+	_pull = lerpf(_pull, clampf(change / 10.0, -1.0, 1.0), 1.0 - exp(-3.0 * delta))
+	_rush = lerpf(_rush, clampf(speed / FAST, 0.0, 1.0), 1.0 - exp(-4.0 * delta))
+	if _vehicle == null and _rush < 0.005:
+		_rush = 0.0
+	_camera.fov = _usual_fov + WIDER * _rush * (0.5 if first_person else 1.0)
 
 
 ## Through the driver's eyes. The view turns and tilts together with the vehicle.
@@ -136,6 +160,7 @@ func _hide_head(hidden: bool) -> void:
 ## Runs once per drawn frame, so turning feels as smooth as your screen allows.
 func _process(delta: float) -> void:
 	# The "interpolated" position is the smoothed one that is drawn on screen.
+	_feel_speed(delta)
 	var is_driving := _vehicle != null and first_person and _vehicle.is_driven()
 	_hide_head(is_driving)
 	if is_driving:
@@ -175,7 +200,7 @@ func _show_body(shown: bool) -> void:
 ## How far back the camera can go before the ball touches something.
 func _find_free_distance() -> float:
 	_query.transform = Transform3D(Basis.IDENTITY, global_position)
-	var wanted := _vehicle.camera_distance if _vehicle else distance
+	var wanted := _vehicle.camera_distance + _rush * 0.9 + _pull * 0.5 if _vehicle else distance
 	_query.motion = global_basis.z * wanted
 	# Returns the safe part of the motion, from 0 (blocked) to 1 (all clear).
 	var result := get_world_3d().direct_space_state.cast_motion(_query)
