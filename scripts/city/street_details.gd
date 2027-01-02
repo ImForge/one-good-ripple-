@@ -196,6 +196,10 @@ func _remember_what_is_there() -> void:
 	for building: Dictionary in _city.buildings:
 		if building.entrance:
 			_take(Vector3(building.entrance.x, 0, building.entrance.z), 4.0)
+			# And the sidewalk in front of its door. Homes have it on the left.
+			var entrance: Dictionary = building.entrance
+			var x: float = 0.0 if entrance.get("kind") == "tower" else -entrance.width / 2.0 + 1.5
+			_take(Vector3(entrance.x, 0, entrance.z) + Vector3(x, 0, entrance.depth / 2.0 + 1.0).rotated(Vector3.UP, entrance.angle), 1.5)
 
 
 func _square(place: Vector3) -> Vector2i:

@@ -6,7 +6,7 @@ extends Node
 ## Run it from a terminal in the project folder:
 ##   godot --headless --fixed-fps 60 res://tests/interior_test.tscn
 ## Without more, it visits the first 20 and every eleventh after that.
-## Add "-- 0 130" at the end for all of them, or "-- 0 5" for only the first five.
+## Add "-- 0 234" at the end for all of them, or "-- 0 5" for only the first five.
 
 const CITY := preload("res://scenes/city.tscn")
 

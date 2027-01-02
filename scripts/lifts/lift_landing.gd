@@ -29,6 +29,17 @@ func setup(stop_number: int, door_wide: float, wall: float) -> void:
 	kit.box("painted_metal", Vector3(0, tall + 0.03, wall / 2.0), Vector3(door_wide + 0.12, 0.06, wall + 0.04), steel)
 	kit.box("metal", button, Vector3(0.09, 0.20, 0.014), Color(0.74, 0.74, 0.76))
 	kit.box("car_dark", Vector3(0, tall + 0.15, wall + 0.008), Vector3(0.30, 0.12, 0.016))
+	# A lit sign over the doors, and a second one that sticks out into the hall for when
+	# you walk along this wall.
+	var sign_y := tall + 0.38
+	kit.box("car_dark", Vector3(0, sign_y, wall + 0.02), Vector3(0.66, 0.24, 0.04))
+	kit.box("lamp_glow", Vector3(0, sign_y - 0.135, wall + 0.02), Vector3(0.66, 0.03, 0.05))
+	_add_word(Vector3(0, sign_y, wall + 0.042), 0.0)
+	var blade := Vector3(-door_wide / 2.0 - 0.17, sign_y, wall + 0.24)
+	kit.box("car_dark", blade, Vector3(0.04, 0.24, 0.46))
+	kit.box("lamp_glow", blade + Vector3(0, -0.135, 0), Vector3(0.05, 0.03, 0.46))
+	for side: float in [-1.0, 1.0]:
+		_add_word(blade + Vector3(side * 0.022, 0, 0), side * PI / 2.0, 0.0017)
 	var look := kit.make_node("Look")
 	look.layers = EnterableBuilding.INDOOR_LAYER | 1
 	add_child(look)
@@ -57,6 +68,21 @@ func setup(stop_number: int, door_wide: float, wall: float) -> void:
 	body.add_child(_gate)
 	add_child(body)
 	show_open(0.0)
+
+
+func _add_word(spot: Vector3, turn: float, size := 0.0024) -> void:
+	var word := Label3D.new()
+	word.text = "LIFT"
+	word.font_size = 96
+	word.pixel_size = size
+	word.outline_size = 0
+	word.modulate = Color(1.0, 0.80, 0.25)
+	word.double_sided = false
+	word.position = spot
+	word.rotation.y = turn
+	word.layers = EnterableBuilding.INDOOR_LAYER | 1
+	word.visibility_range_end = 30.0
+	add_child(word)
 
 
 func _exit_tree() -> void:

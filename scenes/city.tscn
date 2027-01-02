@@ -30,6 +30,8 @@
 [ext_resource type="Script" path="res://scripts/mobile/touch_controls.gd" id="touch_controls"]
 [ext_resource type="Script" path="res://scripts/craft/craft.gd" id="20"]
 
+[ext_resource type="Script" path="res://scripts/ui/way_finder.gd" id="way_finder"]
+
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
 
@@ -143,6 +145,9 @@ script = ExtResource("16")
 
 [node name="Finds" type="Node3D" parent="."]
 script = ExtResource("17")
+
+[node name="WayFinder" type="Node3D" parent="."]
+script = ExtResource("way_finder")
 
 [node name="Preloader" type="Node" parent="."]
 script = ExtResource("19")
