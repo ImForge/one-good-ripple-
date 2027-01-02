@@ -4,3 +4,5 @@ build/
 .DS_Store
 __pycache__/
 tools/people/node_modules/
+.textures/
+.motions/

@@ -18,7 +18,12 @@ const BLEND_TIME := 0.25
 const PLAY_ONCE: Array[String] = ["greet", "nod", "shrug"]
 ## Faster than this, in meters per second, a walk becomes a run and a run a sprint.
 const RUN_FROM := 2.6
-const SPRINT_FROM := 4.4
+const SPRINT_FROM := 4.2
+## In these, the hands of the recording are stiff and flat. We let the fingers hang.
+const LOOSE_HANDS: Array[String] = ["idle", "walk", "walk_relaxed", "walk_cool", "walk_busy", "walk_slow"]
+## The player looks like someone who trains a little, even before the first workout.
+const BUILD := 0.22
+const FINGERS_HANG := 17.0     ## Degrees, for every joint.
 ## Every walk is two steps. The feet land this far into it, measured from the files.
 const FOOT_DOWN: Array[float] = [0.28, 0.79]
 
@@ -48,7 +53,7 @@ var pump := 0.0:
 		pump = clampf(value, 0.0, 1.0)
 		for mesh in _meshes:
 			if mesh.get_blend_shape_count() > 0:
-				mesh.set_blend_shape_value(0, pump)
+				mesh.set_blend_shape_value(0, lerpf(BUILD, 1.0, pump))
 
 var _meshes: Array[MeshInstance3D] = []
 var _things := {}
@@ -59,13 +64,13 @@ var _owed := 0.0               ## Animation time not shown yet.
 var _turn_to_animate := 0
 var _frames_to_skip := 1
 var _last_moment := 0.0
-var _last_speed := 0.0
 var _shown_lean := Vector2.ZERO
 var _do_left := 0.0
 var _paces: Dictionary
+var _fists := {}
 var _body: Node3D
 var _doing := ""               ## A move that must finish first, like a punch.
-var _since_sprint := INF       ## Seconds since you were last at full speed.
+var _frozen := 0.0             ## Seconds to hold still, when a hit lands.
 var _air_move := ""
 
 static var _libraries := {}
@@ -83,6 +88,9 @@ func _ready() -> void:
 		# Lit by both the sun and indoor lamps.
 		mesh.layers = 1 | EnterableBuilding.INDOOR_LAYER
 		_meshes.append(mesh)
+		if mesh.get_blend_shape_count() > 0:
+			mesh.set_blend_shape_value(0, BUILD)
+			_catch_the_light(mesh)
 	var skeleton: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
 	_skeleton = skeleton
 	face = Face.new()
@@ -101,9 +109,27 @@ func _ready() -> void:
 	show_move(rest_style)
 
 
+## Cloth has tiny hairs, and skin lets a little light through. Both glow softly at the
+## edge, which lifts you off the street behind you.
+func _catch_the_light(mesh: MeshInstance3D) -> void:
+	for i in mesh.mesh.get_surface_count():
+		var material := mesh.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+		material.rim_enabled = true
+		material.rim = 0.35 if material.resource_name == "body" else 0.18
+		material.rim_tint = 0.6
+		if material.resource_name == "opacity": # Soft edges for the hair.
+			material.rim = 0.1
+			material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+			material.alpha_antialiasing_edge = 0.3
+		mesh.set_surface_override_material(i, material)
+
+
 ## Up close, everyone moves in every frame. Farther away or out of view you can't
 ## see the difference, and skipping frames saves most of the work.
 func _process(delta: float) -> void:
+	if _frozen > 0.0:
+		_frozen -= delta
+		return
 	_owed += delta
 	if lean != _shown_lean:
 		_shown_lean = lean
@@ -138,7 +164,6 @@ func _choose_detail() -> int:
 func animate(speed: float, on_floor: bool, delta: float) -> void:
 	var was_in_air := _air_time
 	_air_time = 0.0 if on_floor else _air_time + delta
-	_since_sprint = 0.0 if speed > SPRINT_FROM else _since_sprint + delta
 	if is_doing():
 		return
 	# Walking down stairs and curbs leaves the floor for a moment. Don't flap.
@@ -155,21 +180,57 @@ func animate(speed: float, on_floor: bool, delta: float) -> void:
 		show_move("pace_sneak", speed / _paces["pace_sneak"])
 	elif speed < 0.15:
 		show_move(rest_style)
-	elif _since_sprint < 0.35 and speed < 3.2 and _slows_down(speed):
-		do("stop", 1.5, 0.12) # From full speed, it takes a few steps to stand still.
 	elif speed < RUN_FROM:
 		show_move(walk_style, speed / _paces[walk_style])
 	elif speed < SPRINT_FROM:
-		show_move("pace_run", speed / _paces["pace_run"])
+		show_move("run", speed / _paces["run"])
 	else:
-		show_move("pace_sprint", speed / _paces["pace_sprint"])
+		show_move("sprint", speed / _paces["sprint"])
 	_listen_for_steps()
 
 
-func _slows_down(speed: float) -> bool:
-	var slows := speed < _last_speed - 0.05
-	_last_speed = speed
-	return slows
+## Steps with both fists up. "way" is where you go, seen from where you look: x is right
+## and y is back. The legs turn that way, and the chest and the fists stay in front.
+func animate_guard(way: Vector2, delta: float) -> void:
+	if is_doing():
+		return
+	var speed := way.length()
+	var turn := 0.0
+	var direction := 1.0
+	if speed < 0.15:
+		show_move("guard")
+	else:
+		turn = atan2(-way.x, -way.y)
+		if absf(turn) > deg_to_rad(100.0): # Walk backward instead of turning around.
+			turn = wrapf(turn + PI, -PI, PI)
+			direction = -1.0
+		show_move("walk", direction * speed / _paces["walk"])
+		_listen_for_steps()
+	hands.twist = lerp_angle(hands.twist, turn, 1.0 - exp(-10.0 * delta))
+	hands.raise_fists(_get_fists(), 0.0 if speed < 0.15 else 1.0, delta)
+
+
+## Back to normal arms.
+func drop_guard(delta: float) -> void:
+	if hands.twist != 0.0 or hands.fists > 0.0:
+		hands.twist = move_toward(hands.twist, 0.0, 6.0 * delta)
+		hands.raise_fists(_get_fists(), 0.0, delta)
+
+
+## How the arms are turned in the guard: {bone: rotation}.
+func _get_fists() -> Dictionary:
+	if _fists.is_empty():
+		var guard := _player.get_animation("guard")
+		for track in guard.get_track_count():
+			var bone := String(guard.track_get_path(track)).get_slice(":", 1)
+			if guard.track_get_type(track) == Animation.TYPE_ROTATION_3D and ("Arm" in bone or "arm" in bone or "Clavicle" in bone or "Hand" in bone or "Finger" in bone):
+				_fists[bone] = guard.rotation_track_interpolate(track, 0.0)
+	return _fists
+
+
+## Everything stops for a blink when a hit lands. That is what makes it feel heavy.
+func freeze(seconds: float) -> void:
+	_frozen = maxf(_frozen, seconds)
 
 
 func show_move(move: String, speed := 1.0) -> void:
@@ -291,10 +352,33 @@ static func _get_library(kind: String) -> AnimationLibrary:
 		var library := source.get_animation_library("")
 		for move in library.get_animation_list():
 			library.get_animation(move).loop_mode = Animation.LOOP_NONE if move in PLAY_ONCE else Animation.LOOP_LINEAR
+		for move in LOOSE_HANDS:
+			_loosen_hands(library.get_animation(move), scene.find_children("*", "Skeleton3D", true, false)[0])
 		scene.free()
-		# Running, jumping, fighting and basketball come from other recordings.
+		# Jumping, fighting and basketball come from other recordings.
 		var motions := load("%smotions_%s.res" % [FOLDER, kind]) as AnimationLibrary
 		for move in motions.get_animation_list():
 			library.add_animation(move, motions.get_animation(move))
 		_libraries[kind] = library
 	return _libraries[kind]
+
+
+static func _loosen_hands(animation: Animation, skeleton: Skeleton3D) -> void:
+	var folder := String(animation.track_get_path(0)).get_slice(":", 0)
+	for side: String in ["L", "R"]:
+		for finger in range(1, 5):
+			for part: String in ["", "1", "2"]:
+				var bone := "Bip01 %s Finger%d%s" % [side, finger, part]
+				var id := skeleton.find_bone(bone)
+				if id < 0:
+					continue
+				# The little finger hangs more than the first one.
+				var bend := Quaternion(Vector3.BACK, deg_to_rad(FINGERS_HANG * (0.7 + finger * 0.16)))
+				var path := NodePath(folder + ":" + bone)
+				var track := animation.find_track(path, Animation.TYPE_ROTATION_3D)
+				if track < 0:
+					track = animation.add_track(Animation.TYPE_ROTATION_3D)
+					animation.track_set_path(track, path)
+				while animation.track_get_key_count(track) > 0:
+					animation.track_remove_key(track, 0)
+				animation.rotation_track_insert_key(track, 0.0, skeleton.get_bone_rest(id).basis.get_rotation_quaternion() * bend)

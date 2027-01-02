@@ -172,6 +172,7 @@ city.tscn                  the game
 | `scripts/player.gd` | Turns key presses into movement |
 | `scripts/camera_rig.gd` | Follows the player and avoids walls |
 | `scripts/character_model.gd` | Plays the walking, running and jumping animations |
+| `scripts/people/README.md` | Explains walking, fighting, the player's body, hair and outfit, and how you never get stuck |
 | `scripts/graphics.gd` | The three graphics levels |
 | `scripts/mobile/handheld.gd` | Knows whether this is a phone |
 | `scripts/mobile/touch_controls.gd` | Turns fingers into the same keys a keyboard has |
@@ -287,6 +288,8 @@ keyboard alone while they run.
 - Map data: NYC Open Data. See `city/README.md`.
 - The people and their movements: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
   MIT License. See `assets/people/LICENSE.txt`.
+- The boxing, kicking, jumping and falling were recorded for the Carnegie Mellon Motion Capture
+  Database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Free for any use.
 - Sounds and voices were generated with ElevenLabs. See `tools/sounds`.
 - The textures were made for this game by `tools/make_textures.py`, and the signs, posters
   and graffiti by `tools/make_decals.py`. Every name on them is made up.

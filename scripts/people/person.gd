@@ -508,7 +508,7 @@ func jump_aside(way: Vector3, distance: float) -> void:
 		_was_standing = state == State.STANDING or (state == State.TALKING and _before_talking == State.STANDING)
 		if not is_speaking():
 			_say("complaints")
-		_model.show_move("pace_sprint", 1.8)
+		_model.show_move("sprint", 1.1)
 	state = State.BUMPED
 	_time_left = 1.2
 	velocity = way * clampf(distance * 3.0, 2.0, 5.0)

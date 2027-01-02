@@ -11,6 +11,10 @@ const CITY_FILE := "res://city/city.json"
 
 ## The sidewalk is this much higher than the road, in meters.
 const CURB_HEIGHT := 0.12
+## The solid boxes of a bench, [size, middle]: a seat you can jump onto, and its back.
+const BENCH: Array[Array] = [
+	[Vector3(1.8, 0.47, 0.48), Vector3(0, 0.235, 0.04)], [Vector3(1.8, 0.46, 0.10), Vector3(0, 0.70, -0.23)],
+]
 const FLOOR_HEIGHT := 3.5
 const WINDOW_SPACING := 2.4
 ## Walls go a little above the roof, like on real New York buildings.
@@ -636,7 +640,7 @@ func _build_street_things() -> void:
 	_scatter("ParkLamps", StreetProps.park_lamp(), _find_lamp_spots(), CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 160.0, "park_lamp")
 	_scatter("Hydrants", StreetProps.hydrant(), city.hydrants, CURB_HEIGHT, Vector3(0.3, 0.9, 0.3), 70.0, "hydrant")
 	_scatter("Bins", StreetProps.bin(), city.bins, CURB_HEIGHT, Vector3(0.6, 0.9, 0.6), 80.0, "bin")
-	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0, "bench")
+	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0, "bench", BENCH)
 
 	_scatter("BikeRacks", BikeStands.make_rack(), city.bike_racks, CURB_HEIGHT, Vector3.ZERO, 80.0)
 	_build_cars()
@@ -683,8 +687,9 @@ func _build_cars() -> void:
 
 
 ## Places one mesh at every [x, z, direction] in a list, with a solid box around it.
-## "breaks" is its name in breakables.gd, if it can break.
-func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float, breaks := "") -> void:
+## "breaks" is its name in breakables.gd, if it can break. "boxes" is for things that one
+## box does not fit: [size, middle] of each.
+func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float, breaks := "", boxes: Array[Array] = []) -> void:
 	var groups := {}
 	var standing := {}         ## The same squares: [where each one stands, its number].
 	var shapes: Array[Transform3D] = []
@@ -692,14 +697,19 @@ func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: 
 		var place := Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], height, spots[i + 1]))
 		_put_in_group(groups, place, Color.WHITE)
 		standing.get_or_add(Vector2i(floori(place.origin.x / SMALL_CHUNK), floori(place.origin.z / SMALL_CHUNK)), []).append([place, shapes.size()])
-		shapes.append(place.translated_local(Vector3.UP * size.y / 2.0))
+		shapes.append(place)
 	var drawn := {}
 	for key: Vector2i in groups:
 		drawn[key] = _add_many("%s_%d_%d" % [node_name, key.x, key.y], mesh, groups[key][0])
 		drawn[key].visibility_range_end = visible_to
 	if size == Vector3.ZERO:
 		return
-	var body := _add_boxes(node_name + "Body", size, shapes)
+	var bodies: Array[StaticBody3D] = []
+	for box: Array in boxes if not boxes.is_empty() else [[size, Vector3.UP * size.y / 2.0]]:
+		var places: Array[Transform3D] = []
+		for place in shapes:
+			places.append(place.translated_local(box[1]))
+		bodies.append(_add_boxes("%sBody%s" % [node_name, "" if bodies.is_empty() else str(bodies.size() + 1)], box[0], places))
 	if breaks == "" or breakables == null:
 		return
 	for key: Vector2i in standing:
@@ -709,7 +719,8 @@ func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: 
 			var number: int = standing[key][i][1]
 			breakables.add(breaks, mesh, standing[key][i][0], size, func(is_broken: bool) -> void:
 				many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), shown.origin) if is_broken else shown)
-				body.shape_owner_set_disabled.call_deferred(number, is_broken))
+				for body in bodies:
+					body.shape_owner_set_disabled.call_deferred(number, is_broken))
 
 
 func _put_in_group(groups: Dictionary, place: Transform3D, color: Color, size := SMALL_CHUNK) -> void:

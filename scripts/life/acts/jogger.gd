@@ -9,7 +9,7 @@ func set_up() -> void:
 	for i in randi_range(1, 2):
 		var file: String = ["sports_male_04", "sports_female_02"][i]
 		_person = cast(file, Vector3(i * 0.8, 0.0, 0.0), Vector3.FORWARD, ["stretch"])
-		_person.get_model().walk_style = "pace_jog"
+		_person.get_model().walk_style = "jog"
 		_person.walk_speed = randf_range(2.2, 2.35)
 
 

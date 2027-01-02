@@ -38,7 +38,7 @@ func setup(what: String, bar: Node3D) -> void:
 func begin(new_body: Node3D, new_model: CharacterModel) -> void:
 	body = new_body
 	model = new_model
-	model.show_move("pace_jog" if exercise == "run" else "idle")
+	model.show_move("jog" if exercise == "run" else "idle")
 	if exercise == "curl":
 		for hand: String in ["Bip01 L Hand", "Bip01 R Hand"]:
 			_dumbbells.append(model.give(HandThings.make("dumbbell"), hand))
@@ -97,8 +97,8 @@ func pose(delta: float) -> void:
 			model.hands.bend = -0.12 * lift
 		"run":
 			place.origin = Vector3(0.0, 0.17, 0.0)
-			var move := "pace_jog" if run_speed < 2.9 else "pace_run" if run_speed < 4.4 else "pace_sprint"
-			model.show_move(move, run_speed / {"pace_jog": 1.93, "pace_run": 2.15, "pace_sprint": 2.8}[move])
+			var move := "jog" if run_speed < 2.6 else "run" if run_speed < 4.2 else "sprint"
+			model.show_move(move, run_speed / {"jog": 2.41, "run": 2.88, "sprint": 5.84}[move])
 		"punch":
 			# lift below 0 is a left jab, above 0 a right cross.
 			_left.position = Vector3(-0.13, 1.42, -0.30).lerp(Vector3(-0.04, 1.40, -0.62), maxf(-lift, 0.0))

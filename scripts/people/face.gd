@@ -9,6 +9,7 @@ extends SkeletonModifier3D
 const HEAD_LIMIT := deg_to_rad(65.0)
 const TURN_SPEED := 5.0
 const JAW_OPEN := deg_to_rad(8.0)
+const LID_REST := 0.17            ## Nobody walks around with wide open eyes.
 const LID_CLOSED := 0.011        ## How far an eyelid slides down, in meters.
 
 ## Look at this. null looks straight ahead.
@@ -72,6 +73,7 @@ func _blink(skeleton: Skeleton3D, delta: float) -> void:
 		_next_blink = randf_range(1.8, 6.0)
 	# Down and up again within 0.16 seconds.
 	var closed := sin(clampf(-_next_blink / 0.16, 0.0, 1.0) * PI)
+	closed = lerpf(LID_REST, 1.0, closed)
 	for lid in _lids:
 		# A head bone points up along its own X, so less X slides the lid down.
 		skeleton.set_bone_pose_position(lid, skeleton.get_bone_rest(lid).origin + Vector3(-LID_CLOSED * closed, 0.0, 0.0))
