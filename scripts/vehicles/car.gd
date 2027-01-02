@@ -5,26 +5,45 @@ extends Vehicle
 ## W gas, S brake and reverse, A and D steer, Space handbrake, H horn, L lights,
 ## Z and X turn signals, R radio.
 
-@export var power := 5200.0        ## How hard the engine pushes, in newtons.
-@export var top_speed := 24.0      ## Meters per second. 24 is about 54 miles an hour.
-@export var reverse_speed := 7.0
-@export var brake_power := 55.0
-## The wheels turn less at speed, or the car would spin around.
-@export var steer_slow := deg_to_rad(43.0)
-@export var steer_fast := deg_to_rad(7.0)
+@export var power := 7400.0        ## How hard the engine pushes at low speed, in newtons.
+@export var top_speed := 31.0      ## Meters per second. 31 is about 70 miles an hour.
+@export var reverse_speed := 8.0
+@export var brake_power := 9.0     ## Meters per second that it loses every second.
+## How well the tires hold, compared with an ordinary car. car_shape.gd has every type.
+@export var grip := 1.0
+## The most the front wheels turn while you park.
+@export var steer_slow := deg_to_rad(38.0)
 
-## Roughly how fast the car goes when each gear is at its limit.
-const GEARS: Array[float] = [7.0, 13.0, 19.0, 27.0]
+## The top of each gear, as a part of the top speed.
+const GEARS: Array[float] = [0.17, 0.31, 0.47, 0.66, 1.0]
+## Even the widest tires can't turn a car harder than this, or it would fall over.
+const MOST_HOLD := 1.30
+const SHIFT_TIME := 0.16           ## The engine takes a breath while it changes gears.
+## Up to this part of its top speed the engine pushes with all it has. After that it pulls
+## less and less, until the air pushes back just as hard.
+const STRONG_UNTIL := 0.33
+
+## What the screen calls them. Everything else is just a car.
+const CAR_NAMES := {pickup = "pickup", muscle = "muscle car", gt = "GT", supercar = "supercar", hypercar = "hypercar"}
 
 var paint := Color.WHITE
 var type := "sedan"
 
-var _grip := 1.0               ## Less on a wet road.
+## What is left of the engine after crashes, from 0 to 1.
+var engine_health := 1.0
+var trunk: CarTrunk            ## What is in the trunk. Made when it is first opened.
+
+var _road_grip := 1.0          ## Less on a wet road.
+var _gear := 0
+var _shift_left := 0.0
+var _driven := 0               ## How many wheels the engine turns.
+var _axles := 2.8              ## Meters between the front and the back wheels.
+var _trunk: Node3D             ## The lid, at its hinge.
+var _look: Node3D
 var _wheels: Array[VehicleWheel3D] = []
 var _steering_wheel: Node3D
 var _doors := {}               ## -1 for the driver's side, and 1 for the other.
-var _needles: Array[Node3D] = []
-var _screen: Label3D
+var _screen: CarScreen
 var _mirrors: CarMirrors
 var _signals: Array[Node3D] = [] ## Left and right.
 var _signal := 0               ## 1 is left, -1 is right.
@@ -43,21 +62,27 @@ var _still_for := 0.0
 func setup(color: Color, car_type := "sedan", is_taxi := false) -> void:
 	paint = color
 	type = car_type
-	label = "taxi" if is_taxi else "car"
+	label = "taxi" if is_taxi else CAR_NAMES.get(type, "car")
 
 
 func _ready() -> void:
 	super()
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0.0, 0.38, 0.05)
+	center_of_mass = Vector3(0.0, 0.30, 0.0)
 	angular_damp = 0.6
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE # Our own air does that, see _drive().
+	linear_damp = 0.0
 	var shape: Dictionary = CarShape.TYPES[type]
 	var lift: float = shape.seat_lift
 	var up := Vector3.UP * lift
 	seat = Vector3(0.38, -0.14, -0.12) + up
-	mass = 1250.0 + lift * 2500.0
-	gallons = 12.0 + lift * 30.0
-	_steering_wheel = CarParts.make_steering_wheel()
+	mass = 1250.0 + maxf(lift, 0.0) * 2500.0
+	gallons = 12.0 + maxf(lift, 0.0) * 30.0
+	power = CarShape.read_type(type, "power")
+	top_speed = CarShape.read_type(type, "top_speed")
+	grip = CarShape.read_type(type, "grip")
+	_axles = shape.axle * 2.0
+	_steering_wheel = CarParts.make_steering_wheel(type)
 	_steering_wheel.position += up
 	add_child(_steering_wheel)
 	# The hands go along with the wheel for a part of the way.
@@ -68,22 +93,33 @@ func _ready() -> void:
 		left_hand = [hands, Vector3(0.175, 0.02, -0.02)], right_hand = [hands, Vector3(-0.175, 0.02, -0.02)],
 		left_foot = Vector3(0.48, 0.34, 0.72) + up, right_foot = Vector3(0.28, 0.34, 0.74) + up,
 	}
-	eye_height = 1.2
+	eye_height = 1.2 + lift
+	camera_height = 1.55 + lift * 0.9
+	camera_distance = 6.0
+	var half: float = CarShape.read_type(type, "half")
 	var long: float = shape.top[-1][0] - shape.top[0][0]
 	var middle: float = (shape.top[-1][0] + shape.top[0][0]) / 2.0
 	var tall: float = shape.roof[3][1]
-	_add_box(Vector3(0.0, 0.62 + lift, middle), Vector3(1.78, 0.60, long - 0.05))
+	_add_box(Vector3(0.0, 0.62 + lift, middle), Vector3(half * 1.94, 0.60, long - 0.05))
 	_add_box(Vector3(0.0, tall - 0.27, shape.roof[2][0] * 0.4), Vector3(1.3, 0.55, 1.7))
 
 	# The car's shapes are drawn with their front toward +X, and vehicles go toward +Z.
 	var look := Node3D.new()
 	look.rotation.y = -PI / 2.0
 	add_child(look)
+	_look = look
 	look.add_child(_make_body())
+	_trunk = _make_lid()
+	if _trunk:
+		look.add_child(_trunk)
+		var handle := TrunkHandle.new()
+		handle.car = self
+		add_child(handle)
 	for side: float in [-1.0, 1.0]:
 		_doors[side] = _make_door(side)
 		look.add_child(_doors[side])
-	_add_dashboard(look, up)
+	_screen = CarScreen.new(self)
+	add_child(_screen)
 	_signals = _make_signals()
 	for lamp in _signals:
 		add_child(lamp)
@@ -97,7 +133,8 @@ func _ready() -> void:
 	add_child(_headlights)
 
 	for z: float in [shape.axle, -shape.axle]:
-		for x: float in [0.80, -0.80]:
+		var track: float = CarShape.read_type(type, "track")
+		for x: float in [track, -track]:
 			_add_wheel(Vector3(x, _get_wheel_size() + 0.17, z), z > 0.0, _get_wheel_size())
 	_loop = _add_loop("engine", 70.0)
 	_skid = _add_loop("skid", 60.0)
@@ -107,6 +144,11 @@ func _ready() -> void:
 
 func _make_body() -> Node3D:
 	return CarParts.make_body(type, paint, label == "taxi", true)
+
+
+## Null for cars without a trunk.
+func _make_lid() -> Node3D:
+	return CarParts.make_lid(type, paint)
 
 
 func _make_door(side: float) -> Node3D:
@@ -126,46 +168,31 @@ func _make_headlights() -> Node3D:
 
 
 func _make_wheel(side: float, radius: float) -> Node3D:
-	return CarParts.make_wheel(side, radius)
+	return CarParts.make_wheel(side, radius, type)
 
 
 func _get_wheel_size() -> float:
 	return CarShape.TYPES[type].wheel
 
 
-## The needles and the little screen in the middle, which really work.
-func _add_dashboard(look: Node3D, up: Vector3) -> void:
-	for spot: Vector3 in [CarParts.DIALS[0], CarParts.DIALS[1], CarParts.FUEL_DIAL]:
-		var needle := CarParts.make_needle(0.024 if spot == CarParts.FUEL_DIAL else 0.045)
-		needle.position = spot + up
-		look.add_child(needle)
-		_needles.append(needle)
-	_screen = Label3D.new()
-	_screen.font_size = 40
-	_screen.outline_size = 0
-	_screen.pixel_size = 0.00062
-	_screen.shaded = false
-	_screen.modulate = Color(0.75, 0.93, 1.0)
-	_screen.position = Vector3(0.5465, 0.90, 0.0) + up
-	_screen.rotation.y = -PI / 2.0
-	_screen.visibility_range_end = 6.0
-	look.add_child(_screen)
-
-
 func _add_wheel(place: Vector3, is_front: bool, radius: float) -> void:
 	var wheel := VehicleWheel3D.new()
 	wheel.position = place
 	wheel.use_as_steering = is_front
-	wheel.use_as_traction = true
+	var drive: String = CarShape.read_type(type, "drive")
+	wheel.use_as_traction = drive == "all" or (drive == "front") == is_front
+	_driven += int(wheel.use_as_traction)
 	wheel.wheel_radius = radius
 	wheel.wheel_rest_length = 0.20
 	wheel.suspension_travel = 0.20
-	wheel.suspension_stiffness = 42.0
-	wheel.suspension_max_force = 14000.0
-	wheel.damping_compression = 3.2
-	wheel.damping_relaxation = 4.6
-	wheel.wheel_friction_slip = 2.6 if is_front else 2.4
-	wheel.wheel_roll_influence = 0.12
+	# Fast cars sit hard on their springs. The others lean and nod a little.
+	var is_low: bool = CarShape.read_type(type, "low") > 0.0
+	wheel.suspension_stiffness = 52.0 if is_low else 34.0
+	wheel.suspension_max_force = 16000.0
+	wheel.damping_compression = 4.2 if is_low else 2.9
+	wheel.damping_relaxation = 5.6 if is_low else 4.2
+	wheel.wheel_friction_slip = 2.6
+	wheel.wheel_roll_influence = 0.06 if is_low else 0.11
 	wheel.add_child(_make_wheel(-signf(place.x), radius))
 	add_child(wheel)
 	_wheels.append(wheel)
@@ -183,7 +210,6 @@ func _physics_process(delta: float) -> void:
 		burn(gas, delta)
 		if not can_run():
 			gas = _sputter(gas, delta)
-		_show_dashboard()
 	elif driver:
 		handbrake = true
 	_update_signals(turn, delta)
@@ -223,17 +249,6 @@ func _on_refueled() -> void:
 	_loop.play()
 
 
-func _show_dashboard() -> void:
-	var speed := absf(get_forward_speed())
-	var parts := [speed / 45.0, _revs * 0.75 + 0.08 if can_run() else 0.0]
-	for i in 2:
-		_needles[i].rotation.x = deg_to_rad(-220.0 + 260.0 * clampf(parts[i], 0.0, 1.0))
-	_needles[2].rotation.x = deg_to_rad(-160.0 + 140.0 * fuel)
-	if Engine.get_physics_frames() % 12 == 0:
-		_screen.text = "%d mph\n%s\nGas %d%%%s" % [
-			roundi(speed * 2.237), DayTime.get_clock(self), roundi(fuel * 100.0), "\n~ radio ~" if _radio and _radio.playing else ""]
-
-
 ## The signal goes off by itself when the corner is over, like in a real car.
 func _update_signals(turn: float, delta: float) -> void:
 	if _signal == 0:
@@ -265,6 +280,8 @@ func _move_door(side: float, open: float) -> void:
 	var door: Node3D = _doors[-side]
 	var before := door.rotation.y
 	door.rotation.y = -side * deg_to_rad(62.0) * open
+	if CarShape.read_type(type, "doors_up"): # Up like a pair of scissors, and a little outward.
+		door.rotation = Vector3(side * deg_to_rad(9.0), -side * deg_to_rad(14.0), -deg_to_rad(66.0)) * open
 	if before == 0.0 and door.rotation.y != 0.0:
 		Sounds.play("click", self, get_driver_door(), -4.0, 15.0, 0.6)
 	elif before != 0.0 and door.rotation.y == 0.0:
@@ -279,43 +296,134 @@ func _close_door_behind(side: float) -> void:
 ## Wet and snowy roads are slippery, and need more room to stop.
 func _feel_road() -> void:
 	if Engine.get_physics_frames() % 30 == 0:
-		_grip = 1.0 - maxf(0.24 * Weather.get_wet(self), 0.36 * Seasons.get_cover(self))
+		_road_grip = 1.0 - maxf(0.24 * Weather.get_wet(self), 0.36 * Seasons.get_cover(self))
 
 
 func _drive(gas: float, turn: float, handbrake: bool, delta: float) -> void:
 	var speed := get_forward_speed()
-	var slowing := gas * speed < 0.0 and absf(speed) > 1.0
-	var limit := top_speed if gas > 0.0 else reverse_speed
-	# Pushes less and less as it gets close to its top speed.
-	var push := gas * power * clampf(1.0 - absf(speed) / limit, 0.0, 1.0)
-	engine_force = 0.0 if slowing or handbrake else push
-	var stop := brake_power * absf(gas) if slowing else 6.0 if gas == 0.0 else 0.0
-	for wheel in _wheels:
-		wheel.brake = maxf(stop, 90.0) if handbrake and (not wheel.use_as_steering or driver == null) else stop
-		if not wheel.use_as_steering:
-			wheel.wheel_friction_slip = (1.3 if handbrake and driver else 2.4) * _grip
-		else:
-			wheel.wheel_friction_slip = 2.6 * _grip
+	var fast := absf(speed)
+	var hold := grip * _road_grip  # Everything below depends on how well the tires hold.
+	var is_sliding := handbrake and driver != null and fast > 3.0
+	var slowing := gas * speed < 0.0 and fast > 1.0
+	_change_gears(fast, delta)
 
-	var steer_limit := lerpf(steer_slow, steer_fast, clampf(absf(speed) / 20.0, 0.0, 1.0))
-	steering = move_toward(steering, turn * steer_limit, delta * (1.4 if turn != 0.0 else 2.2))
+	# The engine is strong at first. Then the air pushes back more and more.
+	var push := 0.0
+	if gas > 0.0:
+		push = gas * power * engine_health * minf(1.0, STRONG_UNTIL * top_speed / maxf(fast, 0.1))
+		if _shift_left > 0.0:
+			push *= 0.35
+		push = minf(push, mass * 9.0 * minf(hold, 1.35)) # More would only burn rubber.
+	elif gas < 0.0:
+		push = gas * power * engine_health * 0.7 * clampf(1.0 - fast / reverse_speed, 0.0, 1.0)
+	if slowing or handbrake:
+		push = 0.0
+	var air := STRONG_UNTIL * power / (top_speed * top_speed * 1.06)
+	if _count_wheels_down() > 0:
+		apply_central_force(-linear_velocity * linear_velocity.length() * air)
+		# Wings press fast cars onto the road.
+		apply_central_force(-global_basis.y * fast * fast * 0.9 * maxf(grip - 0.9, 0.0) * mass / 1000.0)
+
+	# Letting go of the gas slows you down a little too, because the engine holds back.
+	var stop := brake_power * absf(gas) * minf(hold, 1.25) if slowing else 0.55 if gas == 0.0 else 0.0
+	# A wheel's brake is a push per physics step, so this turns meters per second into that.
+	var each := mass / float(_wheels.size()) / Engine.physics_ticks_per_second
+	for wheel in _wheels:
+		var is_front := wheel.use_as_steering
+		wheel.engine_force = push / _driven if wheel.use_as_traction else 0.0
+		wheel.brake = each * (maxf(stop, 11.0 if driver else 24.0) if handbrake and (not is_front or driver == null) else stop)
+		wheel.wheel_friction_slip = 2.7 * minf(hold, MOST_HOLD) * (1.0 if is_front else 0.50 if is_sliding else 1.04)
+
+	_steer(turn, fast, minf(hold, MOST_HOLD), is_sliding, delta)
+	_stay_flat()
 	_steering_wheel.get_child(0).rotation.z = -steering * 4.0
 	_steering_wheel.get_node("Hands").rotation.z = clampf(-steering * 4.0, -0.95, 0.95)
 	_brake_lights.visible = driver != null and (slowing or handbrake)
 
 
+## At every speed the wheels turn about as far as the tires can take, and no further.
+## Steering moves quickly in town and calmly on a fast road, and always comes back.
+func _steer(turn: float, fast: float, hold: float, is_sliding: bool, delta: float) -> void:
+	var most := minf(steer_slow, atan(_axles * 9.0 * hold / maxf(fast * fast, 1.0)) * 1.12)
+	if is_sliding:
+		most = maxf(most, deg_to_rad(18.0))
+	var goal := turn * most
+	var quick := lerpf(8.5, 4.2, clampf(fast / 36.0, 0.0, 1.0)) * (1.35 if absf(goal) < absf(steering) else 1.0)
+	steering = lerpf(steering, goal, 1.0 - exp(-quick * delta))
+	# Real cars brake single wheels to keep you from spinning. We turn the car by hand: toward
+	# where the front wheels point. With the handbrake on it lets go, so you can slide.
+	if driver == null or fast < 2.0 or _count_wheels_down() < 3:
+		return
+	var wanted := get_forward_speed() * tan(steering) / _axles
+	wanted = clampf(wanted, -10.5 * hold / fast, 10.5 * hold / fast)
+	if is_sliding:
+		wanted = clampf(wanted, -1.5, 1.5)
+	var now := angular_velocity.dot(global_basis.y)
+	apply_torque(global_basis.y * (wanted - now) * mass * (4.0 if is_sliding else 7.0))
+
+
+## The bar between the left and the right wheels that keeps a car from rolling over. It
+## still leans in a corner and nods when you brake, but only as far as its springs want.
+func _stay_flat() -> void:
+	if _count_wheels_down() < 2:
+		return
+	var normal := Vector3.ZERO
+	for wheel in _wheels:
+		if wheel.is_in_contact():
+			normal += wheel.get_contact_normal()
+	var tip := global_basis.y.cross(normal.normalized())
+	var roll := global_basis.z
+	apply_torque(roll * (tip.dot(roll) * 26.0 - angular_velocity.dot(roll) * 3.0) * mass)
+
+
+func _count_wheels_down() -> int:
+	var count := 0
+	for wheel in _wheels:
+		count += int(wheel.is_in_contact())
+	return count
+
+
+func _change_gears(fast: float, delta: float) -> void:
+	_shift_left -= delta
+	var part := fast / top_speed
+	if _gear < GEARS.size() - 1 and part > GEARS[_gear] * 0.97:
+		_gear += 1
+		_shift_left = SHIFT_TIME
+	elif _gear > 0 and part < GEARS[_gear - 1] * 0.72:
+		_gear -= 1
+
+
+## How fast the engine turns, from 0 to 1.
+func get_revs() -> float:
+	return _revs
+
+
+func get_gear_name() -> String:
+	if driver == null or absf(get_forward_speed()) < 0.3:
+		return "P"
+	return "R" if get_forward_speed() < -0.3 else str(_gear + 1)
+
+
+## 1 is the left signal and -1 the right one.
+func is_signal_lit(way: int) -> bool:
+	return _signal == way and _signals[0 if way > 0 else 1].visible
+
+
+func is_radio_on() -> bool:
+	return _radio != null and _radio.playing
+
+
 func _update_sound(gas: float, handbrake: bool, delta: float) -> void:
 	var speed := absf(get_forward_speed())
-	var gear := 0
-	while gear < GEARS.size() - 1 and speed > GEARS[gear]:
-		gear += 1
-	var from := GEARS[gear - 1] * 0.55 if gear > 0 else 0.0
-	var wanted := clampf(inverse_lerp(from, GEARS[gear], speed), 0.0, 1.0)
+	var from := GEARS[_gear - 1] * 0.62 if _gear > 0 else 0.0
+	var wanted := clampf(lerpf(0.12 if _gear == 0 else 0.34, 1.0, inverse_lerp(from, GEARS[_gear], speed / top_speed)), 0.0, 1.0)
 	if speed < 1.0:
 		wanted = absf(gas) * 0.3
-	_revs = lerpf(_revs, wanted, 1.0 - exp(-7.0 * delta))
-	_loop.pitch_scale = 0.72 + _revs * 0.95
-	_loop.volume_db = lerpf(-15.0, -6.0, clampf(_revs * 0.6 + absf(gas) * 0.4, 0.0, 1.0))
+	if _shift_left > 0.0:
+		wanted *= 0.8
+	_revs = lerpf(_revs, wanted, 1.0 - exp(-9.0 * delta))
+	_loop.pitch_scale = (0.72 + _revs * 1.05) * float(CarShape.read_type(type, "voice"))
+	_loop.volume_db = lerpf(-15.0, -5.0, clampf(_revs * 0.5 + absf(gas) * 0.5, 0.0, 1.0))
 
 	var slip := 0.0
 	for wheel in _wheels:
@@ -328,6 +436,25 @@ func _update_sound(gas: float, handbrake: bool, delta: float) -> void:
 	_skid.volume_db = move_toward(_skid.volume_db, -11.0 if is_skidding else -60.0, delta * 160.0)
 	if _skid.volume_db < -55.0:
 		_skid.stop()
+
+
+# ---------- The trunk ----------
+
+func has_trunk() -> bool:
+	return _trunk != null
+
+
+func is_trunk_open() -> bool:
+	return trunk != null and trunk.is_open
+
+
+func open_trunk(open: bool) -> void:
+	if _trunk == null:
+		return
+	if trunk == null:
+		trunk = CarTrunk.new(self, _trunk)
+		_look.add_child(trunk)
+	trunk.swing(open)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -364,6 +491,8 @@ func honk() -> void:
 func _on_enter() -> void:
 	freeze = false
 	_headlights.visible = DayTime.is_dim(self)
+	if is_trunk_open():
+		open_trunk(false)
 	_mirrors.is_on = true
 	_revs = 0.2
 	if not can_run():

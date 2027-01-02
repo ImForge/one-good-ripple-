@@ -40,7 +40,10 @@ someone has looked at it. Something that only looks right is "partly done".
 **Vehicles**
 - Every parked car, motorcycle and bicycle can be used, and so can the helicopter.
 - Cars in traffic too: stop one and ask. Some drivers say no.
-- Doors that open, getting in and out, an inside with moving dials and working mirrors.
+- Nine types of car, from a hatchback to a hypercar with 172 mph. Each has its own inside,
+  paint, wheels and way of driving.
+- Doors that open, getting in and out, dashboard screens with a real map, working mirrors.
+- Trunks that open, with things in them. Some of it you may take.
 - Fuel that runs out, gas cans, and six gas stations with pumps and a mini mart.
 - Turn signals, radio, horn, lights.
 
