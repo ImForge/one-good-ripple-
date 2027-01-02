@@ -480,7 +480,7 @@ func _draw_cabin(glass: String, is_close: bool) -> void:
 			if not _is_wanted((a + b) / 2.0, side, true):
 				continue
 			var wide: float = type.cabin[0] / 0.92
-			kit.bar("car_chrome" if type.section == "soft" else "car_dark", Vector3(a, get_height(a) - 0.016, side * (get_width(a) * wide + 0.004)), Vector3(b, get_height(b) - 0.016, side * (get_width(b) * wide + 0.004)), 0.013, 0.013, 6, Color.WHITE, false)
+			kit.bar("car_chrome" if type.section == "soft" and not type.engine_behind else "car_dark", Vector3(a, get_height(a) - 0.016, side * (get_width(a) * wide + 0.004)), Vector3(b, get_height(b) - 0.016, side * (get_width(b) * wide + 0.004)), 0.013, 0.013, 6, Color.WHITE, false)
 
 
 ## The soft fabric on the inside of the roof and the pillars, so you never see bare paint.

@@ -26,6 +26,8 @@ func _ready() -> void:
 	var only := OS.get_cmdline_user_args()
 	if only.is_empty() or "borrow" in only:
 		await _test_borrow()
+	if only.is_empty() or "trunk" in only:
+		await _test_trunk()
 	if only.is_empty() or "drive" in only:
 		await _test_drive()
 	if only.is_empty() or "ride" in only:
@@ -57,6 +59,54 @@ func _test_borrow() -> void:
 			stuck.append(_player.global_position)
 	_check("cars stand still and let you out", stuck.is_empty(), stuck)
 	_check("a borrowed car is no longer parked", parked.spots.size() == before - 12, parked.spots.size())
+
+
+## Opens the trunk of parked cars of every kind, and takes what is in there.
+func _test_trunk() -> void:
+	var parked: ParkedCars = _city.get_node("Neighborhood/ParkedCars")
+	var handle: TrunkHandle = parked.find_children("*", "TrunkHandle", false, false)[0]
+	var missing: Array[String] = []
+	var closed: Array[String] = []
+	var found := 0
+	var taken := 0
+	for type: String in CarShape.get_type_names():
+		var spot: ParkedCars.Spot
+		for other in parked.spots:
+			if other.type == type:
+				spot = other
+				break
+		if spot == null:
+			missing.append(type)
+			continue
+		_player.global_position = spot.place * (TrunkHandle.get_place(type) * Vector3(1.12, 0.0, 1.0))
+		_player.reset_physics_interpolation()
+		await _wait(0.5)
+		if handle._spot != spot or not handle.can_use(_player):
+			closed.append(type + " (not offered)")
+			continue
+		var before := get_tree().get_nodes_in_group(Vehicle.GROUP)
+		handle.use(_player)
+		await _wait(0.9)
+		var car: Car
+		for other in get_tree().get_nodes_in_group(Vehicle.GROUP):
+			if other is Car and other not in before:
+				car = other
+		if car == null or not car.is_trunk_open() or absf(car._trunk.rotation.z) < 0.5:
+			closed.append(type)
+			continue
+		found += car.trunk.items.size()
+		if not car.trunk.items.is_empty():
+			var item: String = car.trunk.items[0].item
+			var owned: int = int(_player.wallet.items.get(item, 0))
+			car.trunk.take(0, _player)
+			taken += int(_player.wallet.items.get(item, 0)) - owned
+		car.open_trunk(false)
+		await _wait(0.9)
+		if absf(car._trunk.rotation.z) > 0.01 or car.trunk.visible:
+			closed.append(type + " (stays open)")
+	_check("every kind of car is parked somewhere", missing.is_empty(), missing)
+	_check("every trunk opens and closes", closed.is_empty(), closed)
+	_check("there is something useful in some of them", found >= 4 and taken >= 4, [found, taken])
 
 
 func _test_drive() -> void:

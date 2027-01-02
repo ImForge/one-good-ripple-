@@ -493,7 +493,7 @@ static func _draw_small_things(kit: MeshKit, shape: CarShape, look: Dictionary, 
 		KitShapes.pad(kit, "lining", Vector3(glass - 0.12, ceiling - 0.045, 0), Vector3(0.14, 0.03, 0.20), (look.lining as Color).darkened(0.15), 0.3, Basis.IDENTITY, 12)
 		for side: float in [1.0, -1.0]:
 			KitShapes.pad(kit, "lamp_glow", Vector3(glass - 0.12, ceiling - 0.060, side * 0.045), Vector3(0.05, 0.008, 0.05), Color(0.9, 0.86, 0.78), 0.4, Basis.IDENTITY, 10)
-			KitShapes.pad(kit, "lining", Vector3(glass - 0.13, high - 0.040, side * 0.34), Vector3(0.155, 0.018, 0.34), (look.lining as Color).lightened(0.08), 0.2, Basis(Vector3.BACK, -0.14), 12)
+			KitShapes.pad(kit, "lining", Vector3(glass - 0.14, high - 0.062, side * 0.34), Vector3(0.155, 0.018, 0.34), (look.lining as Color).lightened(0.08), 0.2, Basis(Vector3.BACK, -0.14), 12)
 	# Each car has something personal hanging from its mirror or standing on the dashboard.
 	match shape.name:
 		"sedan":
