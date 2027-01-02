@@ -65,6 +65,8 @@ static func read_path(points: PackedVector3Array, distance: float) -> Vector3:
 ## Builds every kind of car in every color while the game loads. Doing that when a car
 ## first drives up would stop the picture for a moment.
 static func prepare() -> void:
+	for kind: String in CarShape.TYPES:
+		CarParts.get_inside(kind, true) # For when you take or hit one.
 	for paint: Color in CityBuilder.CAR_COLORS:
 		for kind: String in CarShape.TYPES:
 			_get_body(kind, paint, false)

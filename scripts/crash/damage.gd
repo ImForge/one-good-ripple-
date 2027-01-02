@@ -12,6 +12,13 @@ extends Node3D
 const MOST_MARKS := 10         ## The same number as in shaders/crash/marks.gdshaderinc.
 const SCRATCHES := preload("res://shaders/crash/scratches.gdshader")
 const CRACKS := preload("res://shaders/crash/cracked_glass.gdshader")
+## What is outside on a vehicle, by its name in surfaces.gd. Glass comes with its darkness.
+const GLASS := {"clear_glass": 0.14, "car_window": 0.22, "engine_glass": 0.10, "car_glass": 0.95}
+const LAMPS := {"headlight": 1, "car_red": 1, "lamp_glow": 1, "tail_glow": 1}
+const METAL := {
+	"car_paint": 1, "car_stripe": 1, "car_chrome": 1, "car_dark": 1, "carbon": 1, "gunmetal": 1, "metal": 1, "painted_metal": 1,
+	"lacquer": 1, "enamel": 1, "bare_iron": 1, "cast_iron": 1, "old_iron": 1, "bright_steel": 1,
+}
 const SOFTEST := 1.2           ## Meters per second. Slower bumps only scratch.
 
 var vehicle: Node3D
@@ -31,6 +38,7 @@ var _cabin: AABB
 var _noise := FastNoiseLite.new()
 var _smoke: GPUParticles3D
 var _is_bike := false
+var _engine_side := 1.0        ## In the nose, or -1 behind the seats.
 var _last_scrape := Vector3.INF
 
 
@@ -57,7 +65,8 @@ func _ready() -> void:
 	var lift := 0.0
 	var kind: Variant = vehicle.get("type")
 	if kind is String and CarShape.TYPES.has(kind):
-		lift = CarShape.TYPES[kind].get("seat_lift", 0.0)
+		lift = CarShape.read_type(kind, "seat_lift")
+		_engine_side = -1.0 if CarShape.read_type(kind, "engine_behind") else 1.0
 	_cabin = AABB(Vector3(-0.74, 0.22, -1.5), Vector3(1.48, 1.0 + lift, 2.2))
 	if _is_bike:
 		_cabin = AABB()
@@ -65,7 +74,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Workers.wait_for(_task)
 		_task = -1
 
 
@@ -101,7 +110,7 @@ func hit(where: Vector3, way: Vector3, speed: float, slide := Vector3.ZERO, pain
 		depth = dent.depth
 		_waiting.append(dent)
 		total += dent.depth
-		if into.z < -0.6 and at.z > 0.8 and not _is_bike:
+		if into.z * _engine_side < -0.6 and at.z * _engine_side > 0.8 and not _is_bike:
 			_hurt_engine(dent.depth)
 	# The scratches belong on the bent metal, and that isn't where it was anymore.
 	_add_mark(at + into * depth * 0.75, 0.32 + clampf(speed * 0.045, 0.0, 0.55) + wide * 0.5, along.normalized(), bad, paint)
@@ -202,10 +211,9 @@ func _read_sheets() -> void:
 	if not _sheets.is_empty():
 		return
 	var back := vehicle.global_transform.affine_inverse()
-	var clear := [Surfaces.find("clear_glass"), Surfaces.find("car_glass")]
-	var lamps := [Surfaces.find("headlight"), Surfaces.find("car_red"), Surfaces.find("lamp_glow")]
-	# Seats and carpets bend with the doors, but scratches are only for what is outside.
-	var soft := [Surfaces.find("cloth"), Surfaces.find("plain"), Surfaces.find("screen"), Surfaces.find("mirror")]
+	var glass := _find_materials(GLASS)
+	var lamps := _find_materials(LAMPS)
+	var metal := _find_materials(METAL)
 	for node: MeshInstance3D in vehicle.find_children("*", "MeshInstance3D", true, false):
 		if node.mesh == null or not node.mesh is ArrayMesh or _is_left_out(node):
 			continue
@@ -215,13 +223,13 @@ func _read_sheets() -> void:
 		var scratches := _make_layer(SCRATCHES, sheet.to_car)
 		for i in sheet.parts.size():
 			var material: Material = sheet.parts[i][0]
-			if material in clear:
+			sheet.hard[i] = node.name != &"Inside" and (material in glass or material in lamps or material in metal)
+			if not sheet.hard[i]:
+				continue # Seats and carpets bend with the doors, but nothing scratches them.
+			if material in glass:
 				var cracked := _make_layer(CRACKS, sheet.to_car)
-				if material == clear[1]:
-					cracked.set_shader_parameter("glass", Color(0.05, 0.06, 0.07, 0.93))
+				cracked.set_shader_parameter("darkness", GLASS[GLASS.keys()[glass.find(material)]])
 				node.set_surface_override_material(i, cracked)
-				continue
-			if material in soft:
 				continue
 			var own := material.duplicate() as Material
 			if material in lamps:
@@ -242,6 +250,12 @@ func _is_left_out(node: Node) -> bool:
 			return true
 		node = node.get_parent()
 	return false
+
+
+## The names of the mountain car are only known once the mountain has been visited.
+func _find_materials(names: Dictionary) -> Array:
+	return names.keys().map(func(key: String) -> Material:
+		return Surfaces.find(key) if Surfaces.has(key) else null)
 
 
 func _make_layer(shader: Shader, to_car: Transform3D) -> ShaderMaterial:
@@ -294,7 +308,7 @@ func _hurt_engine(depth: float) -> void:
 		return
 	if _smoke == null:
 		_smoke = CrashBits.make_engine_smoke()
-		_smoke.position = Vector3(0.0, 0.95, 1.75)
+		_smoke.position = Vector3(0.0, 0.95, 1.75 * _engine_side)
 		add_child(_smoke)
 	CrashBits.color_engine_smoke(_smoke, engine < 0.3)
 	_smoke.emitting = true

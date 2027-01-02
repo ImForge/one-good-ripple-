@@ -34,6 +34,8 @@ func _ready() -> void:
 			print("- ", part)
 			await call("_test_" + part)
 	print("ALL PASSED" if _failures == 0 else "%d CHECK(S) FAILED" % _failures)
+	# Closing the game while a car is being drawn must not hang.
+	KnockedCar.prepare("suv", Color(0.11, 0.22, 0.33), false)
 	get_tree().quit(0 if _failures == 0 else 1)
 
 
@@ -84,10 +86,11 @@ func _test_wall() -> void:
 	_check("the driver is still inside", car.driver == _player)
 	await _get_out(car)
 	car.free()
-	# Along the wall: scratches, and hardly a dent.
-	var second := _make_car("suv", road.translated_local(Vector3(0, 0, -14)))
+	# Along the wall: scratches, and hardly a dent. It starts beside it, or it could hit the end of the wall head on.
+	box.size = Vector3(18, 3, 1)
+	var second := _make_car("suv", road.translated_local(Vector3(-0.15, 0, -5.5)).rotated_local(Vector3.UP, 0.07))
 	wall.global_transform = road.translated_local(Vector3(0.91 + 0.5, 1.5, 0.0)) * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3.ZERO)
-	await _launch(second, road.basis.z * 10.0 + road.basis.x * 0.8)
+	await _launch(second, second.global_basis.z * 10.0)
 	await _wait(1.4)
 	await _settle(second)
 	damage = Damage.find(second)

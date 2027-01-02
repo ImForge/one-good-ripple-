@@ -1,18 +1,23 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, depth_draw_never;
+#include "res://shaders/car_coat.gdshaderinc"
 #include "res://shaders/crash/marks.gdshaderinc"
 // The windows of a damaged car. Cracks run away from every hard hit like the legs of a
 // spider, with rings between them. Very hard hits leave a hole with a ragged edge.
 
-uniform vec4 glass : source_color = vec4(0.55, 0.65, 0.68, 0.16);
-uniform float dullness = 0.04;
+// Where nothing is broken it looks exactly like shaders/cars/window.gdshader.
 
+uniform vec3 tint : source_color = vec3(0.03, 0.045, 0.05);
+uniform float darkness = 0.22;
+
+varying vec3 spot;
 varying vec3 at;
 varying vec3 out_way;
 
 void vertex() {
 	at = (to_car * vec4(VERTEX, 1.0)).xyz;
 	out_way = normalize(mat3(to_car) * NORMAL);
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -45,8 +50,15 @@ void fragment() {
 		crack = max(crack, max(legs, rings * 0.8) * fade);
 		milky = max(milky, fade * fade * 0.35);
 	}
-	ALBEDO = mix(glass.rgb, vec3(0.86, 0.92, 0.93), max(crack, milky));
-	ALPHA = max(glass.a, max(crack * 0.85, milky));
-	ROUGHNESS = mix(dullness, 0.5, max(crack, milky));
-	SPECULAR = 0.8;
+	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float shine = (0.05 + 0.95 * pow(1.0 - facing, 5.0)) * (FRONT_FACING ? 1.0 : 0.12);
+	vec3 way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	float dark = FRONT_FACING ? darkness : darkness * 0.35;
+	float clear = mix(dark, 1.0, shine);
+	float broken = max(crack, milky);
+	ALBEDO = mix(tint, vec3(0.86, 0.92, 0.93), broken);
+	EMISSION = mirrored_street(way, spot) * shine / max(clear, 0.05) * (1.0 - broken);
+	ALPHA = max(clear, max(crack * 0.85, milky));
+	ROUGHNESS = mix(0.05, 0.5, broken);
+	SPECULAR = 0.4;
 }

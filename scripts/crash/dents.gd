@@ -23,6 +23,7 @@ class Sheet:
 	var parts: Array           ## [material, arrays], as the mesh is now.
 	var whole: Array[PackedVector3Array] = [] ## Where every corner was before the first hit.
 	var box: AABB              ## Around it, as seen from the vehicle.
+	var hard: Array[bool] = [] ## Which parts are outside: metal, glass and lamps. The rest is soft.
 
 
 static func read(node: MeshInstance3D, to_car: Transform3D) -> Sheet:
@@ -34,11 +35,8 @@ static func read(node: MeshInstance3D, to_car: Transform3D) -> Sheet:
 		var arrays := node.mesh.surface_get_arrays(i)
 		sheet.parts.append([node.mesh.surface_get_material(i), arrays])
 		sheet.whole.append(arrays[Mesh.ARRAY_VERTEX])
+		sheet.hard.append(true)
 	return sheet
-
-
-static func is_lining(material: Material) -> bool:
-	return material == Surfaces.find("cloth")
 
 
 ## Does this hit reach this mesh at all?
@@ -59,7 +57,7 @@ static func bend(sheet: Sheet, hits: Array[Hit], cabin: AABB, noise: FastNoiseLi
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var whole := sheet.whole[s]
 		var part_moved := false
-		var is_soft: bool = is_lining(sheet.parts[s][0])
+		var is_soft := not sheet.hard[s]
 		for hit in hits:
 			var reach := (hit.wide + hit.depth * 3.0 + 0.3) ** 2
 			for i in range(0, corners.size(), 3):

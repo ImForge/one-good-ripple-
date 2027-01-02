@@ -12,6 +12,7 @@ const KEPT := 10               ## How many kinds and colors are kept.
 static var _store := {}        ## "type color taxi": its parts, or null while they are being made.
 static var _order: Array[String] = []
 static var _lock := Mutex.new()
+static var _tasks: Array[int] = []
 
 
 static func _get_key(car_type: String, color: Color, taxi: bool) -> String:
@@ -32,19 +33,43 @@ static func prepare(car_type: String, color: Color, taxi: bool) -> void:
 				_order.pop_front()
 				_store.erase(oldest)
 	_lock.unlock()
-	if not is_known:
-		WorkerThreadPool.add_task(_draw.bind(key, car_type, color, taxi), false, "Draw a car ahead of time")
+	if is_known:
+		return
+	_tasks = _tasks.filter(func(task: int) -> bool: return not _is_done(task))
+	_tasks.append(WorkerThreadPool.add_task(_draw.bind(key, car_type, color, taxi), false, "Draw a car ahead of time"))
+	var root := (Engine.get_main_loop() as SceneTree).root
+	if not root.tree_exiting.is_connected(_finish):
+		root.tree_exiting.connect(_finish)
+
+
+static func _is_done(task: int) -> bool:
+	if not WorkerThreadPool.is_task_completed(task):
+		return false
+	WorkerThreadPool.wait_for_task_completion(task) # Every task wants this, also a finished one.
+	return true
+
+
+## When the game closes, no car may be half drawn, or the game would hang.
+static func _finish() -> void:
+	for task in _tasks:
+		Workers.wait_for(task)
+	_tasks.clear()
 
 
 static func _draw(key: String, car_type: String, color: Color, taxi: bool) -> void:
 	var made := {}
-	for part: Array in [["body", CarParts.make_body(car_type, color, taxi, true)], ["left", CarParts.make_door(car_type, color, -1.0)], ["right", CarParts.make_door(car_type, color, 1.0)]]:
+	var parts := {
+		body = CarParts.make_body(car_type, color, taxi, true), lid = CarParts.make_lid(car_type, color),
+		left = CarParts.make_door(car_type, color, -1.0), right = CarParts.make_door(car_type, color, 1.0),
+	}
+	for part: String in parts:
 		var scene := PackedScene.new()
-		for child: Node in (part[1] as Node).find_children("*", "", true, false):
-			child.owner = part[1]
-		scene.pack(part[1])
-		(part[1] as Node).free()
-		made[part[0]] = scene
+		var root: Node = parts[part]
+		for child: Node in root.find_children("*", "", true, false):
+			child.owner = root
+		scene.pack(root)
+		root.free()
+		made[part] = scene
 	_lock.lock()
 	_store[key] = made
 	_lock.unlock()
@@ -59,6 +84,11 @@ func _get_part(part: String) -> Node3D:
 
 func _make_body() -> Node3D:
 	var ready := _get_part("body")
+	return ready if ready else super()
+
+
+func _make_lid() -> Node3D:
+	var ready := _get_part("lid")
 	return ready if ready else super()
 
 

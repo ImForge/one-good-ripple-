@@ -294,6 +294,7 @@ func fall(velocity: Vector3, touch: Vector3) -> void:
 		wheel.damping_relaxation = 0.0
 		wheel.wheel_friction_slip = 0.0
 		wheel.brake = 0.0
+		wheel.engine_force = 0.0
 	# The thin frame, and the handlebars that keep it from lying perfectly flat.
 	for shape: Node in get_children():
 		if shape is CollisionShape3D:
@@ -305,6 +306,7 @@ func fall(velocity: Vector3, touch: Vector3) -> void:
 	center_of_mass = Vector3(0.0, 0.45, 0.0)
 	collision_layer = CityBuilder.LAYER_LOOSE
 	angular_damp = 1.6
+	linear_damp = 0.1 # So it stops sliding in the end. On its wheels the air does that, see _drive().
 	freeze = false
 	sleeping = false
 	if _parts.has("stand"):
@@ -320,7 +322,7 @@ func fall(velocity: Vector3, touch: Vector3) -> void:
 
 func _lie_there(delta: float) -> void:
 	_crash.update(delta)
-	_look.rotation.z = lerpf(_look.rotation.z, 0.0, 1.0 - exp(-9.0 * delta))
+	_look.rotation = _look.rotation.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * delta))
 	var spin := linear_velocity.length() * 0.6 + 0.4
 	if not freeze:
 		_parts.front_wheel.rotate_x(spin * delta / _settings.wheel) # The wheel keeps turning for a while.
@@ -387,11 +389,14 @@ func _stand_again() -> void:
 	center_of_mass = Vector3(0.0, 0.12, 0.0)
 	collision_layer = CityBuilder.LAYER_WORLD
 	angular_damp = 1.0
+	linear_damp = 0.0
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	if _parts.has("stand"):
 		_parts.stand.visible = true
 	_lean = 0.0
+	_corner = 0.0
+	_corner_speed = 0.0
 	is_taken = false
 	is_fallen = false
 	freeze = true

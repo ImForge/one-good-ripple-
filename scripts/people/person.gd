@@ -257,7 +257,8 @@ func _physics_process(delta: float) -> void:
 			# They stumble a little in the direction they were pushed.
 			position += velocity * delta
 			velocity = velocity.move_toward(Vector3.ZERO, 4.0 * delta)
-			position = _on_walkway(position)
+			# Whoever stands on the road runs to the sidewalk. The car can still catch them.
+			position = position.move_toward(_on_walkway(position), 3.0 * delta)
 			if _time_left <= 0.0:
 				if _was_standing:
 					state = State.STANDING

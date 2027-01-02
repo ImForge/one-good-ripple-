@@ -181,6 +181,10 @@ func _test_bike(type: String, slowest: float, fastest: float) -> void:
 	var turned := heading.signed_angle_to(bike.global_basis.z, Vector3.UP)
 	_check("A turns left", turned > 0.15, turned)
 	_check("it leans into the corner", lean < -0.08, lean)
+	# Back along the street, or the houses are in the way.
+	_release_all()
+	Input.action_press("move_right")
+	await _wait(0.8)
 	_release_all()
 	Input.action_press("jump")
 	await _wait(3.5)
@@ -240,7 +244,7 @@ func _find_long_road() -> Transform3D:
 	for i in range(0, ground.size(), 6):
 		road.append(PackedVector2Array([Vector2(ground[i], ground[i + 1]), Vector2(ground[i + 2], ground[i + 3]), Vector2(ground[i + 4], ground[i + 5])]))
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.8, 0.8, 55.0)
+	box.size = Vector3(2.8, 0.8, 75.0)
 	var best := Transform3D.IDENTITY
 	var best_room := 0
 	for spot in parked.spots:
@@ -250,7 +254,7 @@ func _find_long_road() -> Transform3D:
 				var query := PhysicsShapeQueryParameters3D.new()
 				query.shape = box
 				query.collision_mask = 3
-				query.transform = place.translated_local(Vector3(0, 0.6, 24.0))
+				query.transform = place.translated_local(Vector3(0, 0.6, 34.0))
 				if not space.intersect_shape(query, 1).is_empty():
 					continue
 				# Turning left needs flat road on the left (+X), all along the way.

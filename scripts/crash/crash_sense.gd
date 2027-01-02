@@ -51,7 +51,7 @@ static func get_half_of(type: String) -> Vector2:
 	if not CarShape.TYPES.has(type):
 		return Vector2(0.9, 2.3)
 	var top: Array = CarShape.TYPES[type].top
-	return Vector2(0.91, (top[-1][0] - top[0][0]) / 2.0)
+	return Vector2(CarShape.read_type(type, "half"), (top[-1][0] - top[0][0]) / 2.0)
 
 
 ## Do two rectangles on the ground overlap? If there is any direction from which you can see
