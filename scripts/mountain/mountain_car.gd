@@ -40,6 +40,11 @@ func _make_body() -> Node3D:
 	return body
 
 
+## Its back is full of luggage and jerry cans.
+func _make_lid() -> Node3D:
+	return null
+
+
 func _make_door(side: float) -> Node3D:
 	return RuggedParts.make_door(paint, side)
 
@@ -67,7 +72,7 @@ func _get_wheel_size() -> float:
 ## Winter tires. Fresh snow still makes it slide a little.
 func _feel_road() -> void:
 	if Engine.get_physics_frames() % 30 == 0:
-		_grip = 1.05 - 0.22 * Weather.get_wet(self)
+		_road_grip = 1.05 - 0.22 * Weather.get_wet(self)
 
 
 func _physics_process(delta: float) -> void:

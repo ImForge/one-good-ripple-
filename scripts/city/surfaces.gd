@@ -4,6 +4,12 @@ extends Object
 ## Every material in the city, by name. Each one is made once and then shared.
 
 const SURFACE_SHADER := preload("res://shaders/surface.gdshader")
+## Materials with a shader of their own.
+const CAR_SHADERS := {
+	"car_window": preload("res://shaders/cars/window.gdshader"),
+	"engine_glass": preload("res://shaders/cars/window.gdshader"),
+	"carbon": preload("res://shaders/cars/carbon.gdshader"),
+}
 const TEXTURES := "res://assets/textures/"
 
 ## name: settings for shaders/surface.gdshader. "texture" picks the image pair.
@@ -43,20 +49,36 @@ const SETTINGS := {
 	"screen": {"dullness": 0.2, "glow": Color(0.35, 0.45, 0.5), "glow_strength": 0.5},
 	"lamp_glow": {"glow": Color(1.0, 0.86, 0.66), "glow_strength": 1.6, "night_glow": 3.0},
 	# Car parts. "car_paint" takes each car's own color; the others ignore it.
-	"car_paint": {"gets_snow": 0.85, "dullness": 0.22, "metal": 0.25},
-	"car_glass": {"tint": Color(0.05, 0.06, 0.07), "dullness": 0.05, "use_vertex_color": false},
+	"car_paint": {"gets_snow": 0.85, "dullness": 0.30, "metal": 0.42},
+	"car_stripe": {"gets_snow": 0.85, "dullness": 0.30, "tint": Color(0.86, 0.86, 0.84), "use_vertex_color": false},
+	"car_glass": {"tint": Color(0.025, 0.03, 0.035), "dullness": 0.10, "use_vertex_color": false},
 	"car_dark": {"tint": Color(0.07, 0.07, 0.075), "dullness": 0.8, "use_vertex_color": false},
 	"car_chrome": {"tint": Color(0.75, 0.75, 0.77), "dullness": 0.25, "metal": 0.9, "use_vertex_color": false},
-	"headlight": {"tint": Color(0.62, 0.66, 0.70), "dullness": 0.06, "metal": 0.55, "use_vertex_color": false},
+	"headlight": {"tint": Color(0.17, 0.18, 0.20), "dullness": 0.05, "metal": 0.75, "use_vertex_color": false},
+	"gunmetal": {"tint": Color(0.27, 0.28, 0.30), "dullness": 0.34, "metal": 0.85, "use_vertex_color": false},
+	# The inside of cars. Leather has the grain of asphalt, only much smaller.
+	"leather": {"texture": "plaster", "grain": "asphalt", "texture_color": 0.0, "tint": Color(1.05, 1.05, 1.05), "meters": 0.16, "bumps": 0.35, "dullness": 0.62},
+	"suede": {"dullness": 1.0},
+	"soft": {"texture": "plaster", "grain": "asphalt", "texture_color": 0.0, "tint": Color(1.05, 1.05, 1.05), "meters": 0.10, "bumps": 0.25, "dullness": 0.85},
+	"fabric": {"texture": "plaster", "texture_color": 0.0, "meters": 0.22, "bumps": 1.4},
+	"carpet": {"texture": "plaster", "texture_color": 0.0, "meters": 0.12, "bumps": 3.0},
+	"lining": {"texture": "plaster", "texture_color": 0.0, "meters": 0.30, "bumps": 0.7},
+	"gloss": {"dullness": 0.10},
+	"varnish": {"texture": "wood", "meters": 0.45, "texture_color": 0.35, "tint": Color(1.9, 1.9, 1.9), "dullness": 0.25, "bumps": 0.25},
+	"cabin_glow": {"glow_by_color": 1.0, "glow": Color(1.0, 1.0, 1.0), "glow_strength": 0.9, "night_glow": 1.6},
+	"tail_glow": {"glow": Color(1.0, 0.04, 0.03), "glow_strength": 0.9, "night_glow": 1.5, "tint": Color(0.5, 0.02, 0.02), "use_vertex_color": false},
 	"mirror": {"tint": Color(0.92, 0.94, 0.96), "dullness": 0.02, "metal": 1.0, "use_vertex_color": false},
 	"pink_glow": {"glow": Color(1.0, 0.16, 0.42), "glow_strength": 2.4, "tint": Color(0.6, 0.08, 0.2), "use_vertex_color": false},
 	"amber_glow": {"glow": Color(1.0, 0.52, 0.04), "glow_strength": 2.6, "tint": Color(0.6, 0.3, 0.03), "use_vertex_color": false},
 	"green_glow": {"glow": Color(0.05, 1.0, 0.25), "glow_strength": 2.0, "tint": Color(0.03, 0.5, 0.12), "use_vertex_color": false},
 	"strobe": {"glow": Color(1.0, 1.0, 1.0), "glow_strength": 6.0, "use_vertex_color": false},
 	"brake_glow": {"glow": Color(1.0, 0.05, 0.03), "glow_strength": 3.0, "tint": Color(0.6, 0.03, 0.03)},
-	"car_red": {"tint": Color(0.5, 0.03, 0.03), "dullness": 0.2, "use_vertex_color": false},
+	"car_red": {"tint": Color(0.50, 0.015, 0.018), "dullness": 0.08, "use_vertex_color": false},
 }
 
+const LACQUERED: Array[String] = ["car_paint", "car_stripe", "car_glass", "car_red", "headlight"]
+
+static var _lacquer: Shader
 static var _made := {}
 ## FacadeDetails asks for materials from another processor core. With this lock only
 ## one core at a time can use the list, so nobody reads it while it is changing.
@@ -80,13 +102,19 @@ static func add(key: String, material: Material) -> void:
 static func _make(key: String) -> Material:
 	if key == "clear_glass":
 		return _make_glass()
+	if CAR_SHADERS.has(key):
+		var look := ShaderMaterial.new()
+		look.shader = CAR_SHADERS[key]
+		if key == "engine_glass": # Clear enough to see the engine.
+			look.set_shader_parameter("darkness", 0.10)
+		return look
 	if key == "shard":
 		var shard := _make_glass()
 		shard.albedo_color = Color(0.70, 0.88, 0.86, 0.42)
 		return shard
 	var settings: Dictionary = SETTINGS[key]
 	var material := ShaderMaterial.new()
-	material.shader = SURFACE_SHADER if key != "car_paint" or MountainLook.is_phone() else _make_lacquer()
+	material.shader = _make_lacquer() if key in LACQUERED else SURFACE_SHADER
 	for setting: String in settings:
 		if setting == "texture":
 			set_textures(material, settings.texture, settings.get("grain", settings.texture))
@@ -97,10 +125,12 @@ static func _make(key: String) -> Material:
 	return material
 
 
-## The same shader with a clear layer on top, like real car paint. It costs a second
-## reflection, so phones go without.
+## The same shader with a clear layer on top that mirrors the street, like real car paint.
 static func _make_lacquer() -> Shader:
+	if _lacquer:
+		return _lacquer
 	var shader := Shader.new()
+	_lacquer = shader
 	shader.code = SURFACE_SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define LACQUER")
 	return shader
 
