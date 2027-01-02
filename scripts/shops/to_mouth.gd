@@ -7,7 +7,7 @@ const UP := 0.45               ## Seconds on the way up, and again on the way do
 ## Where the wrist goes, measured from the head: +X is up, +Y the face and +Z the left ear.
 const WRIST := Vector3(-0.06, 0.20, -0.10)
 ## The lips. The wrist moves until the thing in the hand touches them.
-const LIPS := Vector3(0.036, 0.126, 0.0)
+const LIPS := Vector3(0.042, 0.133, 0.0)
 const FAR := 0.12              ## Meters the wrist may move for that.
 ## The elbow points down and out.
 const ELBOW := Vector3(-0.6, -1.0, 0.0)

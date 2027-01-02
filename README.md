@@ -340,6 +340,13 @@ keyboard alone while they run.
 | `tests/court_test.tscn` | Games on every court | |
 | `tests/touch_test.tscn` | The phone version, played with pretend fingers | |
 
+## Film a trailer
+
+`tools/trailer` makes a trailer of the game by itself: `trailer.gd` films 21 shots inside the real
+game, `make_music.py` writes and plays the music, and `edit.py` cuts everything on the beat. The
+first lines of each file explain how to run it. To change the order of the shots or the words on
+the screen, change the lists at the top of `edit.py`.
+
 ## Credits
 
 - Map data: NYC Open Data. See `city/README.md`.
@@ -348,9 +355,7 @@ keyboard alone while they run.
   `assets/crowd`, are made from them by `tools/people/bake_far_people.gd`.
 - The boxing, kicking, jumping and falling were recorded for the Carnegie Mellon Motion Capture
   Database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Free for any use.
-- Sounds and voices were generated with ElevenLabs. See `tools/sounds`.
 - The textures were made for this game by `tools/make_textures.py`, and the signs, posters
   and graffiti by `tools/make_decals.py`. Every name on them is made up.
 - Sounds and voices were generated with ElevenLabs. See `tools/sounds`. The guitar is pure
   math: `tools/sounds/make_guitar.py`.
-- The textures were made for this game by `tools/make_textures.py`.

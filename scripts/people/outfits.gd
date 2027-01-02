@@ -11,7 +11,7 @@ class_name Outfits
 ##
 ## To add one: add a line here, and a line with outfit = "..." to scripts/shops/goods.gd.
 
-const YOUR_SKIN := Vector3(0.356, 0.153, 0.078)
+const YOUR_SKIN := Vector3(0.624, 0.328, 0.220)
 
 const ALL := {
 	"black_suit": {from = "business_male_01", bare = 1.0, skin = Vector3(0.527, 0.254, 0.162), nice = ["Sharp suit! Big meeting?", "Wow. Who's getting married?"]},

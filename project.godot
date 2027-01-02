@@ -18,6 +18,10 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
 
+[editor]
+
+movie_writer/video_quality=0.95
+
 [input]
 
 move_forward={
