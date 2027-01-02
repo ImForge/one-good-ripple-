@@ -130,6 +130,46 @@ func start_walking(where: Vector3) -> void:
 	_choose_destination()
 
 
+## Goes on with a way that somebody in the distance (far_crowd.gd) was already walking.
+func carry_on(where: Vector3, facing: float, speed: float, way: PackedVector3Array) -> void:
+	position = where
+	_ground = where.y
+	_facing = facing
+	_model.rotation.y = facing
+	_look_in = randi() % 6
+	velocity = Vector3.FORWARD.rotated(Vector3.UP, facing) * speed
+	reset_physics_interpolation()
+	if way.is_empty():
+		_choose_destination()
+		return
+	state = State.WALKING
+	_path = way
+	_next = 0
+	if speed > 0.0:
+		_model.animate(speed, true, 0.0)
+
+
+## The corners they still have to reach.
+func get_way() -> PackedVector3Array:
+	return _path.slice(_next) if state == State.WALKING else PackedVector3Array()
+
+
+func get_direction() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, _facing)
+
+
+## Somebody who stands around moves on after this many seconds.
+func stay(seconds: float) -> void:
+	_leaves_in = seconds
+
+
+## Nothing about them would be lost if they were only a small figure in the distance.
+func is_ordinary() -> bool:
+	return act == null and panic <= 0.0 and trouble == null and _talk == null and not _goal.is_finite() \
+			and not is_speaking() and not is_instance_valid(_look_at) \
+			and state in [State.WALKING, State.RESTING, State.SITTING, State.STANDING]
+
+
 func start_sitting(bench: Transform3D) -> void:
 	state = State.SITTING
 	transform = bench
@@ -275,7 +315,7 @@ func _choose_destination() -> void:
 		return
 	state = State.WALKING
 	_ground = position.y
-	var goal := _goal if _goal.is_finite() else _walkways.find_spot(position, 30.0, 140.0)
+	var goal := _goal if _goal.is_finite() else _walkways.find_spot(position, 25.0, 80.0)
 	_path = _walkways.find_path(position, goal) if goal.is_finite() else PackedVector3Array()
 	_next = 1
 	if _path.size() < 2:

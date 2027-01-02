@@ -135,6 +135,10 @@ sky_horizon={
 "type": "color",
 "value": Color(0.68, 0.79, 0.89, 1)
 }
+crowd_clock={
+"type": "float",
+"value": 0.0
+}
 night={
 "type": "float",
 "value": 0.0

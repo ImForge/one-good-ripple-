@@ -137,6 +137,10 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
 17. Press **F3** and run across the map. Aim for about 60. If it is lower, press
    **F4** until it is smooth.
 
+**Find the life:** in winter (**F7**) there is an **ice rink** in the park, left of the Arch. Walk in
+through the gate and skate a lap. Next to it is a **winter market** that sells cocoa, pretzels and
+scarves. In the other seasons look for a fruit market and picnics on the same lawns.
+
 **Break things, look closely:** hydrants, lamps, benches, mailboxes and shop windows break when you
 drive into them, punch them or throw something. Lawns have deep snow in winter that keeps your tracks, and
 there is a blizzard. [scripts/craft/README.md](scripts/craft/README.md) explains the eleven
@@ -174,6 +178,7 @@ city.tscn                  the game
 ├── Hud                    the help text, goals and what you can say
 ├── Phone                  texts and answers
 ├── Crowd                  the neighbors around you
+├── ParkScenes             the ice rink, the markets and the picnics
 ├── StreetLife             scenes and quests on the street
 ├── Traffic                moving cars and traffic lights
 ├── DayTime                the sun, the lamps and the clock
@@ -195,6 +200,9 @@ city.tscn                  the game
 | `scripts/interaction/door.gd` | A door that swings open |
 | `scripts/interaction/interactor.gd` | Picks the thing you are looking at |
 | `scripts/interaction/station.gd` | The base for things that hold you: seats and gym machines |
+| `scripts/people/crowd.gd` | The real neighbors around you: who appears, and who goes |
+| `scripts/people/far_crowd.gd` | Everybody farther away: hundreds of simple figures, which turn into real people when you come close |
+| `scripts/life/park_scenes.gd` | The ice rink, the markets and the picnics, which are always at the same place |
 | `scripts/life/street_life.gd` | Picks which scene plays where. Each scene is a file in `scripts/life/acts` |
 | `scripts/phone/texts.gd` | Everything people text you. The easiest file to add your own ideas to |
 | `scripts/gym/workout.gd` | Moves a body through each exercise |
@@ -315,6 +323,8 @@ keyboard alone while they run.
 | `tests/curtain_test.tscn` | Curtains in every window, and opening and closing them | Under a minute |
 | `tests/drive_test.tscn` | Measures every car and bike on an empty field: speed, brakes, corners, slides | A few seconds |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, trunks, getting in and out | |
+| `tests/alive_test.tscn` | Full streets wherever you go, the ice rink, the markets, and the people and deer on Ripple Pass | |
+| `tests/liveliness_probe.tscn` | No test, but a count: how many people and cars you see while you stand, walk, run and drive | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |
 | `tests/gym_test.tscn` | Every machine in all six gyms | |
@@ -334,7 +344,8 @@ keyboard alone while they run.
 
 - Map data: NYC Open Data. See `city/README.md`.
 - The people and their movements: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
-  MIT License. See `assets/people/LICENSE.txt`.
+  MIT License. See `assets/people/LICENSE.txt`. The small ones for the distance, in
+  `assets/crowd`, are made from them by `tools/people/bake_far_people.gd`.
 - The boxing, kicking, jumping and falling were recorded for the Carnegie Mellon Motion Capture
   Database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Free for any use.
 - Sounds and voices were generated with ElevenLabs. See `tools/sounds`.

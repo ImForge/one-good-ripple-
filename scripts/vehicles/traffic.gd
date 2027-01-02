@@ -17,13 +17,13 @@ const HIDDEN := 95.0          ## ...nor in view, unless it is this far away.
 const LIGHTS_WORK := 190.0     ## Traffic lights farther away than this can't be seen.
 const APART := 13.0
 const TO_CROSS := 9.0          ## Seconds people need to get to the other side.
-const ROOM_EACH := 20.0        ## New cars only start where every car has this much street.
+const ROOM_EACH := 16.0        ## New cars only start where every car has this much street.
 const PASSES_BY := 60.0        ## Streets this close to you get most of the cars.
 
 enum Light { GREEN, YELLOW, RED }
 
 ## How many cars drive around you, for low, medium and high graphics.
-@export var amounts: Array[int] = [10, 18, 28]
+@export var amounts: Array[int] = [16, 30, 44]
 
 ## A piece of street from one crossing to the next.
 class Lane:
@@ -95,10 +95,12 @@ func _physics_process(delta: float) -> void:
 			if cars.size() < wanted:
 				_add_somewhere(true)
 	elif cars.size() < wanted:
-		if randf() < 0.75:
-			_add_on_the_way()
-		else:
-			_add_somewhere(false)
+		# Many are missing when you drive fast. Then the streets fill up again quicker.
+		for i in clampi((wanted - cars.size()) / 5, 1, 3):
+			if randf() < 0.75:
+				_add_on_the_way()
+			else:
+				_add_somewhere(false)
 
 
 ## What a car at the end of this lane sees.
@@ -224,6 +226,11 @@ func get_obstacles(car: TrafficCar, reach: float) -> Array[Array]:
 				if person.state == Person.State.WALKING:
 					found.append([person.global_position + person.velocity * 0.7, 0.4])
 					found.append([person.global_position + person.velocity * 1.4, 0.3])
+		for walker in _crowd.far.crossing:
+			var place := _crowd.far.get_place(walker)
+			if place.distance_squared_to(middle) < limit:
+				found.append([place, 0.4])
+				found.append([place + walker.way, 0.4])
 	return found
 
 
@@ -302,7 +309,8 @@ func _get_distance(lane: Lane, spot: Vector3) -> float:
 func _is_seen(spot: Vector3) -> bool:
 	if spot.distance_to(_player.global_position) > HIDDEN:
 		return false
-	return get_viewport().get_camera_3d().is_position_in_frustum(spot + Vector3.UP)
+	var camera := get_viewport().get_camera_3d()
+	return camera.is_position_in_frustum(spot + Vector3.UP) and not Crowd.is_hidden(camera, spot)
 
 
 # ---------- Building the network ----------

@@ -11,9 +11,15 @@ const ALWAYS_HIDDEN := 55.0      ## Past this, appearing in view is hard to noti
 const LEAVE_DISTANCE := 90.0
 const BUMP_SPEED := 3.5          ## Walking into someone is fine. Running is not.
 const CLOSE_BY := 38.0           ## Most people are within this, where you notice them.
+const STEP := 0.15               ## Seconds between two looks at who should be here.
+const TURNS_REAL := 42.0         ## A figure in the distance turns into a real person here...
+const TURNS_SMALL := 52.0        ## ...and back again here.
+const AT_ONCE := 3               ## Making a person takes a moment, so never more in one step.
 
 ## How many people are around you, for low, medium and high graphics.
 @export var amounts: Array[int] = [28, 50, 75]
+## And how many more you see down the street. They are almost free, see far_crowd.gd.
+@export var far_amounts: Array[int] = [140, 240, 340]
 @export_range(0.0, 1.0) var sitting_share := 0.22
 ## How often two friends chatting appear instead of one person walking.
 @export_range(0.0, 1.0) var chatting_share := 0.14
@@ -22,12 +28,14 @@ const CLOSE_BY := 38.0           ## Most people are within this, where you notic
 
 var people: Array[Person] = []
 var player: Player
+var far := FarCrowd.new()
 
 var _walkways: Walkways
 var _graphics: Graphics
 var _benches: Array[Transform3D] = []
 var _benches_near := Nearby.new()
 var _taken := {} # Which bench each sitting person uses.
+var _areas := {}               ## How far we look: where people could walk there.
 var _started := false
 var _wait := 0.0
 var _next_greeting := 6.0
@@ -38,7 +46,10 @@ func _ready() -> void:
 	_walkways = get_parent().get_node("Walkways")
 	_graphics = get_parent().get_node("Graphics")
 	player = get_parent().get_node("Player")
-	var spots: Array = (get_parent().get_node("Neighborhood") as CityBuilder).city.benches
+	var city: Dictionary = (get_parent().get_node("Neighborhood") as CityBuilder).city
+	far.setup(self, _walkways, city)
+	add_child(far)
+	var spots: Array = city.benches
 	for i in range(0, spots.size(), 3):
 		_benches_near.add(_benches.size(), Vector3(spots[i], 0.0, spots[i + 1]))
 		_benches.append(Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], CityBuilder.CURB_HEIGHT, spots[i + 1])))
@@ -52,7 +63,7 @@ func _physics_process(delta: float) -> void:
 	_wait -= delta
 	if _wait > 0.0 or not _walkways.is_ready():
 		return
-	_wait = 0.15
+	_wait = STEP
 	_remove_far_people()
 	_mind_the_rain()
 	var wanted := roundi(amounts[_graphics.level] * DayTime.get_busyness(self) * (1.0 - Weather.get_rain(self) * 0.35))
@@ -61,8 +72,77 @@ func _physics_process(delta: float) -> void:
 		_started = true
 		while people.size() < wanted and _add_someone(true):
 			pass
-	elif people.size() < wanted:
-		_add_someone(false)
+		far.fill(_get_far_amount(), true)
+	else:
+		far.fill(_get_far_amount(), false)
+		_swap(wanted)
+		if people.size() < wanted:
+			_add_someone(false)
+
+
+## Whoever comes close turns into a real person, and whoever is far away turns back.
+func _swap(wanted: int) -> void:
+	var here := player.global_position
+	var farthest: Person = null
+	var far_off := 0.0
+	for person: Person in people.duplicate():
+		var distance := person.global_position.distance_to(here)
+		if distance > far_off and person.is_ordinary():
+			far_off = distance
+			farthest = person
+		if distance > TURNS_SMALL and person.is_ordinary() and far.is_used():
+			_make_small(person)
+	for walker in far.get_close(here, TURNS_REAL, AT_ONCE):
+		if people.size() >= wanted:
+			# Full. Then somebody who is clearly farther away makes room.
+			if not is_instance_valid(farthest) or farthest.is_queued_for_deletion() or far_off < far.get_place(walker).distance_to(here) + 8.0:
+				return
+			_make_small(farthest)
+			farthest = null
+		var person := _make_person(walker.look)
+		var bench := walker.bench
+		far.become(walker, person)
+		if bench >= 0:
+			take_bench(person, bench)
+
+
+func _make_small(person: Person) -> void:
+	var bench: int = _taken.get(person, -1)
+	if far.take(person, bench):
+		remove(person)
+
+
+func _get_far_amount() -> int:
+	# Tests that want to be alone ask for nobody, and then the distance is empty too.
+	if amounts[_graphics.level] < 10:
+		return 0
+	return roundi(far_amounts[_graphics.level] * DayTime.get_busyness(self) * (1.0 - Weather.get_rain(self) * 0.35))
+
+
+func is_wet() -> bool:
+	return Weather.get_rain(self) + Weather.get_snow(self) >= 0.2
+
+
+func get_bench(index: int) -> Transform3D:
+	return _benches[index]
+
+
+func take_bench(who: Object, index: int) -> void:
+	_taken[who] = index
+
+
+func free_bench(who: Object) -> void:
+	_taken.erase(who)
+
+
+## A free bench near a spot, or -1.
+func find_bench(near: Vector3, distance: float) -> int:
+	var choices := _benches_near.find(near, distance)
+	for attempt in mini(6, choices.size()):
+		var index := choices[randi() % choices.size()]
+		if index not in _taken.values():
+			return index
+	return -1
 
 
 ## One person at a time notices the rain, so umbrellas open here and there.
@@ -97,10 +177,10 @@ func get_near(person: Person, distance: float) -> Array[Vector3]:
 
 
 func _add_someone(at_start: bool) -> bool:
-	var bench := _find_bench() if Weather.get_rain(self) + Weather.get_snow(self) < 0.2 and _taken.size() < amounts[_graphics.level] * sitting_share else -1
+	var sitting := people.filter(func(person: Person) -> bool: return _taken.has(person)).size()
+	var bench := _find_bench() if not is_wet() and sitting < amounts[_graphics.level] * sitting_share else -1
 	var farthest := CLOSE_BY if randf() < 0.6 else APPEAR_FARTHEST
-	var spot := _benches[bench].origin if bench >= 0 else _walkways.find_spot(
-		player.global_position, 6.0 if at_start else APPEAR_CLOSEST, farthest)
+	var spot := _benches[bench].origin if bench >= 0 else _find_spot(6.0 if at_start else APPEAR_CLOSEST, farthest)
 	if not spot.is_finite():
 		return at_start
 	if not at_start and is_seen(spot):
@@ -116,9 +196,26 @@ func _add_someone(at_start: bool) -> bool:
 	return true
 
 
-func _make_person() -> Person:
+## Like Walkways.find_spot around the player, but it only looks around again after you
+## have moved a little.
+func _find_spot(closest: float, farthest: float) -> Vector3:
+	var here := player.global_position
+	var area: Walkways.Area = _areas.get(farthest)
+	if area == null or area.middle.distance_to(here) > 8.0:
+		area = _walkways.survey(here, farthest + 8.0)
+		_areas[farthest] = area
+	for attempt in 40:
+		var spot := area.pick()
+		var distance := spot.distance_to(here)
+		if distance > closest and distance < farthest:
+			return spot
+	return Vector3.INF
+
+
+func _make_person(look := -1) -> Person:
 	var person := Person.new()
-	var look := _choose_look()
+	if look < 0:
+		look = _choose_look()
 	person.set_meta("look", look)
 	person.setup(self, _walkways, Looks.ALL[look])
 	add_child(person)
@@ -248,7 +345,21 @@ func alarm(where: Vector3, victim: Person = null) -> void:
 func is_seen(spot: Vector3) -> bool:
 	if spot.distance_to(player.global_position) > ALWAYS_HIDDEN:
 		return false
-	return get_viewport().get_camera_3d().is_position_in_frustum(spot + Vector3.UP)
+	var camera := get_viewport().get_camera_3d()
+	return camera.is_position_in_frustum(spot + Vector3.UP) and not is_hidden(camera, spot)
+
+
+## True when a house stands between the camera and somebody at this spot.
+static func is_hidden(camera: Camera3D, spot: Vector3) -> bool:
+	var eye := camera.global_position
+	var side := (spot - eye).cross(Vector3.UP).normalized() * 1.2
+	var space := camera.get_world_3d().direct_space_state
+	# A tree or a lamp only hides one side.
+	for from_middle: float in [-1.0, 1.0]:
+		var query := PhysicsRayQueryParameters3D.create(eye, spot + Vector3.UP * 2.0 + side * from_middle, CityBuilder.LAYER_WORLD)
+		if space.intersect_ray(query).is_empty():
+			return false
+	return true
 
 
 func _remove_far_people() -> void:

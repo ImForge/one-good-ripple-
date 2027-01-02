@@ -70,7 +70,7 @@ static func get_busyness(from: Node) -> float:
 	if day == null:
 		return 1.0
 	var hours_from_four := absf(wrapf(day.hour - 4.0, -12.0, 12.0))
-	return lerpf(0.22, 1.0, smoothstep(0.5, 5.0, hours_from_four))
+	return lerpf(0.4, 1.0, smoothstep(0.5, 5.0, hours_from_four))
 
 
 ## Like "7:05 PM".

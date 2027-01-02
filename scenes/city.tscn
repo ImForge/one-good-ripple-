@@ -31,6 +31,7 @@
 [ext_resource type="Script" path="res://scripts/craft/craft.gd" id="20"]
 
 [ext_resource type="Script" path="res://scripts/ui/way_finder.gd" id="way_finder"]
+[ext_resource type="Script" path="res://scripts/life/park_scenes.gd" id="park_scenes"]
 
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
@@ -136,6 +137,9 @@ script = ExtResource("18")
 
 [node name="Seasons" type="Node3D" parent="."]
 script = ExtResource("seasons")
+
+[node name="ParkScenes" type="Node3D" parent="."]
+script = ExtResource("park_scenes")
 
 [node name="Craft" type="Node3D" parent="."]
 script = ExtResource("20")
