@@ -12,6 +12,8 @@ func get_focus() -> Vector3:
 func get_prompt() -> String:
 	if vehicle.driver:
 		return "Get off" if vehicle is Bike else "Get out"
+	if vehicle is Bike and (vehicle as Bike).is_fallen:
+		return "Pick up the %s" % vehicle.label
 	return "%s the %s" % ["Ride" if vehicle is Bike else "Fly" if vehicle is Helicopter else "Drive", vehicle.label]
 
 
@@ -22,7 +24,9 @@ func can_use(player: Player) -> bool:
 
 
 func use(player: Player) -> void:
-	if vehicle.driver == null:
+	if vehicle is Bike and (vehicle as Bike).is_fallen:
+		(vehicle as Bike).pick_up()
+	elif vehicle.driver == null:
 		vehicle.enter(player)
 	else:
 		vehicle.leave()

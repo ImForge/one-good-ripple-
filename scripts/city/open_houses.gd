@@ -34,7 +34,156 @@ static func open(city: Dictionary, taken: Array[int]) -> void:
 		var entrance := finder._find_entrance(building, number)
 		if entrance:
 			building.entrance = entrance
+	finder._open_the_middle(taken)
 	finder.free()
+
+
+# ---------- Close to where the game starts ----------
+
+const START_REACH := 215.0     ## From the middle of the park.
+const APART := 34.0            ## Meters between the doors this makes and the other ones.
+const MOST := 16
+const PART_WIDTHS: Array[float] = [24.0, 20.5, 18.5, 15.5]
+const PART_DEPTHS: Array[float] = [18.0, 15.0, 12.5, 10.5]
+
+
+## The houses around the park are big and have odd shapes, so none of them passes the
+## test above. Out of some of those this cuts a piece shaped like a box, along the
+## street. The piece becomes a tower with a lift, and the rest stays as it was.
+func _open_the_middle(taken: Array[int]) -> void:
+	if _city.get("is_middle_open", false):
+		return # The city file is still in memory from last time, pieces and all.
+	_city.is_middle_open = true
+	var start := Vector2(_city.fountain.x, _city.fountain.z)
+	var doors: Array[Vector2] = []
+	var found: Array[Array] = [] # [how far, number]
+	for number in _city.buildings.size():
+		var building: Dictionary = _city.buildings[number]
+		if building.entrance:
+			var turn: float = building.entrance.angle
+			doors.append(Vector2(building.entrance.x, building.entrance.z) + Vector2(sin(turn), cos(turn)) * building.entrance.depth / 2.0)
+			continue
+		if number in taken or building.rings.size() != 1 or building.height < 12.0 or building.height > 90.0:
+			continue
+		var far := INF
+		for point in _outlines[number]:
+			far = minf(far, point.distance_to(start))
+		if far < START_REACH:
+			found.append([far, number])
+	found.sort()
+	var made := 0
+	for candidate in found + found: # A building as long as the whole block gets two.
+		if made >= MOST:
+			break
+		var number: int = candidate[1]
+		var part := _find_part(number, start, doors)
+		if part.is_empty():
+			continue
+		if _cut_out(number, part):
+			doors.append(part.door)
+			made += 1
+
+
+## The widest box along a street wall of this building with a free sidewalk in front.
+func _find_part(number: int, start: Vector2, doors: Array[Vector2]) -> Dictionary:
+	var building: Dictionary = _city.buildings[number]
+	var ring: Dictionary = building.rings[0]
+	var outline := _outlines[number]
+	for width in PART_WIDTHS:
+		var best := {}
+		var nearest := INF
+		for i in ring.walls.size():
+			if int(ring.walls[i]) != 2:
+				continue
+			var from := Vector2(ring.points[i * 2], ring.points[i * 2 + 1])
+			var to := Vector2(ring.points[i * 2 + 2], ring.points[i * 2 + 3])
+			var length := from.distance_to(to)
+			# Some wall stays on both sides, so no thin slices are left over.
+			if length < width + 5.0:
+				continue
+			var side := (to - from) / length
+			var out := Vector2(-side.y, side.x)
+			var along := 2.5
+			while along + width + 2.5 <= length:
+				var door := from + side * (along + width / 2.0)
+				var far := door.distance_to(start)
+				if far < nearest and doors.all(func(other: Vector2) -> bool: return other.distance_to(door) > APART) \
+						and _is_clear(door, side, out, 1.2, number):
+					for depth in PART_DEPTHS:
+						if _fits(outline, from + side * along, side, out, width, depth):
+							nearest = far
+							best = {corner = from + side * along, side = side, out = out, width = width, depth = depth, door = door}
+							break
+				along += 2.0
+		if not best.is_empty():
+			return best
+	return {}
+
+
+## Is all of this box inside the building, with some of the building left behind it?
+func _fits(outline: PackedVector2Array, corner: Vector2, side: Vector2, out: Vector2, width: float, depth: float) -> bool:
+	var box := PackedVector2Array([corner - side * 1.5 - out * 0.05, corner + side * (width + 1.5) - out * 0.05,
+		corner + side * (width + 1.5) - out * (depth + 1.5), corner - side * 1.5 - out * (depth + 1.5)])
+	return Geometry2D.clip_polygons(box, outline).is_empty()
+
+
+func _cut_out(number: int, part: Dictionary) -> bool:
+	var building: Dictionary = _city.buildings[number]
+	var old: Dictionary = building.rings[0]
+	var outline := _outlines[number]
+	var side: Vector2 = part.side
+	var out: Vector2 = part.out
+	var a: Vector2 = part.corner
+	var b: Vector2 = a + side * part.width
+	# It reaches out over the street a little, so nothing thin remains in front of it.
+	var hole := PackedVector2Array([a + out, b + out, b - out * part.depth, a - out * part.depth])
+	var left := Geometry2D.clip_polygons(outline, hole)
+	if left.size() != 1:
+		return false
+	var rest := left[0]
+	if Geometry2D.is_polygon_clockwise(rest) != Geometry2D.is_polygon_clockwise(outline):
+		rest.reverse()
+
+	var points := []
+	var walls := []
+	for i in rest.size():
+		var next := rest[(i + 1) % rest.size()]
+		points.append_array([rest[i].x, rest[i].y])
+		# A new wall is the same kind as the old one it was part of. The ones around
+		# the hole touch the new piece, so they have no windows.
+		var middle := (rest[i] + next) / 2.0
+		var kind := 1
+		for k in old.walls.size():
+			var from := Vector2(old.points[k * 2], old.points[k * 2 + 1])
+			var to := Vector2(old.points[k * 2 + 2], old.points[k * 2 + 3])
+			if Geometry2D.get_closest_point_to_segment(middle, from, to).distance_to(middle) < 0.03:
+				kind = int(old.walls[k])
+				break
+		walls.append(kind)
+	points.append_array([rest[0].x, rest[0].y])
+	var roof := []
+	for corner in Geometry2D.triangulate_polygon(rest):
+		roof.append_array([rest[corner].x, rest[corner].y])
+	if roof.is_empty():
+		return false
+
+	var piece := building.duplicate(true)
+	var at: Vector2 = a + side * part.width / 2.0 - out * part.depth / 2.0
+	var back_a: Vector2 = a - out * part.depth
+	var back_b: Vector2 = b - out * part.depth
+	piece.entrance = {
+		"x": at.x, "z": at.y, "width": part.width, "depth": part.depth, "angle": atan2(out.x, out.y),
+		"kind": "tower", "blank": {"right": true, "back": true, "left": true},
+	}
+	piece.rings = [{"points": [a.x, a.y, b.x, b.y, back_b.x, back_b.y, back_a.x, back_a.y, a.x, a.y], "walls": [2, 1, 1, 1]}]
+	piece.roof = [a.x, a.y, b.x, b.y, back_b.x, back_b.y, a.x, a.y, back_b.x, back_b.y, back_a.x, back_a.y]
+	piece.bin = building.bin + str(_city.buildings.size() % 10) # Names and looks come from this number.
+	building.rings = [{"points": points, "walls": walls}]
+	building.roof = roof
+	# At the end of the list, so every other building keeps its number.
+	_city.buildings.append(piece)
+	_outlines[number] = rest
+	return true
 
 
 func _sort_sidewalk() -> void:

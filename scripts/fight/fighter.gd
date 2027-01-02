@@ -7,11 +7,13 @@ extends Node
 
 signal health_changed(health: float)
 
-const COMBO: Array[String] = ["punch_left", "punch_right", "punch_left", "punch_heavy"]
+## Jab, cross, hook, and an uppercut to finish.
+const COMBO: Array[String] = ["punch_left", "punch_right", "hook_left", "punch_heavy"]
+const KICKS: Array[String] = ["kick", "kick_high"]
 ## [damage, how hard it shoves, how fast the movement plays]
 const STRIKES := {
-	"punch_left": [13.0, 1.6, 1.35], "punch_right": [17.0, 2.2, 1.35],
-	"punch_heavy": [34.0, 6.0, 1.15], "kick": [27.0, 6.2, 1.15],
+	"punch_left": [13.0, 1.6, 1.3], "punch_right": [17.0, 2.2, 1.25], "hook_left": [17.0, 2.4, 1.2],
+	"punch_heavy": [34.0, 6.0, 1.1], "kick": [27.0, 6.2, 1.15], "kick_high": [30.0, 6.4, 1.1],
 }
 const REACH := 1.45
 const SEES := 3.0              ## You turn to someone this close when you swing.
@@ -28,6 +30,7 @@ var _strike := ""
 var _lands_in := INF
 var _wants_more := false
 var _combo := 0
+var _kicks := 0
 var _since_strike := INF
 var _since_hurt := INF
 var _down_left := 0.0
@@ -55,7 +58,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or not event is InputEventMouseButton:
 			punch()
 	elif event.is_action_pressed("kick"):
-		strike("kick")
+		kick()
 	elif event.is_action_pressed("grab"):
 		if carried:
 			put_down()
@@ -74,12 +77,20 @@ func punch() -> void:
 	strike(COMBO[_combo % COMBO.size()])
 
 
+func kick() -> void:
+	strike(KICKS[_kicks % KICKS.size()])
+	if is_striking():
+		_kicks += 1
+
+
 func strike(move: String) -> void:
 	if not _can_act() or is_striking() or carried or not _player.is_on_floor():
 		return
 	_strike = move
 	_wants_more = false
 	var speed: float = STRIKES[move][2]
+	_model.hands.twist = 0.0
+	_model.hands.fists = 0.0
 	_model.do(move, speed, 0.07)
 	_lands_in = _model.get_hit_time(move) / speed
 	Sounds.play("whoosh", _player, _player.global_position + Vector3.UP * 1.3, -9.0, 15.0)
@@ -113,7 +124,7 @@ func grab() -> void:
 func throw() -> void:
 	var way := _player.get_view_direction()
 	_model.rotation.y = atan2(-way.x, -way.z)
-	_model.do("punch_heavy", 1.5, 0.08)
+	_model.do("throw", 1.4, 0.08)
 	Sounds.play("whoosh", _player, _player.global_position + Vector3.UP * 1.5, -5.0, 18.0, 0.8)
 	_release(way * 7.0 + Vector3.UP * 3.6 + _player.velocity * 0.5)
 
@@ -130,9 +141,15 @@ func take_hit(damage: float, push: Vector3, _from: Node3D) -> void:
 	health -= damage * (0.2 if blocked else 1.0)
 	_since_hurt = 0.0
 	_player.velocity += push * (0.4 if blocked else 1.0)
-	_model.hands.flinch(0.15 if blocked else 0.45, randf_range(-0.4, 0.4))
+	_model.hands.flinch(0.15 if blocked else 0.3, randf_range(-0.4, 0.4))
+	if not blocked and not is_striking() and carried == null and health > 0.0 and _player.get_ground_speed() < 3.0:
+		_model.do("hurt_high" if randf() < 0.6 else "hurt_low", 1.2, 0.05)
+	_model.freeze(0.03 if blocked else 0.05)
 	_rig.shake(0.03 if blocked else 0.09)
 	Sounds.play("punch", _player, _player.global_position + Vector3.UP * 1.4, -8.0 if blocked else -1.0)
+	if not blocked:
+		_model.garments.take_hit(damage)
+		Blood.spray(_player, push, damage)
 	health_changed.emit(health)
 	if health <= 0.0:
 		knock_down(push)
@@ -147,12 +164,15 @@ func knock_down(push: Vector3) -> void:
 	_lands_in = INF
 	health = maxf(health, 0.0)
 	_player.is_down = true
+	_model.hands.fists = 0.0
+	_model.hands.twist = 0.0
 	_down_left = 5.4
 	_player.velocity = push
 	if push.length() > 0.3:
 		_model.rotation.y = atan2(push.x, push.z)
 	_model.lean = Vector2.ZERO
 	_model.do("fall_back", 1.15, 0.08)
+	_model.garments.fall_down()
 	Sounds.play("hit_body", _player, _player.global_position, 0.0)
 	# Some of your money rolls away while you lie there.
 	var lost := snappedf(minf(_player.wallet.cash * 0.15, 40.0), 0.25)
@@ -161,6 +181,15 @@ func knock_down(push: Vector3) -> void:
 		var hud := Hud.find(self)
 		if hud:
 			hud.announce("Ouch. %s fell out of your pocket." % Goods.write_price(lost))
+
+
+## Thrown off a bike. It hurts, but never so much that you lose money over it.
+func fall_off(push: Vector3) -> void:
+	health = maxf(health - push.length() * 2.5, minf(health, 12.0))
+	_since_hurt = 0.0
+	health_changed.emit(health)
+	_rig.shake(0.16)
+	knock_down(push)
 
 
 func heal(amount: float) -> void:
@@ -192,7 +221,8 @@ func _physics_process(delta: float) -> void:
 		_carry(delta)
 	elif is_guarding():
 		var view := _player.get_view_direction()
-		_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-view.x, -view.z), 0.25)
+		# The legs may point somewhere else, see CharacterModel.animate_guard().
+		_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-view.x, -view.z) + _model.hands.twist, 0.25)
 	_model.rest_style = "guard" if is_guarding() or minf(_since_strike, _since_hurt) < 3.0 else "idle"
 
 
@@ -222,10 +252,15 @@ func _land(move: String) -> void:
 		if offset.length() > REACH or offset.normalized().dot(ahead) < 0.45:
 			continue
 		hit_any = true
+		if "kick" not in move:
+			_model.garments.bloody_hands(damage)
 		var before := person.trouble != null and person.trouble.is_knocked_down()
 		person.hit(damage, ahead * shove, _player)
+		var heavy := damage > 25.0
+		_model.freeze(0.09 if heavy else 0.05)
+		person.get_model().freeze(0.09 if heavy else 0.05)
 		_after_hit(person, before)
-		if move != "kick":
+		if move not in KICKS:
 			break
 	for thing: LooseThing in get_tree().get_nodes_in_group(LooseThing.GROUP):
 		var offset := thing.global_position - _player.global_position

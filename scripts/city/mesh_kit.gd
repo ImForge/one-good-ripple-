@@ -131,6 +131,12 @@ func is_empty() -> bool:
 	return _parts.is_empty()
 
 
+## Gives everything of one material another color.
+func repaint(material: String, color: Color) -> void:
+	if _parts.has(material):
+		(_parts[material] as Part).colors.fill(color)
+
+
 func make_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for material: String in _parts:

@@ -74,7 +74,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Workers.wait_for(_task)
 		_task = -1
 
 
@@ -132,6 +132,8 @@ func _drive_into(vehicle: Vehicle, delta: float) -> void:
 		if not _is_in_the_way(thing, vehicle, back * thing.place.origin, way, ahead):
 			continue
 		smash(thing, vehicle.linear_velocity * 0.75, vehicle.driver != null)
+		if thing.kind != "glass":
+			vehicle.get_crash_sense().hit_thing(thing.place.origin, thing.size, speed * (0.15 + KINDS[thing.kind].stops))
 		vehicle.linear_velocity *= 1.0 - KINDS[thing.kind].stops
 
 

@@ -97,7 +97,7 @@ static func car(type: String, is_taxi: bool, is_close: bool) -> ArrayMesh:
 		add_taxi_sign(kit, shape)
 	for x: float in [-shape.type.axle, shape.type.axle]:
 		for side: float in [-1.0, 1.0]:
-			CarShape.draw_wheel(kit, Vector3(x, shape.type.wheel, 0.79 * side), side, shape.type.wheel, is_close)
+			CarShape.draw_wheel(kit, Vector3(x, shape.type.wheel, (shape.type.track - 0.01) * side), side, shape.type.wheel, is_close, shape.type.rim, shape.type.tire)
 	return kit.make_mesh()
 
 

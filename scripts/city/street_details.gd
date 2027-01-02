@@ -16,6 +16,8 @@ const STEP := 1.5
 ## How far from the curb's edge things stand. People walk farther in than this.
 const FROM_EDGE := 0.36
 const PAD_LENGTH := 0.7
+## The way out of a door stays free: one meter to each side at these distances from it.
+const DOOR_SPACE: Array[float] = [0.6, 1.8, 3.0]
 
 ## What stands along the curb: [name, meters to the next one, space around it, size of the
 ## solid box]. A size of zero means you can walk through it.
@@ -195,7 +197,8 @@ func _remember_what_is_there() -> void:
 		_take(Vector3((stripe[0] + stripe[2] + stripe[4]) / 3.0, 0, (stripe[1] + stripe[3] + stripe[5]) / 3.0), 2.1)
 	for building: Dictionary in _city.buildings:
 		if building.entrance:
-			_take(Vector3(building.entrance.x, 0, building.entrance.z), 4.0)
+			for meters: float in DOOR_SPACE:
+				_take(EnterableBuilding.find_front_of_door(building.entrance, meters), 1.0)
 
 
 func _square(place: Vector3) -> Vector2i:

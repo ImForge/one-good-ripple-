@@ -19,14 +19,23 @@ const THUMB_BEND := deg_to_rad(22.0)
 ## Leans the upper body forward, in radians. The head stays up.
 var bend := 0.0
 
-## A hit throws the upper body around for a moment. x bends it back, y twists it.
+## Turns the upper body back to the front while the legs walk somewhere else, in radians.
+var twist := 0.0:
+	set(value):
+		twist = value
+		active = active or value != 0.0
+## How much the arms hold up the fists instead of swinging, from 0 to 1.
+var fists := 0.0
+
 ## Makes the head tiny, for looking through these eyes.
 var hide_head := false:
 	set(value):
 		hide_head = value
 		active = true
 
+## A hit throws the upper body around for a moment. x bends it back, y twists it.
 var _flinch := Vector2.ZERO
+var _fist_pose := {}
 var _holds := {}
 var _reaches := {}             ## limb: [where, seconds so far, seconds in all].
 
@@ -45,12 +54,19 @@ func reach_once(limb: String, where: Vector3, seconds := 0.7) -> void:
 
 
 func is_busy() -> bool:
-	return not _reaches.is_empty() or hide_head or bend != 0.0 or _flinch != Vector2.ZERO or not _holds.is_empty()
+	return not _reaches.is_empty() or hide_head or bend != 0.0 or twist != 0.0 or fists > 0.0 or _flinch != Vector2.ZERO or not _holds.is_empty()
 
 
 func flinch(back: float, twist: float) -> void:
 	_flinch = Vector2(back, twist)
 	active = true
+
+
+## "pose" says how each bone of the arms is turned.
+func raise_fists(pose: Dictionary, wanted: float, delta: float) -> void:
+	_fist_pose = pose
+	fists = move_toward(fists, wanted, 6.0 * delta)
+	active = active or fists > 0.0
 
 
 func let_go(limb := "") -> void:
@@ -66,6 +82,14 @@ func _process_modification_with_delta(delta: float) -> void:
 		_turn(skeleton, "Bip01 Spine", bend * 0.6)
 		_turn(skeleton, "Bip01 Spine2", bend * 0.4)
 		_turn(skeleton, "Bip01 Neck", -bend * 0.8)
+	if twist != 0.0:
+		_turn(skeleton, "Bip01 Spine", 0.0, -twist * 0.5)
+		_turn(skeleton, "Bip01 Spine1", 0.0, -twist * 0.3)
+		_turn(skeleton, "Bip01 Spine2", 0.0, -twist * 0.2)
+	if fists > 0.0:
+		for bone: String in _fist_pose:
+			var id := skeleton.find_bone(bone)
+			skeleton.set_bone_pose_rotation(id, skeleton.get_bone_pose_rotation(id).slerp(_fist_pose[bone], smoothstep(0.0, 1.0, fists)))
 	if _flinch != Vector2.ZERO:
 		_turn(skeleton, "Bip01 Spine1", -_flinch.x * 0.5, _flinch.y * 0.5)
 		_turn(skeleton, "Bip01 Spine2", -_flinch.x * 0.3, _flinch.y * 0.3)

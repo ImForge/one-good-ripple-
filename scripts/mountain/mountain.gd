@@ -26,6 +26,7 @@ var pines := Pines.new()
 var bridge := MountainBridge.new()
 var train := MountainTrain.new()
 var places := MountainPlaces.new()
+var life := MountainLife.new()
 var cars: Array[MountainCar] = []
 
 var _lost_for := 0.0
@@ -65,6 +66,9 @@ func _ready() -> void:
 	var air := GorgeAir.new()
 	add_child(air)
 	air.build(self)
+	life.name = "Life"
+	add_child(life)
+	life.build(map, _player)
 	_park_cars()
 	_add_way_home()
 	_dust = RaySmoke.make_cloud(Vector3(38, 20, 17), 0.0, Color(0.90, 0.92, 0.95))

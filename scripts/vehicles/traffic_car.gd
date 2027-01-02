@@ -65,9 +65,12 @@ static func read_path(points: PackedVector3Array, distance: float) -> Vector3:
 ## Builds every kind of car in every color while the game loads. Doing that when a car
 ## first drives up would stop the picture for a moment.
 static func prepare() -> void:
-	for paint: Color in CityBuilder.CAR_COLORS:
-		for kind: String in CarShape.TYPES:
+	for kind: String in CarShape.TYPES:
+		CarParts.get_inside(kind, true) # For when you take or hit one.
+		for paint: Color in CityBuilder.get_car_colors(kind):
 			_get_body(kind, paint, false)
+	CarParts.forget_outsides()
+	for paint: Color in CityBuilder.CAR_COLORS:
 		for kind: String in Bike.TYPES:
 			BikeParts.make(kind, paint).frame.free()
 	_get_body("sedan", CityBuilder.TAXI_YELLOW, true)
@@ -101,7 +104,7 @@ func _ready() -> void:
 		type = "motorcycle" if luck < 0.10 else "bicycle"
 		if type == "bicycle":
 			limit = randf_range(5.2, 6.8)
-	paint = CityBuilder.TAXI_YELLOW if is_taxi else CityBuilder.CAR_COLORS.pick_random()
+	paint = CityBuilder.TAXI_YELLOW if is_taxi else (CityBuilder.CAR_COLORS if is_bike() else CityBuilder.get_car_colors(type)).pick_random()
 	if is_bike():
 		_build_bike()
 	else:
@@ -394,13 +397,15 @@ func _build() -> void:
 	_brake_lights = CarParts.make_brake_lights(type)
 	look.add_child(_brake_lights)
 	for z: float in [_axle, -_axle]:
-		for x: float in [0.80, -0.80]:
+		var track: float = CarShape.read_type(type, "track")
+		for x: float in [track, -track]:
 			var holder := Node3D.new()
 			holder.position = Vector3(x, _wheel_size, z)
+			holder.set_meta("wheel", true) # damage.gd leaves these round.
 			var spin := Node3D.new()
-			var wheel_key := "wheel %s %s" % [signf(x), _wheel_size]
+			var wheel_key := "wheel %s %s" % [signf(x), type]
 			if not _bodies.has(wheel_key):
-				_bodies[wheel_key] = CarParts.make_wheel(-signf(x), _wheel_size)
+				_bodies[wheel_key] = CarParts.make_wheel(-signf(x), _wheel_size, type)
 			spin.add_child((_bodies[wheel_key] as Node3D).duplicate())
 			holder.add_child(spin)
 			add_child(holder)

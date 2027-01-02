@@ -40,7 +40,10 @@ someone has looked at it. Something that only looks right is "partly done".
 **Vehicles**
 - Every parked car, motorcycle and bicycle can be used, and so can the helicopter.
 - Cars in traffic too: stop one and ask. Some drivers say no.
-- Doors that open, getting in and out, an inside with moving dials and working mirrors.
+- Nine types of car, from a hatchback to a hypercar with 172 mph. Each has its own inside,
+  paint, wheels and way of driving.
+- Doors that open, getting in and out, dashboard screens with a real map, working mirrors.
+- Trunks that open, with things in them. Some of it you may take.
 - Fuel that runs out, gas cans, and six gas stations with pumps and a mini mart.
 - Turn signals, radio, horn, lights.
 
@@ -54,8 +57,11 @@ someone has looked at it. Something that only looks right is "partly done".
 - Ten of them are things to join: bet on a cup game, solve five chess puzzles, have your
   portrait painted, play frisbee, haggle at a stoop sale, pick up litter, tip a guitarist,
   blow giant bubbles, take a photo for tourists, draw with chalk. Rain ends them.
-- Eight kinds of shops with cashiers. You can buy, sell, get caught stealing, and make
-  up for it.
+- Nine kinds of shops with cashiers, and mini marts at the gas stations. You can buy, sell,
+  get caught stealing, and make up for it. Signs over the sidewalk, yellow doors that open by
+  themselves and a list in your pockets help you find them.
+- Cigarettes you light, smoke and share, moon powder that makes you jump high, and scratch
+  cards. You see what you eat and drink in your hand.
 
 **Ripple Pass**
 - A snowy mountain road with 9,000 pines, three detailed mountain cars, a bridge that breaks
@@ -85,7 +91,8 @@ someone has looked at it. Something that only looks right is "partly done".
   the rain, the mirrors and the streets at night still has to be tried.
 - **Quiet corners:** the paths inside the park are far from any road, so few cars are
   seen there.
-- **Winter clothes** are only scarves. Some neighbors still walk through the snow in shorts.
+- **Clothes** are for the player, who is a man, so they come from the men. Women's clothes need a woman to play.
+- **Winter clothes** for the neighbors are only scarves. Some neighbors still walk through the snow in shorts.
 - **Seasons on a phone:** checked in the phone renderer on a computer, not on a real phone.
 - **The new graphics on a real phone:** smoke costs the most. If it is too slow, lower `steps` in
   `scripts/mountain/ray_smoke.gd` or the number of clouds in `scripts/craft/city_smoke.gd`.

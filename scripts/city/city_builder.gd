@@ -11,6 +11,10 @@ const CITY_FILE := "res://city/city.json"
 
 ## The sidewalk is this much higher than the road, in meters.
 const CURB_HEIGHT := 0.12
+## The solid boxes of a bench, [size, middle]: a seat you can jump onto, and its back.
+const BENCH: Array[Array] = [
+	[Vector3(1.8, 0.47, 0.48), Vector3(0, 0.235, 0.04)], [Vector3(1.8, 0.46, 0.10), Vector3(0, 0.70, -0.23)],
+]
 const FLOOR_HEIGHT := 3.5
 const WINDOW_SPACING := 2.4
 ## Walls go a little above the roof, like on real New York buildings.
@@ -35,7 +39,20 @@ const CAR_COLORS: Array[Color] = [
 	Color(0.80, 0.80, 0.79), Color(0.08, 0.08, 0.09), Color(0.33, 0.34, 0.36), Color(0.62, 0.63, 0.65),
 	Color(0.12, 0.17, 0.30), Color(0.42, 0.06, 0.06), Color(0.16, 0.22, 0.18), Color(0.55, 0.50, 0.42),
 ]
-const CAR_TYPES: Array[String] = ["sedan", "suv", "hatchback", "sedan", "suv", "van"]
+## Fast cars get louder colors.
+const FAST_COLORS: Array[Color] = [
+	Color(0.93, 0.30, 0.02), Color(0.02, 0.15, 0.62), Color(0.60, 0.015, 0.02), Color(0.95, 0.66, 0.02),
+	Color(0.03, 0.16, 0.10), Color(0.86, 0.87, 0.88), Color(0.025, 0.025, 0.03), Color(0.26, 0.04, 0.42),
+]
+## A kind that is here more often is also more common on the streets.
+const CAR_TYPES: Array[String] = [
+	"sedan", "suv", "hatchback", "sedan", "suv", "van", "pickup", "sedan", "muscle", "hatchback", "suv", "gt",
+	"sedan", "hatchback", "pickup", "suv", "sedan", "supercar", "hatchback", "muscle", "sedan", "van", "suv", "hypercar",
+]
+## Where you start, in scenes/city.tscn.
+const START := Vector3(-3.3, 0.0, -17.2)
+## The parked cars closest to it, so you don't have to search for the good ones.
+const FIRST_CARS: Array[String] = ["supercar", "hypercar", "gt", "muscle", "pickup"]
 const CLOSE_TREES := 100.0
 const CLOSE_CARS := 48.0 ## Farther away than this, parked cars are drawn simpler.
 const TAXI_YELLOW := Color(1.0, 0.80, 0.10)
@@ -53,7 +70,7 @@ var courts: Array[Court] = []
 ## How many ordinary buildings get a real shop you can enter, and what they sell.
 const SHOP_COUNT := 64
 const SHOPS_IN_THE_MIDDLE := 20 ## These are close to where the game starts.
-const SHOP_KINDS: Array[String] = ["deli", "coffee", "thrift", "books", "pizza", "clothes", "flowers", "hardware"]
+const SHOP_KINDS: Array[String] = ["deli", "coffee", "smokes", "thrift", "books", "pizza", "clothes", "flowers", "hardware"]
 const SHOP_APART := 34.0
 const SHOP_APART_OUTSIDE := 70.0
 
@@ -341,6 +358,11 @@ func _open_more_houses() -> void:
 	for key: String in _shop_spots:
 		taken.append(int(key.get_slice(" ", 0)))
 	OpenHouses.open(city, taken)
+
+
+## Where the real shops are, as facade_details.gd uses it too.
+func get_shop_spots() -> Dictionary:
+	return _shop_spots
 
 
 func _add_enterable(building: Dictionary) -> void:
@@ -636,7 +658,7 @@ func _build_street_things() -> void:
 	_scatter("ParkLamps", StreetProps.park_lamp(), _find_lamp_spots(), CURB_HEIGHT, Vector3(0.2, 3.0, 0.2), 160.0, "park_lamp")
 	_scatter("Hydrants", StreetProps.hydrant(), city.hydrants, CURB_HEIGHT, Vector3(0.3, 0.9, 0.3), 70.0, "hydrant")
 	_scatter("Bins", StreetProps.bin(), city.bins, CURB_HEIGHT, Vector3(0.6, 0.9, 0.6), 80.0, "bin")
-	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0, "bench")
+	_scatter("Benches", StreetProps.bench(), city.benches, CURB_HEIGHT, Vector3(1.8, 0.9, 0.5), 90.0, "bench", BENCH)
 
 	_scatter("BikeRacks", BikeStands.make_rack(), city.bike_racks, CURB_HEIGHT, Vector3.ZERO, 80.0)
 	_build_cars()
@@ -645,6 +667,11 @@ func _build_street_things() -> void:
 
 
 ## Every parked car can be borrowed, so ParkedCars remembers which is which.
+## The colors that a kind of car comes in.
+static func get_car_colors(type: String) -> Array[Color]:
+	return FAST_COLORS if CarShape.read_type(type, "paints") == "fast" else CAR_COLORS
+
+
 func _build_cars() -> void:
 	var parked := ParkedCars.new()
 	parked.name = "ParkedCars"
@@ -654,14 +681,18 @@ func _build_cars() -> void:
 		spot.place = Transform3D(Basis(Vector3.UP, city.cars[i + 2]), Vector3(city.cars[i], 0.0, city.cars[i + 1]))
 		var pick := int(city.cars[i + 3])
 		spot.is_taxi = pick % 7 == 0
-		spot.paint = TAXI_YELLOW if spot.is_taxi else CAR_COLORS[pick % CAR_COLORS.size()]
 		spot.type = "sedan" if spot.is_taxi else CAR_TYPES[pick / 8 % CAR_TYPES.size()]
+		spot.paint = TAXI_YELLOW if spot.is_taxi else get_car_colors(spot.type)[pick % CAR_COLORS.size()]
 		parked.spots.append(spot)
+	_park_first_cars(parked.spots)
+	for spot in parked.spots:
 		var key := [floori(spot.place.origin.x / SMALL_CHUNK), floori(spot.place.origin.z / SMALL_CHUNK), spot.type, spot.is_taxi]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(spot)
 	var meshes := {}
+	# The cars have a lot of detail, so phones draw the simple ones sooner.
+	var close := CLOSE_CARS * (0.55 if Handheld.is_on() else 1.0)
 	for key: Array in groups:
 		var places: Array[Transform3D] = []
 		var colors := PackedColorArray()
@@ -673,18 +704,29 @@ func _build_cars() -> void:
 			if not meshes.has(kind):
 				meshes[kind] = StreetProps.car(key[2], key[3], is_close)
 			var many := _add_many("Cars_%d_%d_%s_%s_%s" % [key[0], key[1], key[2], key[3], is_close], meshes[kind], places, colors)
-			many.visibility_range_begin = 0.0 if is_close else CLOSE_CARS
-			many.visibility_range_end = CLOSE_CARS if is_close else 240.0
+			many.visibility_range_begin = 0.0 if is_close else close
+			many.visibility_range_end = close if is_close else 240.0
 			for i in groups[key].size():
 				groups[key][i].drawn_by.append(many.multimesh)
 				groups[key][i].number = i
 	parked.make_solid()
+	parked.add_child(TrunkHandle.new()) # One for all of them.
 	add_child(parked)
 
 
+func _park_first_cars(spots: Array[ParkedCars.Spot]) -> void:
+	var near := spots.filter(func(spot: ParkedCars.Spot) -> bool: return not spot.is_taxi)
+	near.sort_custom(func(a: ParkedCars.Spot, b: ParkedCars.Spot) -> bool:
+		return a.place.origin.distance_squared_to(START) < b.place.origin.distance_squared_to(START))
+	for i in mini(FIRST_CARS.size(), near.size()):
+		near[i].type = FIRST_CARS[i]
+		near[i].paint = CarShape.TYPES[FIRST_CARS[i]].get("show_paint", CAR_COLORS[5])
+
+
 ## Places one mesh at every [x, z, direction] in a list, with a solid box around it.
-## "breaks" is its name in breakables.gd, if it can break.
-func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float, breaks := "") -> void:
+## "breaks" is its name in breakables.gd, if it can break. "boxes" is for things that one
+## box does not fit: [size, middle] of each.
+func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: Vector3, visible_to: float, breaks := "", boxes: Array[Array] = []) -> void:
 	var groups := {}
 	var standing := {}         ## The same squares: [where each one stands, its number].
 	var shapes: Array[Transform3D] = []
@@ -692,14 +734,19 @@ func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: 
 		var place := Transform3D(Basis(Vector3.UP, spots[i + 2]), Vector3(spots[i], height, spots[i + 1]))
 		_put_in_group(groups, place, Color.WHITE)
 		standing.get_or_add(Vector2i(floori(place.origin.x / SMALL_CHUNK), floori(place.origin.z / SMALL_CHUNK)), []).append([place, shapes.size()])
-		shapes.append(place.translated_local(Vector3.UP * size.y / 2.0))
+		shapes.append(place)
 	var drawn := {}
 	for key: Vector2i in groups:
 		drawn[key] = _add_many("%s_%d_%d" % [node_name, key.x, key.y], mesh, groups[key][0])
 		drawn[key].visibility_range_end = visible_to
 	if size == Vector3.ZERO:
 		return
-	var body := _add_boxes(node_name + "Body", size, shapes)
+	var bodies: Array[StaticBody3D] = []
+	for box: Array in boxes if not boxes.is_empty() else [[size, Vector3.UP * size.y / 2.0]]:
+		var places: Array[Transform3D] = []
+		for place in shapes:
+			places.append(place.translated_local(box[1]))
+		bodies.append(_add_boxes("%sBody%s" % [node_name, "" if bodies.is_empty() else str(bodies.size() + 1)], box[0], places))
 	if breaks == "" or breakables == null:
 		return
 	for key: Vector2i in standing:
@@ -709,7 +756,8 @@ func _scatter(node_name: String, mesh: Mesh, spots: Array, height: float, size: 
 			var number: int = standing[key][i][1]
 			breakables.add(breaks, mesh, standing[key][i][0], size, func(is_broken: bool) -> void:
 				many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), shown.origin) if is_broken else shown)
-				body.shape_owner_set_disabled.call_deferred(number, is_broken))
+				for body in bodies:
+					body.shape_owner_set_disabled.call_deferred(number, is_broken))
 
 
 func _put_in_group(groups: Dictionary, place: Transform3D, color: Color, size := SMALL_CHUNK) -> void:

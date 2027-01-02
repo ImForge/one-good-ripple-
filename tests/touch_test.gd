@@ -39,6 +39,7 @@ func _ready() -> void:
 	await _test_buttons()
 	await _test_answers()
 	await _test_pockets()
+	await _test_smoking()
 	await _test_phone()
 	await _test_seat()
 	await _test_driving()
@@ -135,6 +136,27 @@ func _test_pockets() -> void:
 	await _tap("Close")
 	await _wait(0.1)
 	_check("Close closes it", not _hud.panel.visible, "")
+
+
+func _test_smoking() -> void:
+	_player.wallet.items.merge({"cigarette": 2, "lighter": 1}, true)
+	_player.pockets.use_item("cigarette")
+	await _wait(0.5)
+	await _tap("Light it")
+	await _wait(2.0)
+	await _picture("smoking")
+	_check("a tap lights a cigarette", _player.pockets.smoking.state == Smoking.State.LIT, _names())
+	await _tap("Put it out")
+	await _wait(0.3)
+	_check("and another puts it out", _player.pockets.smoking.state == Smoking.State.NONE, _names())
+	_player.pockets.open()
+	_player.pockets.show_shops()
+	await _wait(0.3)
+	await _picture("shops")
+	var area := _hud.panel._list.get_global_rect()
+	await _tap_at(area.position + Vector2(40.0, area.size.y * 0.5 / 8.0))
+	_check("a tap shows the way to a shop", not _hud.panel.visible and not _hud._guide.is_empty(), _hud._guide)
+	_hud._guide = {}
 
 
 func _test_phone() -> void:

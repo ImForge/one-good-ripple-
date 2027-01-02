@@ -104,6 +104,10 @@ func _physics_process(delta: float) -> void:
 	for act: Act in acts.duplicate():
 		var far := act.get_player_distance() > GONE and not act.must_stay
 		if far or (act.is_over() and not _is_visible(act)):
+			if far and act.get_player_distance() > GONE and not act.is_over():
+				# You left before it was over. It may soon happen again somewhere else, or
+				# a fast car would use up every scene there is and leave the city empty.
+				_free_at[act.get_meta("act")] = _clock + 20.0
 			finish(act)
 	if _clock > _next_visit and _player.vehicle == null and not _player.is_indoors:
 		_invite_helicopter()

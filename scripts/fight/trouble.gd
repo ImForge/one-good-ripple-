@@ -49,6 +49,8 @@ func take_hit(damage: float, push: Vector3, from: Node3D) -> void:
 	var facing := _model.global_basis
 	_model.hands.flinch(clampf(push.dot(facing.z) * 0.22, -0.7, 0.9), clampf(push.dot(facing.x) * 0.25, -0.8, 0.8))
 	Sounds.play("punch", _person, _person.global_position + Vector3.UP * 1.3, -3.0 + damage * 0.15, 30.0)
+	_model.garments.take_hit(damage)
+	Blood.spray(_person, push, damage)
 	if _person.state == Person.State.TRAINING:
 		_say(HURT)
 		return
@@ -62,7 +64,9 @@ func take_hit(damage: float, push: Vector3, from: Node3D) -> void:
 		return
 	mode = Mode.STAGGER
 	_left = 0.55
-	_model.show_move("guard" if nerve > 0.62 else "annoyed")
+	# Low blows fold you up, and high ones throw your head back.
+	_drop_fists()
+	_model.do("hurt_low" if randf() < 0.35 else "hurt_high", 1.0, 0.05)
 	if randf() < 0.65:
 		_say(HURT)
 
@@ -76,7 +80,9 @@ func fall(push: Vector3) -> void:
 		# People fall away from the hit, so they face it.
 		_person._facing = atan2(_velocity.x, _velocity.z)
 		_model.rotation.y = _person._facing
+	_drop_fists()
 	_model.do("fall_back", 1.15, 0.08)
+	_model.garments.fall_down()
 	_left = randf_range(2.6, 4.2) + (2.5 if health <= 0.0 else 0.0)
 
 
@@ -92,8 +98,16 @@ func start_fight(other: Node3D) -> void:
 func be_held() -> void:
 	_begin()
 	mode = Mode.HELD
+	_drop_fists()
 	_model.show_move("carried")
 	_left = 0.8
+
+
+func be_flung(velocity: Vector3, from: Node3D) -> void:
+	culprit = from
+	_since_hit = 0.0
+	_begin()
+	let_go(velocity)
 
 
 func let_go(velocity: Vector3) -> void:
@@ -178,7 +192,14 @@ func _decide() -> void:
 		_person.run_away(culprit.global_position, 11.0)
 
 
+## The next movement has its own arms.
+func _drop_fists() -> void:
+	_model.hands.fists = 0.0
+	_model.hands.twist = 0.0
+
+
 func _calm_down() -> void:
+	_drop_fists()
 	_person.state = Person.State.STANDING
 	if _was_standing and _since_hit > 8.0:
 		_person.start_standing(_person.position, _person._home_facing, _person._moves)
@@ -197,7 +218,7 @@ func _fight(delta: float) -> void:
 	if _lands_in <= 0.0:
 		_lands_in = INF
 		if offset.length() < REACH + 0.25:
-			var power: float = {"punch_left": 7.0, "punch_right": 10.0, "kick": 13.0}[_punch]
+			var power: float = {"punch_left": 7.0, "punch_right": 10.0, "hook_left": 9.0, "kick": 13.0}[_punch]
 			var push := offset.normalized() * power * 0.22
 			if culprit is Player:
 				(culprit as Player).fighter.take_hit(power, push, _person)
@@ -212,17 +233,20 @@ func _fight(delta: float) -> void:
 		var moved := spot.distance_to(_person.position) / delta
 		_person.position = spot
 		if moved > 0.4 and speed > 2.0:
+			_drop_fists()
 			_model.animate(speed, true, delta)
 		else:
-			_model.show_move("guard")
+			_model.animate_guard(Vector2(0.0, -moved), delta)
 	else:
-		_model.show_move("guard")
-		if offset.length() < 0.7:
+		var is_too_close := offset.length() < 0.7
+		_model.animate_guard(Vector2(0.0, 1.2 if is_too_close else 0.0), delta)
+		if is_too_close:
 			_person.position = _person._on_walkway(_person.position - offset.normalized() * 1.2 * delta)
 		_next_punch -= delta
 		if _next_punch <= 0.0:
 			_next_punch = randf_range(0.7, 1.7)
-			_punch = ["punch_left", "punch_right", "punch_right", "kick"].pick_random()
+			_punch = ["punch_left", "punch_right", "hook_left", "punch_right", "kick"].pick_random()
+			_drop_fists()
 			_model.do(_punch, 1.1, 0.12)
 			_lands_in = _model.get_hit_time(_punch) / 1.1
 			Sounds.play("whoosh", _person, _person.global_position + Vector3.UP * 1.3, -12.0, 15.0)

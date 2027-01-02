@@ -12,6 +12,9 @@ const CLOSE_AT := 48.0         ## ...and farther than this, it is thrown away.
 const FLOOR := 0.02
 const WALL := 0.12
 const DOOR := Vector2(1.15, 2.25)
+const DOOR_COLOR := Color(0.95, 0.68, 0.10) ## All over the city, a yellow door is one that opens.
+const OPENS_AT := 2.3          ## The door opens by itself when you come this close...
+const SHUTS_AT := 3.6          ## ...and shuts once you are this far away.
 
 var kind := "deli"
 var width := 5.0
@@ -28,6 +31,7 @@ var _wait := 0.0
 var _was_inside := false
 var _basket_from: Array[ShopShelf] = []
 var _door: Door
+var _is_at_door := false
 
 
 func setup(new_kind: String, size: Vector3) -> void:
@@ -86,10 +90,25 @@ func _physics_process(delta: float) -> void:
 		_inside.queue_free()
 		_inside = null
 		keeper = null
+	_mind_the_door()
 	var is_inside := _inside != null and contains(_player.global_position)
 	if is_inside != _was_inside:
 		_was_inside = is_inside
 		_on_door(is_inside)
+
+
+## Opens for anyone on foot. It only acts when you arrive or leave, so you can still shut
+## the door yourself with E.
+func _mind_the_door() -> void:
+	var middle := global_transform * Vector3(_get_door_x(), 0.0, 0.0)
+	var distance := _player.global_position.distance_to(middle)
+	if not _is_at_door and distance < OPENS_AT and _player.vehicle == null:
+		_is_at_door = true
+		_door.set_open(true)
+	elif _is_at_door and distance > SHUTS_AT:
+		_is_at_door = false
+		if _door.is_open:
+			_door.set_open(false)
 
 
 ## The bell over the door, a hello, and a word about things nobody paid for.
@@ -158,7 +177,7 @@ func _build_shell() -> void:
 	var half := width / 2.0
 	var door_x := _get_door_x()
 	kit.collide = true
-	var floors := {"deli": "tile", "gas": "tile", "pizza": "tile", "flowers": "stone", "hardware": "rubber"}
+	var floors := {"deli": "tile", "gas": "tile", "pizza": "tile", "flowers": "stone", "hardware": "rubber", "smokes": "tile"}
 	kit.quad(floors.get(kind, "wood"), Vector3(0, FLOOR, -depth / 2.0), Vector3.RIGHT * half, Vector3.FORWARD * depth / 2.0)
 	var paint := Color(0.90, 0.88, 0.83).lerp(trim, 0.10)
 	kit.quad("plaster", Vector3(0, height / 2.0, -depth), Vector3.RIGHT * half, Vector3.UP * height / 2.0, paint)
@@ -233,8 +252,9 @@ func _build_shell() -> void:
 	open_sign.visibility_range_end = 40.0
 	add_child(open_sign)
 
+	_add_side_sign(trim)
 	_door = Door.new()
-	_door.setup("shop door", Vector3(DOOR.x, DOOR.y, 0.05), trim.lightened(0.05), true, true)
+	_door.setup("door: %s" % info.name, Vector3(DOOR.x, DOOR.y, 0.05), DOOR_COLOR, true, true)
 	_door.position = Vector3(door_x - DOOR.x / 2.0, FLOOR, 0.0)
 	add_child(_door)
 	for i in rows:
@@ -250,6 +270,35 @@ func _build_shell() -> void:
 		lamp.distance_fade_begin = 26.0
 		lamp.distance_fade_length = 8.0
 		add_child(lamp)
+
+
+## A sign that sticks out over the sidewalk, so you find the shop from down the street.
+func _add_side_sign(trim: Color) -> void:
+	var color := Color.from_hsv(trim.h, 0.15 if trim.s < 0.2 else 0.85, 0.20 if trim.s < 0.2 else 0.62)
+	var middle := Vector3(width / 2.0 - 0.30, 2.92, 0.86)
+	var size := Vector3(0.12, 0.66, 1.16)
+	var kit := MeshKit.new()
+	kit.box("painted_metal", middle, size, color)
+	for y: float in [-1.0, 1.0]: # A bright line along the top and the bottom.
+		kit.box("lamp_glow", middle + Vector3.UP * y * (size.y / 2.0 + 0.012), Vector3(0.07, 0.024, size.z))
+	kit.bar("painted_metal", middle + Vector3(0, 0.42, -0.80), middle + Vector3(0, 0.42, 0.45), 0.016, 0.016, 7, Color(0.08, 0.08, 0.08))
+	for z: float in [-0.35, 0.35]:
+		kit.bar("painted_metal", middle + Vector3(0, 0.33, z), middle + Vector3(0, 0.42, z), 0.008, 0.008, 5, Color(0.08, 0.08, 0.08))
+	var node := kit.make_node("SideSign")
+	add_child(node)
+	for side: float in [-1.0, 1.0]:
+		var words := Label3D.new()
+		words.text = Goods.SIGNS[kind]
+		words.font_size = 120
+		words.outline_size = 0
+		words.pixel_size = minf(0.0026, 1.02 / (words.text.length() * 84.0))
+		words.modulate = Color(1.0, 0.96, 0.86)
+		words.shaded = false
+		words.double_sided = false
+		words.position = middle + Vector3(side * (size.x / 2.0 + 0.006), 0, 0)
+		words.rotation.y = side * PI / 2.0
+		words.visibility_range_end = 110.0
+		add_child(words)
 
 
 func _add_glass(middle: Vector3, size: Vector2) -> void:
@@ -297,7 +346,7 @@ func _furnish() -> void:
 	var free := depth - 1.0
 	var count := maxi(1, floori(free / 1.75))
 	var long := free / count
-	var has_cooler := kind in ["deli", "gas", "pizza"]
+	var has_cooler := kind in ["deli", "gas", "pizza", "smokes"]
 	for i in count:
 		var z := -0.8 - long * (i + 0.5)
 		var place := Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(half, FLOOR, z))
@@ -346,13 +395,17 @@ func _furnish() -> void:
 
 ## Every product gets its own piece of shelf, at eye level first.
 func _stock_shelves(places: Array[Array], sells: Array) -> void:
-	var cold := ["water", "soda", "juice"]
+	var cold := ["water", "soda", "juice", "energy_drink"]
 	var slots: Array[Array] = []
-	for level: int in [1, 0, 2]: # Of every three levels, the middle one first.
-		for i in range(level, places.size(), 3):
-			var parts := 2 if places[i][1] > 1.1 else 1
-			for part in parts:
-				slots.append([places[i], part, parts])
+	for most: int in [2, 3, 4]: # A small shop with a long list puts more things on each shelf.
+		slots.clear()
+		for level: int in [1, 0, 2]: # Of every three levels, the middle one first.
+			for i in range(level, places.size(), 3):
+				var parts: int = most if places[i][1] > 1.1 else most - 1
+				for part in parts:
+					slots.append([places[i], part, parts])
+		if slots.size() >= sells.size():
+			break
 	var waiting := sells.duplicate()
 	for want_cold: bool in [true, false]:
 		for slot in slots.duplicate():
@@ -440,6 +493,8 @@ func _decorate(kit: MeshKit, wood: Color) -> void:
 	kit.collide = false
 	var sells: Array = info.sells
 	for i in 6:
+		if kind == "clothes" and i not in [0, 3]: # The figures stand there.
+			continue
 		var item: String = sells[i % sells.size()]
 		ShopFittings.draw_item(kit, item, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)), Vector3(half - 1.92 + i * 0.33, FLOOR + 0.50, -0.42 + rng.randf_range(-0.1, 0.1))))
 	kit.collide = true
@@ -458,6 +513,12 @@ func _decorate(kit: MeshKit, wood: Color) -> void:
 				ShopFittings.draw_item(kit, ["rose", "tulips", "bouquet"][(i + k) % 3], Transform3D(Basis.IDENTITY, bucket + Vector3(cos(k * 1.57) * 0.06, 0.14, sin(k * 1.57) * 0.06)))
 			kit.collide = true
 	elif kind == "clothes":
+		for i in 2:
+			var figure := ShopFigure.new()
+			figure.room = self
+			figure.item = sells[(absi(hash(name)) + i * 5) % Outfits.ALL.size()]
+			figure.position = Vector3(half - (1.40 - i * 0.85), FLOOR + 0.50, -0.42)
+			_inside.add_child(figure)
 		var rail := Vector3(0.2, FLOOR, -2.6)
 		for x: float in [-0.6, 0.6]:
 			kit.bar("car_chrome", rail + Vector3(x, 0, 0), rail + Vector3(x, 1.5, 0), 0.015, 0.015, 8)

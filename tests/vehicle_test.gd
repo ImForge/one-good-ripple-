@@ -26,6 +26,8 @@ func _ready() -> void:
 	var only := OS.get_cmdline_user_args()
 	if only.is_empty() or "borrow" in only:
 		await _test_borrow()
+	if only.is_empty() or "trunk" in only:
+		await _test_trunk()
 	if only.is_empty() or "drive" in only:
 		await _test_drive()
 	if only.is_empty() or "ride" in only:
@@ -57,6 +59,54 @@ func _test_borrow() -> void:
 			stuck.append(_player.global_position)
 	_check("cars stand still and let you out", stuck.is_empty(), stuck)
 	_check("a borrowed car is no longer parked", parked.spots.size() == before - 12, parked.spots.size())
+
+
+## Opens the trunk of parked cars of every kind, and takes what is in there.
+func _test_trunk() -> void:
+	var parked: ParkedCars = _city.get_node("Neighborhood/ParkedCars")
+	var handle: TrunkHandle = parked.find_children("*", "TrunkHandle", false, false)[0]
+	var missing: Array[String] = []
+	var closed: Array[String] = []
+	var found := 0
+	var taken := 0
+	for type: String in CarShape.get_type_names():
+		var spot: ParkedCars.Spot
+		for other in parked.spots:
+			if other.type == type:
+				spot = other
+				break
+		if spot == null:
+			missing.append(type)
+			continue
+		_player.global_position = spot.place * (TrunkHandle.get_place(type) * Vector3(1.12, 0.0, 1.0))
+		_player.reset_physics_interpolation()
+		await _wait(0.5)
+		if handle._spot != spot or not handle.can_use(_player):
+			closed.append(type + " (not offered)")
+			continue
+		var before := get_tree().get_nodes_in_group(Vehicle.GROUP)
+		handle.use(_player)
+		await _wait(0.9)
+		var car: Car
+		for other in get_tree().get_nodes_in_group(Vehicle.GROUP):
+			if other is Car and other not in before:
+				car = other
+		if car == null or not car.is_trunk_open() or absf(car._trunk.rotation.z) < 0.5:
+			closed.append(type)
+			continue
+		found += car.trunk.items.size()
+		if not car.trunk.items.is_empty():
+			var item: String = car.trunk.items[0].item
+			var owned: int = int(_player.wallet.items.get(item, 0))
+			car.trunk.take(0, _player)
+			taken += int(_player.wallet.items.get(item, 0)) - owned
+		car.open_trunk(false)
+		await _wait(0.9)
+		if absf(car._trunk.rotation.z) > 0.01 or car.trunk.visible:
+			closed.append(type + " (stays open)")
+	_check("every kind of car is parked somewhere", missing.is_empty(), missing)
+	_check("every trunk opens and closes", closed.is_empty(), closed)
+	_check("there is something useful in some of them", found >= 4 and taken >= 4, [found, taken])
 
 
 func _test_drive() -> void:
@@ -181,6 +231,10 @@ func _test_bike(type: String, slowest: float, fastest: float) -> void:
 	var turned := heading.signed_angle_to(bike.global_basis.z, Vector3.UP)
 	_check("A turns left", turned > 0.15, turned)
 	_check("it leans into the corner", lean < -0.08, lean)
+	# Back along the street, or the houses are in the way.
+	_release_all()
+	Input.action_press("move_right")
+	await _wait(0.8)
 	_release_all()
 	Input.action_press("jump")
 	await _wait(3.5)
@@ -240,7 +294,7 @@ func _find_long_road() -> Transform3D:
 	for i in range(0, ground.size(), 6):
 		road.append(PackedVector2Array([Vector2(ground[i], ground[i + 1]), Vector2(ground[i + 2], ground[i + 3]), Vector2(ground[i + 4], ground[i + 5])]))
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.8, 0.8, 55.0)
+	box.size = Vector3(2.8, 0.8, 75.0)
 	var best := Transform3D.IDENTITY
 	var best_room := 0
 	for spot in parked.spots:
@@ -250,7 +304,7 @@ func _find_long_road() -> Transform3D:
 				var query := PhysicsShapeQueryParameters3D.new()
 				query.shape = box
 				query.collision_mask = 3
-				query.transform = place.translated_local(Vector3(0, 0.6, 24.0))
+				query.transform = place.translated_local(Vector3(0, 0.6, 34.0))
 				if not space.intersect_shape(query, 1).is_empty():
 					continue
 				# Turning left needs flat road on the left (+X), all along the way.

@@ -21,6 +21,7 @@ func _ready() -> void:
 	_city.get_node("Traffic").amounts = [0, 0, 0] as Array[int]
 	await _wait(1.5)
 	await _test_punch()
+	await _test_moves()
 	await _test_knockout()
 	await _test_brave()
 	await _test_witnesses()
@@ -45,6 +46,35 @@ func _test_punch() -> void:
 	var far := person.position.distance_to(_player.global_position)
 	_check("far away", far > 6.0, far)
 	_clear()
+
+
+## Four different punches, two different kicks, and feet that stay where they stand.
+func _test_moves() -> void:
+	var model := _player.get_model()
+	var seen := {}
+	for i in 4:
+		_player.fighter.punch()
+		seen[model._doing] = true
+		var skeleton := model._skeleton
+		var foot := skeleton.find_bone("Bip01 R Toe0")
+		await _wait(0.12)
+		var before := skeleton.global_transform * skeleton.get_bone_global_pose(foot).origin
+		await _wait(0.15)
+		var slid := before.distance_to(skeleton.global_transform * skeleton.get_bone_global_pose(foot).origin)
+		_check("the back foot stands still in %s" % _player.fighter._strike, slid < 0.09, slid)
+		while _player.fighter.is_striking():
+			await _wait(0.02)
+	_check("a combo has four different punches", seen.size() == 4, seen.keys())
+	seen.clear()
+	for i in 2:
+		_player.fighter.kick()
+		seen[model._doing] = true
+		while _player.fighter.is_striking():
+			await _wait(0.02)
+	_check("and there are two kicks", seen.size() == 2, seen.keys())
+	_player.fighter.take_hit(5.0, Vector3.RIGHT, _player)
+	_check("a hit throws you back", model.is_doing("hurt_high") or model.is_doing("hurt_low"), model._doing)
+	await _wait(1.0)
 
 
 func _test_knockout() -> void:

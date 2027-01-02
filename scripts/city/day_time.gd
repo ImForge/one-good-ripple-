@@ -70,7 +70,7 @@ static func get_busyness(from: Node) -> float:
 	if day == null:
 		return 1.0
 	var hours_from_four := absf(wrapf(day.hour - 4.0, -12.0, 12.0))
-	return lerpf(0.22, 1.0, smoothstep(0.5, 5.0, hours_from_four))
+	return lerpf(0.4, 1.0, smoothstep(0.5, 5.0, hours_from_four))
 
 
 ## Like "7:05 PM".
@@ -143,6 +143,9 @@ func apply() -> void:
 	_environment.ambient_light_sky_contribution = lerpf(0.66, 0.4, night)
 	_environment.fog_light_color = (look.horizon as Color).lerp(look.top, 0.15)
 	RenderingServer.global_shader_parameter_set("night", night)
+	# Car paint and car windows mirror these (car_coat.gdshaderinc).
+	RenderingServer.global_shader_parameter_set("sky_top", look.top)
+	RenderingServer.global_shader_parameter_set("sky_horizon", look.horizon)
 	# Lights go on in the evening, and most people sleep after midnight.
 	var asleep := smoothstep(22.5, 25.5, hour if hour > 12.0 else hour + 24.0) * (1.0 - smoothstep(4.5, 6.5, hour) * float(hour < 12.0))
 	RenderingServer.global_shader_parameter_set("dark_rooms", lerpf(0.86, lerpf(0.42, 0.90, asleep), night))

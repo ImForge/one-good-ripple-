@@ -103,6 +103,8 @@ func setup(crowd: Crowd, walkways: Walkways, look: Dictionary) -> void:
 
 	_voice = look.voice
 	_look = look
+	if act == null:
+		Suitcase.maybe_give_to(self, look)
 	_speaker = AudioStreamPlayer3D.new()
 	_speaker.bus = &"Voices"
 	_speaker.unit_size = 5.0
@@ -126,6 +128,46 @@ func start_walking(where: Vector3) -> void:
 	_look_in = randi() % 6
 	reset_physics_interpolation()
 	_choose_destination()
+
+
+## Goes on with a way that somebody in the distance (far_crowd.gd) was already walking.
+func carry_on(where: Vector3, facing: float, speed: float, way: PackedVector3Array) -> void:
+	position = where
+	_ground = where.y
+	_facing = facing
+	_model.rotation.y = facing
+	_look_in = randi() % 6
+	velocity = Vector3.FORWARD.rotated(Vector3.UP, facing) * speed
+	reset_physics_interpolation()
+	if way.is_empty():
+		_choose_destination()
+		return
+	state = State.WALKING
+	_path = way
+	_next = 0
+	if speed > 0.0:
+		_model.animate(speed, true, 0.0)
+
+
+## The corners they still have to reach.
+func get_way() -> PackedVector3Array:
+	return _path.slice(_next) if state == State.WALKING else PackedVector3Array()
+
+
+func get_direction() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.UP, _facing)
+
+
+## Somebody who stands around moves on after this many seconds.
+func stay(seconds: float) -> void:
+	_leaves_in = seconds
+
+
+## Nothing about them would be lost if they were only a small figure in the distance.
+func is_ordinary() -> bool:
+	return act == null and panic <= 0.0 and trouble == null and _talk == null and not _goal.is_finite() \
+			and not is_speaking() and not is_instance_valid(_look_at) \
+			and state in [State.WALKING, State.RESTING, State.SITTING, State.STANDING]
 
 
 func start_sitting(bench: Transform3D) -> void:
@@ -257,7 +299,8 @@ func _physics_process(delta: float) -> void:
 			# They stumble a little in the direction they were pushed.
 			position += velocity * delta
 			velocity = velocity.move_toward(Vector3.ZERO, 4.0 * delta)
-			position = _on_walkway(position)
+			# Whoever stands on the road runs to the sidewalk. The car can still catch them.
+			position = position.move_toward(_on_walkway(position), 3.0 * delta)
 			if _time_left <= 0.0:
 				if _was_standing:
 					state = State.STANDING
@@ -272,7 +315,7 @@ func _choose_destination() -> void:
 		return
 	state = State.WALKING
 	_ground = position.y
-	var goal := _goal if _goal.is_finite() else _walkways.find_spot(position, 30.0, 140.0)
+	var goal := _goal if _goal.is_finite() else _walkways.find_spot(position, 25.0, 80.0)
 	_path = _walkways.find_path(position, goal) if goal.is_finite() else PackedVector3Array()
 	_next = 1
 	if _path.size() < 2:
@@ -470,6 +513,11 @@ func hit(damage: float, push: Vector3, culprit: Node3D) -> void:
 	get_trouble().take_hit(damage, push, culprit)
 
 
+## Thrown through the air, by a car for example. They get up again. Everybody does, here.
+func fling(velocity_now: Vector3, culprit: Node3D) -> void:
+	get_trouble().be_flung(velocity_now, culprit)
+
+
 func get_trouble() -> Trouble:
 	if trouble == null:
 		trouble = Trouble.new(self)
@@ -508,7 +556,7 @@ func jump_aside(way: Vector3, distance: float) -> void:
 		_was_standing = state == State.STANDING or (state == State.TALKING and _before_talking == State.STANDING)
 		if not is_speaking():
 			_say("complaints")
-		_model.show_move("pace_sprint", 1.8)
+		_model.show_move("sprint", 1.1)
 	state = State.BUMPED
 	_time_left = 1.2
 	velocity = way * clampf(distance * 3.0, 2.0, 5.0)
