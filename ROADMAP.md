@@ -57,8 +57,11 @@ someone has looked at it. Something that only looks right is "partly done".
 - Ten of them are things to join: bet on a cup game, solve five chess puzzles, have your
   portrait painted, play frisbee, haggle at a stoop sale, pick up litter, tip a guitarist,
   blow giant bubbles, take a photo for tourists, draw with chalk. Rain ends them.
-- Eight kinds of shops with cashiers. You can buy, sell, get caught stealing, and make
-  up for it.
+- Nine kinds of shops with cashiers, and mini marts at the gas stations. You can buy, sell,
+  get caught stealing, and make up for it. Signs over the sidewalk, yellow doors that open by
+  themselves and a list in your pockets help you find them.
+- Cigarettes you light, smoke and share, moon powder that makes you jump high, and scratch
+  cards. You see what you eat and drink in your hand.
 
 **Ripple Pass**
 - A snowy mountain road with 9,000 pines, three detailed mountain cars, a bridge that breaks

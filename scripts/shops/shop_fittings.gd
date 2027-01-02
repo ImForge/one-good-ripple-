@@ -101,6 +101,35 @@ static func draw_item(kit: MeshKit, item: String, at: Transform3D) -> void:
 		"coin":
 			kit.bar("metal", Vector3(0, 0.0, 0), Vector3(0, 0.008, 0), 0.030, 0.030, 18, color)
 			kit.bar("metal", Vector3(0, 0.008, 0), Vector3(0, 0.010, 0), 0.022, 0.022, 18, color.darkened(0.25))
+		"cigarettes":
+			kit.box("plain", Vector3(0, 0.044, 0), Vector3(0.056, 0.088, 0.023), Color(0.95, 0.94, 0.91))
+			kit.box("plain", Vector3(0, 0.072, 0), Vector3(0.0565, 0.034, 0.0235), color)
+			kit.corners("plain", Vector3(-0.028, 0.056, 0.0122), Vector3(0, 0.040, 0.0122), Vector3(0, 0.040, 0.0122), Vector3(0.028, 0.056, 0.0122), color)
+			kit.box("car_chrome", Vector3(0, 0.048, 0.0118), Vector3(0.016, 0.010, 0.001))
+		"cigarette":
+			kit.bar("plain", Vector3(0, 0, 0), Vector3(0, 0.024, 0), 0.0042, 0.0042, 8, Color(0.80, 0.52, 0.25))
+			kit.bar("plain", Vector3(0, 0.024, 0), Vector3(0, 0.080, 0), 0.0040, 0.0040, 8, color)
+		"cigar":
+			kit.bar("plain", Vector3(0, 0, 0), Vector3(0, 0.012, 0), 0.005, 0.009, 10, color)
+			kit.bar("plain", Vector3(0, 0.012, 0), Vector3(0, 0.135, 0), 0.009, 0.009, 10, color)
+			kit.bar("plain", Vector3(0, 0.030, 0), Vector3(0, 0.046, 0), 0.0096, 0.0096, 10, Color(0.80, 0.62, 0.20), false)
+		"lighter":
+			kit.box("plain", Vector3(0, 0.030, 0), Vector3(0.025, 0.060, 0.013), color)
+			kit.box("car_chrome", Vector3(0, 0.067, 0), Vector3(0.024, 0.014, 0.0125))
+			kit.bar("car_dark", Vector3(0.004, 0.076, -0.005), Vector3(0.004, 0.076, 0.005), 0.0055, 0.0055, 10)
+			kit.box("plain", Vector3(-0.008, 0.073, 0), Vector3(0.009, 0.006, 0.011), Color(0.8, 0.1, 0.1))
+		"card":
+			kit.box("plain", Vector3(0, 0.055, 0), Vector3(0.075, 0.11, 0.002), color)
+			kit.box("car_chrome", Vector3(0, 0.035, 0.0015), Vector3(0.060, 0.045, 0.001))
+			for i in 3:
+				kit.bar("plain", Vector3(-0.022 + i * 0.022, 0.085, 0.001), Vector3(-0.022 + i * 0.022, 0.085, 0.0022), 0.009, 0.009, 10, Color(0.75, 0.10, 0.20))
+		"jar":
+			kit.bar("plain", Vector3.ZERO, Vector3(0, 0.055, 0), 0.030, 0.032, 14, color)
+			kit.bar("plain", Vector3(0, 0.055, 0), Vector3(0, 0.064, 0), 0.032, 0.024, 14, color.lightened(0.5), false)
+			kit.bar("car_chrome", Vector3(0, 0.064, 0), Vector3(0, 0.080, 0), 0.027, 0.027, 14)
+			for i in 9: # Glitter behind the glass.
+				var way := Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * 0.0318
+				kit.box("strobe", way + Vector3.UP * (0.010 + (i * 7 % 9) * 0.0045), Vector3.ONE * 0.0032)
 		_:
 			kit.box("plain", Vector3(0, 0.06, 0), Vector3(0.15, 0.12, 0.09), color)
 			kit.box("plain", Vector3(0, 0.07, 0.046), Vector3(0.09, 0.05, 0.003), color.inverted().lerp(color, 0.5))
@@ -121,7 +150,7 @@ static func get_width(item: String) -> float:
 		"flat_box", "record", "bag", "gas_can", "suitcase": return 0.38
 		"cloth": return 0.28
 		"bouquet": return 0.24
-		"cup", "bottle", "can", "fruit", "ring", "muffin", "coin": return 0.105
+		"cup", "bottle", "can", "fruit", "ring", "muffin", "coin", "cigarettes", "lighter", "cigar", "cigarette", "jar", "card": return 0.105
 	return 0.19
 
 

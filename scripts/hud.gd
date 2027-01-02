@@ -11,7 +11,7 @@ const HELP := {
 	"walk": """W A S D: walk   Shift: run   Space: jump   C: crouch
 Mouse: look around   V: first-person view
 E: use what the screen says: doors, people, shelves, cars, benches
-1 2 3: answer   P: phone   I: pockets
+1 2 3: answer   P: phone   I: pockets and shops
 
 Left click: punch   Hold right click: block   F: kick
 G: grab, carry and throw

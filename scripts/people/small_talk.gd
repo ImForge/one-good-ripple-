@@ -75,6 +75,8 @@ const SORRY_OK: Array[String] = ["...Okay. Thank you for saying that. We're good
 const SORRY_NO: Array[String] = ["Sorry doesn't fix my shoulder.", "I need some time. Just leave me alone, please."]
 const COLD: Array[String] = ["You? You've got some nerve.", "Stay right there. That's close enough.", "What do you want now?"]
 const BYES: Array[String] = ["Anyway, I've got to run. Take care!", "Nice talking to you! See you around.", "Alright, back to it. Be good!"]
+const SMOKE_YES: Array[String] = ["Oh, thank you. Long day.", "You're a lifesaver. Just the one.", "Don't tell my sister. Thanks!"]
+const SMOKE_NO: Array[String] = ["No thanks, I quit two years ago.", "I don't smoke. But it's nice of you to ask.", "Not for me. My lungs send their regards."]
 const FINE: Array[String] = ["I'm good, but thanks for asking. Nobody ever asks.", "All set! Ask the shops, they always need a hand.", "Not me. But look around, somebody here always needs something."]
 
 ## What people ask for: the thing, and how they say it.

@@ -111,8 +111,13 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
    way to the gym. If Maya writes, well, that is up to you.
 7. At the gym, look for the **RIPPLE GYM** sign. Go in, open the first door on the
    right, and stand in front of the mirror.
-8. Walk into one of the 64 shops with a real door, take something off a shelf with **E**, and pay
-   the cashier. Then find out what happens if you don't.
+8. Press **I** and choose **Find a shop**. Follow the words on the screen to a shop: it has a
+   bright sign over the sidewalk, and its yellow door opens by itself. Take something off a shelf
+   with **E** and pay the cashier, or talk to the cashier to buy from a list. Then find out what
+   happens if you don't pay.
+   In **SMOKES & MORE**, buy cigarettes and a lighter. Go outside, press **I**, choose the pack,
+   and press the numbers: light it, take a drag, or offer one to somebody close to you.
+   **Moon powder** is made up: throw it in the air and jump.
 9. Borrow a car, press **V**, and drive to a gas station. The closest parked cars are a
    supercar, a hypercar, a GT, a muscle car and a pickup.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
@@ -202,6 +207,7 @@ city.tscn                  the game
 | `scripts/weather/seasons.gd` | The four seasons, and how much snow lies on the ground |
 | `scripts/weather/snow_heaps.gd` | Snow piled up in corners, along walls and next to the road |
 | `scripts/shops/goods.gd` | Everything you can buy and every kind of shop |
+| `scripts/shops/smoking.gd` | Taking out, lighting, smoking and sharing. `to_mouth.gd` moves the arm, for food too |
 | `scripts/people/small_talk.gd` | Names, jobs and everything people say |
 | `scripts/people/conversation.gd` | What you can answer, and what they think of you |
 | `scripts/fight/fighter.gd` | Your punches, kicks and grabs. `trouble.gd` is their side of it |
@@ -315,6 +321,7 @@ keyboard alone while they run.
 | `tests/season_test.tscn` | The whole year: leaves, snow, snowmen and the thaw | |
 | `tests/traffic_test.tscn` | Crashes, jams, red lights, and cars that pass by you | |
 | `tests/shop_test.tscn` | Every shop, buying, selling, stealing, gas | |
+| `tests/smoking_test.tscn` | Finding a shop, cigarettes, sharing, moon powder, scratch cards | |
 | `tests/talk_test.tscn` | Conversations, moods, favors | |
 | `tests/fight_test.tscn` | Punching, kicking, grabbing, throwing | |
 | `tests/court_test.tscn` | Games on every court | |
