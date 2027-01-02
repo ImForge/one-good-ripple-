@@ -32,6 +32,8 @@ var walk_style := "walk_busy"
 var rest_style := "idle"
 var face: Face
 var hands: Hands
+## The clothes, and the snow, mud and blood on them.
+var garments: Garments
 ## How far the whole body leans, in radians: x is forward and y is to the right.
 var lean := Vector2.ZERO
 ## Walks low, with bent knees.
@@ -97,6 +99,9 @@ func _ready() -> void:
 	skeleton.add_child(face)
 	hands = Hands.new()
 	skeleton.add_child(hands)
+	garments = Garments.new()
+	garments.setup(self, body)
+	add_child(garments)
 
 	var kind := "f" if is_woman else "m"
 	_player = AnimationPlayer.new()

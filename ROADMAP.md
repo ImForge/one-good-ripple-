@@ -88,7 +88,8 @@ someone has looked at it. Something that only looks right is "partly done".
   the rain, the mirrors and the streets at night still has to be tried.
 - **Quiet corners:** the paths inside the park are far from any road, so few cars are
   seen there.
-- **Winter clothes** are only scarves. Some neighbors still walk through the snow in shorts.
+- **Clothes** are for the player, who is a man, so they come from the men. Women's clothes need a woman to play.
+- **Winter clothes** for the neighbors are only scarves. Some neighbors still walk through the snow in shorts.
 - **Seasons on a phone:** checked in the phone renderer on a computer, not on a real phone.
 - **The new graphics on a real phone:** smoke costs the most. If it is too slow, lower `steps` in
   `scripts/mountain/ray_smoke.gd` or the number of clouds in `scripts/craft/city_smoke.gd`.

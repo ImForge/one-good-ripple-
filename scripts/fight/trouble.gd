@@ -49,6 +49,8 @@ func take_hit(damage: float, push: Vector3, from: Node3D) -> void:
 	var facing := _model.global_basis
 	_model.hands.flinch(clampf(push.dot(facing.z) * 0.22, -0.7, 0.9), clampf(push.dot(facing.x) * 0.25, -0.8, 0.8))
 	Sounds.play("punch", _person, _person.global_position + Vector3.UP * 1.3, -3.0 + damage * 0.15, 30.0)
+	_model.garments.take_hit(damage)
+	Blood.spray(_person, push, damage)
 	if _person.state == Person.State.TRAINING:
 		_say(HURT)
 		return
@@ -80,6 +82,7 @@ func fall(push: Vector3) -> void:
 		_model.rotation.y = _person._facing
 	_drop_fists()
 	_model.do("fall_back", 1.15, 0.08)
+	_model.garments.fall_down()
 	_left = randf_range(2.6, 4.2) + (2.5 if health <= 0.0 else 0.0)
 
 

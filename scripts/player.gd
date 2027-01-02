@@ -56,6 +56,8 @@ var burden := 1.0
 
 ## Money and pockets.
 var wallet := Wallet.new()
+## The clothes you own, and your suitcase.
+var wardrobe := Wardrobe.new()
 ## Seconds of extra speed left from coffee or chocolate.
 var energy := 0.0
 
@@ -96,6 +98,7 @@ func _ready() -> void:
 	_camera_rig.yaw = -deg_to_rad(start_direction)
 	_model.rotation.y = _camera_rig.yaw
 	_model.stepped.connect(_play_step)
+	add_child(wardrobe)
 
 
 ## Runs 60 times a second. "delta" is the time since the last run, in seconds.

@@ -103,6 +103,8 @@ func setup(crowd: Crowd, walkways: Walkways, look: Dictionary) -> void:
 
 	_voice = look.voice
 	_look = look
+	if act == null:
+		Suitcase.maybe_give_to(self, look)
 	_speaker = AudioStreamPlayer3D.new()
 	_speaker.bus = &"Voices"
 	_speaker.unit_size = 5.0

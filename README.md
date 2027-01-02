@@ -261,6 +261,31 @@ You can change these without writing code:
    the modern renderer. In Godot, switch **Forward+** to **Compatibility** at the
    top right. It looks a little simpler but runs on almost anything.
 
+## Clothes, dirt and the suitcase
+
+| What you want | How |
+|---|---|
+| Buy clothes | A shop with the sign **CLOTHES**. Take something from a shelf or from a figure in the window with E, and pay at the counter |
+| Change | I for your pockets, then the number of the outfit. The same number again puts your own clothes back on |
+| Get clean | Stand in the rain, wade through the fountain, or use **wet wipes** (deli and hardware store, $3) |
+| Look after bruises | A **first aid kit** from the hardware store, or wait a few minutes |
+| Carry a suitcase | Buy one in the clothes shop. Put it down from your pockets, and use E to pick it up or to change |
+
+How it works, and which file does it:
+
+- `scripts/people/garments.gd`: everybody has one. It counts how much snow, water, mud and
+  blood is on them, from 0 to 1. Snow piles up in snowfall, melts indoors and leaves you damp.
+- `shaders/person.gdshader` draws it. Stains use the place a point had while the person stood
+  still, so they stick to the cloth when the body bends.
+- `scripts/people/outfits.gd`: the list of outfits. All the men share one skeleton, so an outfit
+  is somebody else's body under your head, with the skin changed to yours.
+- `scripts/people/wardrobe.gd`: what you own and wear, and what people say about it.
+- `scripts/people/suitcase.gd`: the suitcase, for you and for some of the neighbors.
+- `scripts/fight/blood.gd`: the drops of a hit, and the spots on the ground. Both are limited in number.
+
+To add an outfit, add one line to `outfits.gd` and one to the "To wear" part of `goods.gd`,
+and put its name in the list of the clothes shop there.
+
 ## Run the automatic tests
 
 The tests press the controls by themselves and measure the result, so they tell
@@ -272,6 +297,7 @@ keyboard alone while they run.
 | --- | --- | --- |
 | `tests/craft_test.tscn` | The eleven graphics techniques in the city: bolts, snow tracks, smoke, breaking and repairing | |
 | `tests/mountain_test.tscn` | Ripple Pass: driving, the breaking bridge, the train, the trip there and back | |
+| `tests/clothes_test.tscn` | Snow, mud and blood on clothes, washing, every outfit, the suitcase | About half a minute |
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
 | `tests/city_test.tscn` | Every roof and wall, running across the map, and the landmarks | About 5 minutes |
 | `tests/interior_test.tscn` | Every door, room and staircase in a sample of 30 buildings, up to the roof. Add `-- 0 130` for all of them | About 20 minutes |
