@@ -19,7 +19,10 @@ of them: what it is, how it works here, where the code is, and what a phone gets
 7. The **train** waits 16 seconds at Gorge Halt. Take a seat and ride once around.
 8. **F6** shows the next weather: snow, then a blizzard. By itself it changes every few
    minutes.
-9. The red cans next to the signpost fill the tanks. The same signpost takes you home.
+9. Warm your hands at the **campfire** near the cars: sitting there makes you healthier. Climb the
+   **sled hill** behind it and ride down. **W** leans forward, **S** brakes. Say hello to the
+   hikers, and see how close you get to the **deer** along the road before they run.
+10. The red cans next to the signpost fill the tanks. The same signpost takes you home.
 
 ## The eleven techniques
 
@@ -114,6 +117,8 @@ its real weight, and the physics engine does the rest.
 | `mountain_car.gd` | The mountain car: a normal car with another body, and snow spray |
 | `mountain_places.gd` | Railway, viaducts, lodge, halt, lookout, poles |
 | `mountain_stop.gd`, `trip.gd` | The signpost, and the way between the two scenes |
+| `mountain_life.gd` | The campfire, the sled hill, the hikers and the cabins |
+| `sled_ride.gd`, `deer.gd` | The sled you can ride, and the herd |
 | `train_seat.gd`, `use_spot.gd` | Things you use with E |
 
 To change the shape of the land, edit `tools/mountain/bake_land.gd` and run

@@ -129,24 +129,43 @@ func get_nearest(point: Vector3) -> Vector3:
 
 ## A random spot between two distances from a point, or Vector3.INF if unlucky.
 func find_spot(near: Vector3, closest: float, farthest: float) -> Vector3:
-	var choices := _nearby.find(near, farthest)
+	var area := survey(near, farthest)
+	for attempt in 60:
+		var spot := area.pick()
+		var distance := Vector2(spot.x - near.x, spot.z - near.z).length()
+		if distance > closest and distance < farthest:
+			return spot
+	return Vector3.INF
+
+
+## Everywhere people can walk around a point. Making this takes a moment, and picking
+## spots from it is quick. So keep it if you need many.
+func survey(middle: Vector3, distance: float) -> Area:
+	var area := Area.new()
+	area.middle = middle
+	area.triangles = _triangles
+	area.choices = _nearby.find(middle, distance)
+	for index in area.choices:
+		area.total += _sizes[index]
+		area.totals.append(area.total)
+	return area
+
+
+class Area:
+	var middle: Vector3
+	var triangles: Array[PackedVector3Array]
+	var choices: PackedInt32Array
 	var totals := PackedFloat32Array()
 	var total := 0.0
-	for index in choices:
-		total += _sizes[index]
-		totals.append(total)
-	if choices.is_empty():
-		return Vector3.INF
-	for attempt in 60:
-		var pick := totals.bsearch(randf() * total)
-		var triangle := _triangles[choices[mini(pick, choices.size() - 1)]]
+
+	## Any spot is as likely as any other. Vector3.INF if there is nowhere to walk.
+	func pick() -> Vector3:
+		if choices.is_empty():
+			return Vector3.INF
+		var triangle := triangles[choices[mini(totals.bsearch(randf() * total), choices.size() - 1)]]
 		var a := randf()
 		var b := randf()
 		if a + b > 1.0:
 			a = 1.0 - a
 			b = 1.0 - b
-		var spot := triangle[0] + (triangle[1] - triangle[0]) * a + (triangle[2] - triangle[0]) * b
-		var distance := Vector2(spot.x - near.x, spot.z - near.z).length()
-		if distance > closest and distance < farthest:
-			return spot
-	return Vector3.INF
+		return triangle[0] + (triangle[1] - triangle[0]) * a + (triangle[2] - triangle[0]) * b

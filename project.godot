@@ -127,6 +127,10 @@ anti_aliasing/quality/screen_space_aa=1
 
 [shader_globals]
 
+crowd_clock={
+"type": "float",
+"value": 0.0
+}
 night={
 "type": "float",
 "value": 0.0
