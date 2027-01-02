@@ -94,6 +94,10 @@ static func find(key: String) -> Material:
 	return material
 
 
+static func has(key: String) -> bool:
+	return SETTINGS.has(key) or CAR_SHADERS.has(key) or _made.has(key) or key == "clear_glass"
+
+
 ## Lets another part of the game bring its own material, for MeshKit to use by name.
 static func add(key: String, material: Material) -> void:
 	_made[key] = material

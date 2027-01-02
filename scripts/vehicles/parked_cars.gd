@@ -24,17 +24,15 @@ var _nearest: Spot
 var _nearby := Nearby.new()
 var _numbered: Array[Spot] = [] ## Every car there ever was. Taken ones have no shape.
 var _wait := 0
+var _box := BoxShape3D.new()
 
 
 func make_solid() -> void:
-	var box := BoxShape3D.new()
-	box.size = Vector3(4.45, 1.3, 1.74)
+	_box.size = Vector3(4.45, 1.3, 1.74)
 	var body := StaticBody3D.new()
 	body.name = "CarsBody"
 	for spot in spots:
-		spot.shape = CollisionShape3D.new()
-		spot.shape.shape = box
-		spot.shape.transform = spot.place.translated_local(Vector3.UP * 0.75)
+		_make_shape(spot)
 		body.add_child(spot.shape)
 		_nearby.add(_numbered.size(), spot.place.origin)
 		_numbered.append(spot)
@@ -93,6 +91,32 @@ func use(player: Player) -> void:
 
 ## Swaps a parked car for a real one.
 func take(spot: Spot) -> Car:
+	return _make_real(spot, Car.new())
+
+
+## Somebody drove into it. It turns into a real car, just in time to be pushed away. When you
+## are far gone, it stands in its place again, as good as new.
+func knock(spot: Spot) -> Car:
+	var car := _make_real(spot, KnockedCar.new())
+	Wrecks.of(self).add(car, _put_back.bind(spot))
+	return car
+
+
+func _put_back(spot: Spot) -> void:
+	for drawing in spot.drawn_by:
+		drawing.set_instance_transform(spot.number, spot.place)
+	_make_shape(spot)
+	get_node("CarsBody").add_child(spot.shape)
+	spots.append(spot)
+
+
+func _make_shape(spot: Spot) -> void:
+	spot.shape = CollisionShape3D.new()
+	spot.shape.shape = _box
+	spot.shape.transform = spot.place.translated_local(Vector3.UP * 0.75)
+
+
+func _make_real(spot: Spot, car: Car) -> Car:
 	spots.erase(spot)
 	if _nearest == spot:
 		_nearest = null
@@ -100,7 +124,6 @@ func take(spot: Spot) -> Car:
 		drawing.set_instance_transform(spot.number, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	spot.shape.queue_free()
 	spot.shape = null
-	var car := Car.new()
 	car.setup(spot.paint, spot.type, spot.is_taxi)
 	car.fuel = randf_range(0.35, 1.0)
 	# Parked cars are drawn facing +X, and real ones face +Z.

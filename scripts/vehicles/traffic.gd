@@ -171,14 +171,15 @@ func add(lane: Lane, along: float) -> TrafficCar:
 	return car
 
 
-## Swaps a car in traffic for a real one that you can drive.
-func hand_over(car: TrafficCar) -> Vehicle:
+## Swaps a car in traffic for a real one that you can drive. "in_a_crash" is when you drove
+## into it.
+func hand_over(car: TrafficCar, in_a_crash := false) -> Vehicle:
 	var real: Vehicle
 	if car.is_bike():
 		real = Bike.new()
 		(real as Bike).setup(car.type, car.paint)
 	else:
-		real = Car.new()
+		real = KnockedCar.new() if in_a_crash else Car.new()
 		(real as Car).setup(car.paint, car.type, car.is_taxi)
 	real.fuel = randf_range(0.3, 0.95)
 	real.transform = car.global_transform.translated_local(Vector3.UP * 0.05)
@@ -186,6 +187,8 @@ func hand_over(car: TrafficCar) -> Vehicle:
 	car.get_parent().remove_child(car)
 	get_tree().current_scene.add_child(real) if get_tree().current_scene else get_parent().add_child(real)
 	real.reset_physics_interpolation()
+	if in_a_crash and real is Car:
+		Wrecks.of(self).add(real)
 	return real
 
 

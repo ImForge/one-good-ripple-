@@ -66,6 +66,7 @@ static func read_path(points: PackedVector3Array, distance: float) -> Vector3:
 ## first drives up would stop the picture for a moment.
 static func prepare() -> void:
 	for kind: String in CarShape.TYPES:
+		CarParts.get_inside(kind, true) # For when you take or hit one.
 		for paint: Color in CityBuilder.get_car_colors(kind):
 			_get_body(kind, paint, false)
 	CarParts.forget_outsides()
@@ -400,6 +401,7 @@ func _build() -> void:
 		for x: float in [track, -track]:
 			var holder := Node3D.new()
 			holder.position = Vector3(x, _wheel_size, z)
+			holder.set_meta("wheel", true) # damage.gd leaves these round.
 			var spin := Node3D.new()
 			var wheel_key := "wheel %s %s" % [signf(x), type]
 			if not _bodies.has(wheel_key):

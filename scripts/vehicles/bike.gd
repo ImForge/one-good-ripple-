@@ -36,6 +36,11 @@ var _lean := -STAND_LEAN
 var _revs := 0.0
 var _foot_is_down := false
 
+## Lying on its side after a crash. Press E to pick it up.
+var is_fallen := false
+var _standing_shape: Array = []  ## [its solid box, where the box is], for standing up again.
+var _rests_for := 0.0
+
 
 ## Call this before adding the bike to the scene.
 func setup(bike_type: String, color: Color) -> void:
@@ -105,6 +110,9 @@ func get_seat_place() -> Transform3D:
 
 
 func _physics_process(delta: float) -> void:
+	if is_fallen:
+		_lie_there(delta)
+		return
 	if freeze:
 		if driver == null:
 			return
@@ -264,3 +272,140 @@ func _on_enter() -> void:
 
 func _on_leave() -> void:
 	_foot_is_down = false
+
+
+# ---------- Falling over ----------
+
+## Somebody hit the bike, or it hit something too hard. From now on nothing holds it up: the
+## four helping wheels let go, and it tumbles like any other loose thing.
+func fall(velocity: Vector3, touch: Vector3) -> void:
+	if is_fallen:
+		linear_velocity = velocity
+		return
+	is_fallen = true
+	_rests_for = 0.0
+	if _loop:
+		_loop.stop()
+	engine_force = 0.0
+	for wheel in _wheels:
+		wheel.suspension_stiffness = 0.0
+		wheel.suspension_max_force = 0.0
+		wheel.damping_compression = 0.0
+		wheel.damping_relaxation = 0.0
+		wheel.wheel_friction_slip = 0.0
+		wheel.brake = 0.0
+		wheel.engine_force = 0.0
+	# The thin frame, and the handlebars that keep it from lying perfectly flat.
+	for shape: Node in get_children():
+		if shape is CollisionShape3D:
+			_standing_shape = [(shape as CollisionShape3D).shape, (shape as CollisionShape3D).position]
+			shape.free()
+			break
+	_add_box(Vector3(0.0, 0.50, 0.0), Vector3(0.18, 0.92, 1.80))
+	_add_box(Vector3(0.0, 1.0, 0.42), Vector3(0.58, 0.10, 0.12))
+	center_of_mass = Vector3(0.0, 0.45, 0.0)
+	collision_layer = CityBuilder.LAYER_LOOSE
+	angular_damp = 1.6
+	linear_damp = 0.1 # So it stops sliding in the end. On its wheels the air does that, see _drive().
+	freeze = false
+	sleeping = false
+	if _parts.has("stand"):
+		_parts.stand.visible = false
+	linear_velocity = velocity + Vector3.UP * minf(velocity.length() * 0.14, 1.8)
+	# Pushed below its middle, it rolls toward whoever pushed. And it spins if hit at one end.
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var lever := touch - global_position
+	var side := signf(flat.dot(global_basis.x))
+	angular_velocity = global_basis.z * -(side if side else 1.0) * clampf(flat.length() * 0.45, 1.6, 5.0)
+	angular_velocity += Vector3.UP * clampf(lever.cross(flat).y * 0.30, -5.0, 5.0)
+
+
+func _lie_there(delta: float) -> void:
+	_crash.update(delta)
+	_look.rotation = _look.rotation.lerp(Vector3.ZERO, 1.0 - exp(-9.0 * delta))
+	var spin := linear_velocity.length() * 0.6 + 0.4
+	if not freeze:
+		_parts.front_wheel.rotate_x(spin * delta / _settings.wheel) # The wheel keeps turning for a while.
+	_parts.brake_light.visible = false
+	var is_still := linear_velocity.length() < 0.15 and angular_velocity.length() < 0.25
+	_rests_for = _rests_for + delta if is_still else 0.0
+	if _rests_for > 0.8 and not freeze:
+		freeze = true
+
+
+## Puts it back on its wheels. What is bent stays bent.
+func pick_up() -> void:
+	if not is_fallen:
+		return
+	freeze = true
+	var facing := global_basis.z if absf(global_basis.z.y) < 0.8 else global_basis.y
+	var goal := _find_room(Basis(Vector3.UP, atan2(facing.x, facing.z)))
+	is_taken = true # Nobody can get on while it is being lifted.
+	Sounds.play("weights", self, global_position, -10.0, 15.0, 1.2)
+	var from := global_transform
+	var tween := create_tween()
+	tween.tween_method(func(part: float) -> void: global_transform = from.interpolate_with(goal, part), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(_stand_again)
+
+
+## The nearest spot where a standing bike fits: not inside the car that hit it.
+func _find_room(turn: Basis) -> Transform3D:
+	var space := get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.6, 0.8, 1.9)
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = box
+	room.collision_mask = CityBuilder.LAYER_WORLD | CityBuilder.LAYER_MAP_EDGE
+	room.exclude = [get_rid()]
+	var first := Transform3D(turn, global_position)
+	for far: float in [0.0, 0.6, 1.2, 1.9]:
+		for i in (8 if far > 0.0 else 1):
+			var spot := global_position + Vector3(far, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 8.0)
+			var ray := PhysicsRayQueryParameters3D.create(spot + Vector3.UP, spot + Vector3.DOWN * 3.0, CityBuilder.LAYER_WORLD, [get_rid()])
+			var ground := space.intersect_ray(ray)
+			if ground.is_empty() or ground.normal.y < 0.8:
+				continue
+			var place := Transform3D(turn, ground.position + Vector3.UP * 0.05)
+			if far == 0.0:
+				first = place
+			room.transform = place.translated_local(Vector3.UP * 0.62)
+			if space.intersect_shape(room, 1).is_empty():
+				return place
+	return first
+
+
+func _stand_again() -> void:
+	for shape: Node in get_children():
+		if shape is CollisionShape3D:
+			shape.queue_free()
+	_add_box(_standing_shape[1], (_standing_shape[0] as BoxShape3D).size)
+	for wheel in _wheels:
+		remove_child(wheel)
+		wheel.queue_free()
+	_wheels.clear()
+	for z: float in [_settings.axle, -_settings.axle]:
+		for x: float in [0.24, -0.24]:
+			_add_wheel(Vector3(x, 0.45, z), z > 0.0)
+	center_of_mass = Vector3(0.0, 0.12, 0.0)
+	collision_layer = CityBuilder.LAYER_WORLD
+	angular_damp = 1.0
+	linear_damp = 0.0
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	if _parts.has("stand"):
+		_parts.stand.visible = true
+	_lean = 0.0
+	_corner = 0.0
+	_corner_speed = 0.0
+	is_taken = false
+	is_fallen = false
+	freeze = true
+
+
+## Hitting something hard with a bike is not like in a car: nothing holds you.
+func feel_crash(force: float, where: Vector3, _inward: Vector3) -> void:
+	if is_fallen or force < (5.0 if type == "motorcycle" else 3.6):
+		return
+	var flying := _crash.get_speed_before()
+	throw_driver(flying * 0.55 + Vector3.UP * 2.6)
+	fall(linear_velocity + flying * 0.15, where)

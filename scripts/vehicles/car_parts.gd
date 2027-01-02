@@ -5,13 +5,15 @@ class_name CarParts
 
 static var _insides := {}
 static var _outsides := {}     ## MeshKits that are ready for another color.
+## knocked_car.gd draws cars on another processor core. Only one core at a time may use the list.
+static var _lock := Mutex.new()
 
 
 ## "is_live" is for the car you drive: its doors, its trunk lid and its screens are
 ## separate, moving parts. The inside is a mesh of its own, shared by every car of a type.
 static func make_body(type: String, paint: Color, is_taxi: bool, is_live := false) -> Node3D:
 	var key := "%s %s %s" % [type, is_taxi, is_live]
-	var kit: MeshKit = _outsides.get(key)
+	var kit: MeshKit = null if is_live else _outsides.get(key) # Live ones may be drawn on another core.
 	if kit == null:
 		kit = MeshKit.new()
 		var shape := CarShape.new(kit, type, paint)
@@ -40,13 +42,16 @@ static func forget_outsides() -> void:
 
 
 static func get_inside(type: String, is_live: bool) -> ArrayMesh:
+	_lock.lock()
 	var key := "%s %s" % [type, is_live]
 	if not _insides.has(key):
 		var kit := MeshKit.new()
 		kit.place = Transform3D(Basis.IDENTITY, Vector3.UP * CarShape.TYPES[type].seat_lift)
 		_add_inside(kit, CarShape.new(kit, type, Color.WHITE), is_live)
 		_insides[key] = kit.make_mesh()
-	return _insides[key]
+	var inside: ArrayMesh = _insides[key]
+	_lock.unlock()
+	return inside
 
 
 ## One front door, turning around its hinges. "side" is -1 for the driver's.
@@ -96,6 +101,7 @@ static func _add_door_panel(kit: MeshKit, side: float, from: float, to: float) -
 
 
 static func make_wheel(side: float, radius: float, type := "sedan") -> MeshInstance3D:
+	_lock.lock()
 	var key := "wheel %s %s %s" % [side, radius, type]
 	if not _insides.has(key):
 		var kit := MeshKit.new()
@@ -104,6 +110,7 @@ static func make_wheel(side: float, radius: float, type := "sedan") -> MeshInsta
 	var wheel := MeshInstance3D.new()
 	wheel.name = "Look"
 	wheel.mesh = _insides[key]
+	_lock.unlock()
 	wheel.rotation.y = -PI / 2.0
 	return wheel
 

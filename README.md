@@ -135,6 +135,10 @@ drive into them, punch them or throw something. Lawns have deep snow in winter t
 there is a blizzard. [scripts/craft/README.md](scripts/craft/README.md) explains the eleven
 graphics techniques behind it, with a tour that takes five minutes.
 
+**Crash:** drive into a parked car, a bike or a lamp. Metal bends, paint scratches, windows crack, bikes
+fall over (pick them up with **E**), and the other driver has something to say about it.
+[scripts/crash/README.md](scripts/crash/README.md) explains how.
+
 **Ripple Pass:** use the wooden signpost near the start to visit a snowy mountain road with
 an old bridge and a steam train. [scripts/mountain/README.md](scripts/mountain/README.md)
 explains what to do there and how its eleven graphics techniques work.
