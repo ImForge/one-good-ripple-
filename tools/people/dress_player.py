@@ -32,6 +32,7 @@ LEATHER = (240, 238, 232)   # The sneakers: white, with red and black pieces.
 RED = (158, 26, 30)
 BLACK = (24, 24, 27)
 FACE_TINT = (1.03, 1.06, 1.08)
+MAKEUP = 0.52                # How dark the painted shadow under his jaw and cheekbones is.
 SKIN = np.array((0.80, 0.60, 0.50), np.float32)   # His cheek, to give his hands the same color.
 BODY_PART = 0.80            # As in sculpt_player.py: the shoes are painted below this line.
 
@@ -212,8 +213,11 @@ def dress_head():
     # The white of an eye is never really white.
     color = np.where((is_eye & (color.min(axis=2) > 0.35))[..., None], color * np.array((0.84, 0.82, 0.80), np.float32), color)
     # The skin under his hair is dark, and gets lighter toward the hairline.
-    line = Image.open(CACHE / "hairline.png").resize((size, size), Image.BICUBIC)
-    inside = (np.asarray(line).astype(np.float32) / 255.0 - 0.5) * 0.04
+    face_map = np.asarray(Image.open(CACHE / "face_map.png").resize((size, size), Image.BICUBIC)).astype(np.float32) / 255.0
+    # Makeup first: shadow under the jaw and the cheekbones, and light on top of them.
+    makeup = blur(np.where(is_face, face_map[..., 1] * 2 - 1, 0), 8)[..., None]
+    color = np.where(makeup < 0, color * (1 + makeup * MAKEUP * np.array((0.8, 1.0, 1.05), np.float32)), color * (1 + makeup * MAKEUP * 0.35))
+    inside = (face_map[..., 0] - 0.5) * 0.04
     cover = np.clip((inside - 0.005) / 0.014, 0, 1) * is_face * 0.9
     color = color * (1 - cover[..., None]) + np.array((0.085, 0.052, 0.034), np.float32) * cover[..., None]
     color *= np.where(is_eye, 1, get_sky("head", size, 0.40))[..., None]

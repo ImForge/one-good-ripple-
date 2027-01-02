@@ -52,6 +52,9 @@ which shows at the shoulders. Two scripts turn him into the one you see, in this
 1. `tools/people/sculpt_player.py` changes the **shape**, with Blender as a Python library:
    - He gets the head of another man (`HEAD_FROM`). That works because all the men share one
      skeleton: the new head follows the same bones, so he can still turn it and blink.
+   - `sharpen_jaw` gives him a jawline, like a sculptor with clay: a bit more along the edge of
+     the jaw and on the chin, and a bit less below it and in the cheeks. It is only a few
+     millimeters. Most of what you see is the shadow that the sharper edge makes.
    - The pants and sleeves get wider (`WIDTH`). Every point knows which bone it follows, so we
      measure how far it is from that bone and make that distance bigger.
    - Every triangle is divided in four and rounded.
@@ -66,6 +69,7 @@ which shows at the shoulders. Two scripts turn him into the one you see, in this
 2. `tools/people/dress_player.py` paints the **pictures**: colors, the logo, the pocket, the
    sneakers, the weave of the cloth, and darker folds where little sky is seen. Change
    `HOODIE`, `LOGO`, `PANTS`, `LEATHER` or `RED` at the top, run it, and open Godot again.
+   `MAKEUP` is how dark the painted shadow under his jaw and cheekbones is.
    The hair color is in `paint_hair` in the first script.
 
 All together he has about 47,000 triangles.

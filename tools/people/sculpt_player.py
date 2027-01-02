@@ -180,6 +180,47 @@ def round_off(part, pull=0.85):
     part.weights, part.pump = np.clip(carried[:, :-3], 0, 1), carried[:, -3:]
 
 
+def sharpen_jaw(head):
+    """Gives him a jawline, like a sculptor: a little more clay along the edge of the jaw,
+    and a little less below it and in the cheeks. Everything is a few millimeters.
+    Returns where dress_player.py paints shadow (below 0) and light (above 0), like makeup."""
+    p = head.points
+    # The edge of the jaw on one side: below the ear, the corner, and along to the chin.
+    line = np.array([[0.072, 0.004, 1.636], [0.067, -0.010, 1.607], [0.055, -0.050, 1.590],
+                     [0.037, -0.092, 1.578], [0.019, -0.124, 1.572], [0.000, -0.130, 1.571]])
+    there = np.linspace(0, len(line) - 1, 100)
+    line = np.array([np.interp(there, range(len(line)), line[:, k]) for k in range(3)]).T
+    spot = np.c_[np.abs(p[:, 0]), p[:, 1:]]                       # Both sides are the same.
+    away = np.linalg.norm(spot[:, None] - line[None], axis=2)
+    near = np.exp(-(away.min(axis=1) / 0.0085) ** 2)
+    edge = np.interp(p[:, 1], line[::-1, 1], line[::-1, 2])       # How high the edge is here.
+    below = smooth(0.003, 0.016, edge - p[:, 2]) * smooth(1.530, 1.562, p[:, 2]) * smooth(0.040, 0.010, p[:, 1])
+    lump = lambda x, y, z, size: np.exp(-(np.linalg.norm(spot - (x, y, z), axis=1) / size) ** 2)
+    cheek, bone = lump(0.060, -0.064, 1.628, 0.019), lump(0.064, -0.066, 1.672, 0.015)
+    chin = lump(0.011, -0.134, 1.582, 0.014)
+    no_ear = smooth(0.080, 0.075, spot[:, 0])
+    out = norm(np.c_[p[:, 0], (p[:, 1] - 0.010) * 0.8, np.zeros(len(p))])
+    push = near * (-0.0005 + 0.0045 * smooth(-0.03, -0.09, p[:, 1])) - below * 0.0125 - cheek * 0.0055 + bone * 0.0030
+    move = out * (push * no_ear)[:, None]
+    move[:, 1] -= chin * 0.0045
+    move[:, 2] += below * no_ear * smooth(-0.030, -0.070, p[:, 1]) * 0.004
+    # Every point moves like its neighbors, or we would see dents.
+    sides = np.vstack([head.faces[:, [0, 1]], head.faces[:, [1, 2]], head.faces[:, [2, 0]]])
+    count = np.maximum(np.bincount(sides[:, 0], minlength=len(p)), 1)[:, None]
+    for _ in range(6):
+        total = np.zeros_like(move)
+        np.add.at(total, sides[:, 0], move[sides[:, 1]])
+        move = move * 0.5 + total / count * 0.5
+    # From below the ear toward the mouth, a soft hollow under the cheekbone.
+    way = np.clip((spot[:, 1] - 0.000) / -0.075, 0, 1)
+    middle = np.c_[0.072 - 0.022 * way, -0.075 * way, 1.650 - 0.026 * way]
+    hollow = np.exp(-((spot[:, 2] - middle[:, 2]) / 0.011) ** 2) * smooth(-0.088, -0.060, p[:, 1]) * smooth(0.010, -0.020, p[:, 1])
+    light = 0.45 * bone + 0.35 * near * (1 - below) + 0.3 * chin - 0.9 * below - 0.6 * hollow
+    light = np.where(spot[:, 0] > 0.080, 0, light)
+    p += move
+    return light
+
+
 def find_normals(points, faces):
     normals = np.zeros_like(points)
     a, b, c = (points[faces[:, k]] for k in range(3))
@@ -324,13 +365,13 @@ def plant_hair(head, body):
         length = length / max(side + neck + top * (1 - bangs) + bangs, 1e-3) * random.uniform(0.60, 1.15)
         high = (0.007 + 0.009 * top + 0.009 * bangs + 0.004 * neck) * random.uniform(0.35, 1.30)
         width = (0.0125 + 0.003 * top) * random.uniform(0.75, 1.25)
-        parted = np.sign(p[0] - 0.006 + random.normal(0, 0.004))
-        way = norm(p - WHORL) + np.array([parted * 0.85, -0.15, 0.25]) * bangs + random.normal(0, 0.20 + 0.06 * top + 0.22 * smooth(0.03, 0.0, np.linalg.norm(p - WHORL)), 3)
+        parted = np.sign(p[0] - 0.006 + random.normal(0, 0.006))
+        way = norm(p - WHORL) + np.array([parted * 0.85, -0.15, 0.25]) * bangs + random.normal(0, 0.20 + 0.06 * top + 0.12 * smooth(0.03, 0.0, np.linalg.norm(p - WHORL)), 3)
         way = norm(way - n * (way @ n))
         grow = norm(way + n * (0.28 + 0.20 * top + 0.42 * bangs))
         steps = 6
         first_grow = grow
-        for cut in (1.0, 0.78, 0.6, 0.45, 0.3):        # Too long? Then cut it shorter and try again.
+        for cut in (1.0, 0.78, 0.6, 0.45):        # Too long? Then cut it shorter and try again.
             grow = first_grow
             place, column, base = p - n * 0.001, random.integers(0, 8), len(points)
             good = True
@@ -396,7 +437,7 @@ def paint_hair():
 
 # ---------- 6: how much sky every spot sees ----------
 
-def bake_shadow(parts, hair, shoes):
+def bake_shadow(parts, hair, shoes, makeup):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 48
@@ -425,9 +466,10 @@ def bake_shadow(parts, hair, shoes):
         Image.fromarray((values * 255).astype(np.uint8)).save(CACHE / f"{name}_sky.png")
         if name != "head":
             continue
-        # A map of where hair grows: gray is the hairline, and white is 2 cm inside it.
+        # Red says where hair grows: half is the hairline, and full is 2 cm inside it.
+        # Green is the makeup: half changes nothing, less is shadow, and more is light.
         height = np.clip(find_hairline(parts[name].points) / 0.04 + 0.5, 0, 1)
-        colors = np.repeat(height[:, None], 4, axis=1).astype(np.float32)
+        colors = np.c_[height, makeup / 2 + 0.5, height, height].astype(np.float32)
         thing.data.attributes.new("height", "FLOAT_COLOR", "POINT").data.foreach_set("color", colors.ravel())
         nodes, links = material.node_tree.nodes, material.node_tree.links
         source, glow = nodes.new("ShaderNodeAttribute"), nodes.new("ShaderNodeEmission")
@@ -437,8 +479,8 @@ def bake_shadow(parts, hair, shoes):
         scene.cycles.samples = 1
         bpy.ops.object.bake(type="EMIT", margin=12)
         scene.cycles.samples = 48
-        values = np.array(image.pixels[:], np.float32).reshape(1024, 1024, 4)[..., 0]
-        Image.fromarray((values * 255).astype(np.uint8)).save(CACHE / "hairline.png")
+        values = np.array(image.pixels[:], np.float32).reshape(1024, 1024, 4)[..., :3]
+        Image.fromarray((np.clip(values, 0, 1) * 255).astype(np.uint8)).save(CACHE / "face_map.png")
 
 
 # ---------- Together ----------
@@ -475,14 +517,15 @@ def main():
     other_head = next(p for p in other.facts["meshes"][0]["primitives"] if other.facts["materials"][p["material"]]["name"] == "head")
     body, head = Part(glb, primitives["body"], names), Part(other, other_head, names)
     # His neck is thinner than the old one, and the hood would show a gap.
-    head.points[:, 0] *= 1 + 0.22 * smooth(1.590, 1.530, head.points[:, 2])
+    head.points[:, 0] *= 1 + 0.22 * smooth(1.568, 1.526, head.points[:, 2])
     places = take_off_shoes(body, names)
     resize_clothes(body, glb, names)
     shoes = [build_shoe(was, side, names) for side, was in places.items()]
     round_off(body)
     round_off(head)
+    makeup = sharpen_jaw(head)
     hair = plant_hair(head, body)
-    bake_shadow({"body": body, "head": head}, hair, shoes)
+    bake_shadow({"body": body, "head": head}, hair, shoes, makeup)
 
     write(glb, primitives["head"], head.points, head.faces, head.uv, find_normals(head.points, head.faces), head.weights, head.pump)
     # The shoes belong to the body. So they go away with it when he puts on something else.
@@ -513,4 +556,5 @@ def main():
     print("body and shoes", sum(map(len, faces)), "head", len(head.faces), "hair", len(hair[2]), "triangles")
 
 
-main()
+if __name__ == "__main__":
+    main()
