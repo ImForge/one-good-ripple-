@@ -53,6 +53,7 @@ func _test_crowd() -> void:
 	var wanted := _crowd.amounts[graphics.level]
 	_check("the streets are full", _crowd.people.size() >= wanted - 3, _crowd.people.size())
 	var sitting := _crowd.people.filter(func(p: Person) -> bool: return p.state == Person.State.SITTING).size()
+	sitting += _crowd.far.walkers.filter(func(walker: FarCrowd.Walker) -> bool: return walker.does == FarCrowd.Does.SITS).size()
 	_check("some people sit on benches", sitting >= 3, sitting)
 
 	var start := {}
@@ -79,10 +80,12 @@ func _test_crowd() -> void:
 	_check("nobody leaves the sidewalks", lost == 0, "%d of %d %s" % [lost, looks, where])
 	_check("people rarely walk through each other", overlaps < looks * 0.02, "%d of %d" % [overlaps, looks])
 	var moved := 0
+	var still_here := 0 # The others walked so far that they became small figures in the distance.
 	for person: Variant in start:
-		if is_instance_valid(person) and (person as Person).position.distance_to(start[person]) > 3.0:
-			moved += 1
-	_check("most people are going somewhere", moved > start.size() * 0.45, "%d of %d" % [moved, start.size()])
+		if is_instance_valid(person):
+			still_here += 1
+			moved += int((person as Person).position.distance_to(start[person]) > 3.0)
+	_check("most people are going somewhere", moved > still_here * 0.45, "%d of %d" % [moved, still_here])
 
 
 func _test_talking() -> void:
