@@ -7,11 +7,12 @@ extends CharacterBody3D
 
 ## All @export values can be changed in the Inspector while the game runs.
 @export_group("Speed")
-@export var walk_speed := 2.0          ## Meters per second.
+@export var walk_speed := 1.8          ## Meters per second.
 @export var run_speed := 6.0           ## Meters per second, while Shift is held.
-@export var ground_acceleration := 30.0 ## How quickly we reach full speed or stop.
+@export var ground_acceleration := 15.0 ## How quickly we get going. A body has weight.
+@export var braking := 24.0             ## How quickly we stop or turn around.
 @export var air_acceleration := 8.0    ## Lower, so you can only steer a little in the air.
-@export var turn_speed := 12.0         ## How quickly the body turns to face its direction.
+@export var turn_speed := 10.0         ## How quickly the body turns to face its direction.
 
 @export_range(0.0, 1.0) var water_speed := 0.6 ## Wading is slower than walking.
 @export var push_strength := 1.2       ## How hard you shove loose things.
@@ -58,6 +59,20 @@ var wallet := Wallet.new()
 ## Seconds of extra speed left from coffee or chocolate.
 var energy := 0.0
 
+## Curbs, doorsteps and stairs up to this high are climbed by walking, in meters.
+const STEP_HEIGHT := 0.36
+## How far in front of the body we look for a step.
+const STEP_AHEAD := 0.09
+
+## Something narrower than this to each side is walked around, like a bench or a tree.
+const DETOURS: Array[float] = [0.35, 0.7, 1.0, 1.25]
+const DETOUR_AFTER := 0.2      ## Seconds of pushing against it before we go around.
+
+var _stuck_for := 0.0
+var _pushing_for := 0.0
+var _detour := Vector3.ZERO    ## The way around something, or zero.
+var _detour_left := 0.0
+var _model_drop := 0.0         ## The model is still this far below after a step.
 var _lean := Vector2.ZERO
 var _velocity_before := Vector3.ZERO
 var _performing := ""          ## A movement like dancing, until you walk away.
@@ -107,7 +122,11 @@ func _physics_process(delta: float) -> void:
 	var was_in_air := not is_on_floor()
 	var fall_speed := -velocity.y
 	var speed_before := get_ground_speed()
+	_climb_step(delta)
+	var place_before := global_position
 	move_and_slide()
+	_get_unstuck(global_position - place_before, delta)
+	_find_detour(global_position - place_before, delta)
 	_push_things(speed_before)
 	if was_in_air and is_on_floor() and fall_speed > 2.0:
 		_play_step(2.0)
@@ -119,10 +138,127 @@ func _physics_process(delta: float) -> void:
 	elif not is_down:
 		_perform_left = 0.0
 		_model.is_sneaking = is_crouching
-		_model.animate(get_ground_speed(), is_on_floor(), delta)
+		if fighter.is_guarding() and is_on_floor():
+			var way := velocity.rotated(Vector3.UP, -_camera_rig.yaw)
+			_model.animate_guard(Vector2(way.x, way.z), delta)
+		else:
+			_model.drop_guard(delta)
+			_model.animate(get_ground_speed(), is_on_floor(), delta)
 
 	if global_position.y < FALL_LIMIT:
 		respawn()
+
+
+## The round bottom of our body only rolls over very low edges. So when something low is
+## in the way, we look how high it is, and if there is room we stand on top of it.
+func _climb_step(delta: float) -> void:
+	_model_drop *= exp(-14.0 * delta)
+	_model.position.y = -_model_drop
+	var way := Vector3(velocity.x, 0.0, velocity.z)
+	if not is_on_floor() or is_down or velocity.y > 0.01 or way.length() < 0.3:
+		return
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, way * delta + way.normalized() * 0.02, hit):
+		return
+	var into := -hit.get_normal()
+	if into.y < -cos(floor_max_angle):
+		return # A slope. We can simply walk up.
+	into.y = 0.0
+	into = into.normalized()
+	if into.dot(way.normalized()) < 0.3:
+		return # We only brush along it.
+	var from := global_position + into * ((_shape.shape as CapsuleShape3D).radius + 0.06) + Vector3.UP * (STEP_HEIGHT + 0.02)
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * STEP_HEIGHT, CityBuilder.LAYER_WORLD, [get_rid()])
+	var top := get_world_3d().direct_space_state.intersect_ray(query)
+	if top.is_empty() or top.normal.y < 0.8:
+		return
+	var rise: float = top.position.y - global_position.y + 0.02
+	var ahead := into * maxf(way.length() * delta, STEP_AHEAD)
+	if test_move(global_transform, Vector3.UP * rise) or test_move(global_transform.translated(Vector3.UP * rise), ahead):
+		return
+	global_position += Vector3.UP * rise + ahead
+	_model_drop = minf(_model_drop + rise, STEP_HEIGHT)
+	_model.position.y = -_model_drop
+	_camera_rig.soften(rise)
+
+
+## Walk straight into a bench, and a real person would step around it without thinking.
+## So do we, when there is room to pass it. In front of a wall there is none.
+func _find_detour(moved: Vector3, delta: float) -> void:
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var way := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _camera_rig.yaw)
+	if _detour != Vector3.ZERO:
+		_detour_left -= delta
+		_pushing_for = 0.0
+		# Done as soon as the way is clear again.
+		if _detour_left <= 0.0 or input.length() < 0.5 or not test_move(global_transform, way.normalized() * 0.5):
+			_detour = Vector3.ZERO
+		return
+	if input.length() < 0.5 or is_down or fighter.is_guarding() or fighter.is_striking() or not is_on_floor() \
+			or moved.dot(way.normalized()) > walk_speed * 0.35 * delta:
+		_pushing_for = 0.0
+		return
+	_pushing_for += delta
+	if _pushing_for < DETOUR_AFTER:
+		return
+	way = way.normalized()
+	var side := way.cross(Vector3.UP)
+	for distance in DETOURS:
+		for turn: float in [1.0, -1.0]:
+			var step := side * turn * distance
+			if not test_move(global_transform, step) and not test_move(global_transform.translated(step), way * 0.8):
+				_detour = (step.normalized() + way * 0.15).normalized()
+				_detour_left = distance / walk_speed + 0.3
+				return
+	_pushing_for = -0.3 # A wall. Look again in a moment.
+
+
+## A safety net. If you want to go somewhere, but every way is blocked at once, you are
+## wedged in between things, and we put you on the nearest free spot.
+func _get_unstuck(moved: Vector3, delta: float) -> void:
+	var wants := Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.5
+	if not wants or moved.length() > 0.2 * delta or is_down or fighter.is_striking():
+		_stuck_for = 0.0
+		return
+	_stuck_for += delta
+	if _stuck_for < 0.5:
+		return
+	_stuck_for = 0.0
+	for i in 8:
+		if not test_move(global_transform, Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * 0.25):
+			return # Just a wall. You can walk away from it yourself.
+	var spot := find_free_spot(2.5)
+	if spot.is_finite():
+		global_position = spot
+		velocity = Vector3.ZERO
+		reset_physics_interpolation()
+
+
+## The nearest place where our whole body fits, standing on something.
+func find_free_spot(reach: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = _shape.shape
+	room.collision_mask = collision_mask & ~CityBuilder.LAYER_MAP_EDGE
+	room.exclude = [get_rid()]
+	var distance := 0.3
+	while distance <= reach:
+		for i in 12:
+			var spot := global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0) * distance
+			var ray := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 1.0, spot + Vector3.DOWN * 0.8, CityBuilder.LAYER_WORLD, [get_rid()])
+			var ground := space.intersect_ray(ray)
+			if ground.is_empty() or ground.normal.y < 0.7:
+				continue
+			spot.y = ground.position.y + 0.03
+			room.transform = Transform3D(Basis.IDENTITY, spot + _shape.position)
+			if not space.intersect_shape(room, 1).is_empty():
+				continue
+			# Not through a wall.
+			var sight := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.5, spot + Vector3.UP * 1.5, CityBuilder.LAYER_WORLD, [get_rid()])
+			if space.intersect_ray(sight).is_empty():
+				return spot
+		distance += 0.3
+	return Vector3.INF
 
 
 ## A body leans forward when it speeds up, back when it brakes, and into every turn.
@@ -238,6 +374,8 @@ func board(new_vehicle: Vehicle) -> void:
 	if fighter.carried:
 		fighter.put_down()
 	_model.stop_doing()
+	_model.position = Vector3.ZERO
+	_model_drop = 0.0
 	is_crouching = false
 	(_shape.shape as CapsuleShape3D).height = 1.8
 	_shape.position.y = 0.9
@@ -346,6 +484,9 @@ func _apply_walking(delta: float) -> void:
 	# Turn the input by the camera's angle, so "forward" means "away from the camera".
 	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _camera_rig.yaw)
 
+	if _detour != Vector3.ZERO and direction.length() > 0.1:
+		direction = _detour * direction.length()
+
 	var top_speed := run_speed if Input.is_action_pressed("run") else walk_speed
 	if is_crouching:
 		top_speed = 1.3
@@ -357,9 +498,9 @@ func _apply_walking(delta: float) -> void:
 	if in_water:
 		top_speed *= water_speed
 	var target := direction * top_speed
-	var acceleration := ground_acceleration if is_on_floor() else air_acceleration
-
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	var slows := target.length() < horizontal.length() - 0.1 or target.dot(horizontal) < 0.0
+	var acceleration := air_acceleration if not is_on_floor() else braking if slows else ground_acceleration
 	horizontal = horizontal.move_toward(target, acceleration * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z

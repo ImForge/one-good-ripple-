@@ -29,6 +29,7 @@ var _current_distance := 0.0
 var _shake := 0.0
 var _lower := 0.0              ## Meters, while you crouch.
 var _lower_goal := 0.0
+var _step := 0.0               ## Meters the view still has to go up after a step.
 var _vehicle: Vehicle
 var _since_mouse := INF
 var _vehicle_facing := 0.0
@@ -97,6 +98,11 @@ func lower(meters: float) -> void:
 	_lower_goal = meters
 
 
+## The player was lifted onto a step. The view follows gently instead of jumping.
+func soften(meters: float) -> void:
+	_step = clampf(_step + meters, 0.0, 0.5)
+
+
 func _swing_behind(delta: float) -> void:
 	_since_mouse += delta
 	var speed := _vehicle.get_forward_speed()
@@ -148,7 +154,8 @@ func _process(delta: float) -> void:
 	if _vehicle:
 		_swing_behind(delta)
 		height = _vehicle.eye_height if first_person else _vehicle.camera_height
-	global_position = feet + Vector3.UP * height
+	_step *= exp(-12.0 * delta)
+	global_position = feet + Vector3.UP * (height - _step)
 	global_rotation = Vector3(pitch, yaw, 0.0)
 
 	var free_distance := 0.0 if first_person else _find_free_distance()
