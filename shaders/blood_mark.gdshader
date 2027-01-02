@@ -24,7 +24,10 @@ void fragment() {
 		size *= 1.0 + 0.16 * sin(around * 3.0 + pick.x * 20.0) + 0.10 * sin(around * 7.0 + pick.y * 30.0); // Never quite round.
 		drop = max(drop, smoothstep(size, size * 0.8, length(from)));
 	}
-	ALBEDO = mix(vec3(0.13, 0.003, 0.003), vec3(0.045, 0.013, 0.008), smoothstep(0.0, 0.4, age));
-	ROUGHNESS = mix(0.15, 0.8, smoothstep(0.0, 0.3, age));
+	vec3 color = mix(vec3(0.055, 0.002, 0.002), vec3(0.028, 0.009, 0.005), smoothstep(0.0, 0.4, age));
+	// The phone renderer mixes colors the way they are stored in a picture.
+	ALBEDO = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
+	ROUGHNESS = mix(0.3, 0.85, smoothstep(0.0, 0.3, age));
+	SPECULAR = 0.2; // More would mirror the blue sky and look purple.
 	ALPHA = drop * 0.92 * smoothstep(1.0, 0.7, age);
 }

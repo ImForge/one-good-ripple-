@@ -10,7 +10,7 @@ const LASTS := 100.0           ## Seconds until a spot has faded.
 const MOST_BURSTS := 4
 
 static var _bursts := 0
-static var _drop_mesh: QuadMesh
+static var _drop_mesh: SphereMesh
 
 var stamped := 0
 
@@ -99,12 +99,14 @@ static func _make_drops(amount: int, way: Vector3) -> GPUParticles3D:
 	move.particle_flag_align_y = true
 	drops.visibility_range_end = 30.0
 	if _drop_mesh == null:
-		_drop_mesh = QuadMesh.new()
-		_drop_mesh.size = Vector2(0.016, 0.034)
+		_drop_mesh = SphereMesh.new() # Stretched to a drop, with very few corners.
+		_drop_mesh.radius = 0.006
+		_drop_mesh.height = 0.026
+		_drop_mesh.radial_segments = 6
+		_drop_mesh.rings = 3
 		var look := StandardMaterial3D.new()
-		look.albedo_color = Color(0.42, 0.02, 0.02)
+		look.albedo_color = Color(0.36, 0.015, 0.015)
 		look.roughness = 0.2
-		look.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_drop_mesh.material = look
 	drops.draw_pass_1 = _drop_mesh
 	return drops
