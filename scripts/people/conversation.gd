@@ -75,6 +75,8 @@ func _offer_choices() -> void:
 	var gifts := _player.wallet.get_gifts()
 	if not gifts.is_empty():
 		add.call("I got you something: %s" % (Goods.ALL[gifts[0]].name as String).to_lower(), _give.bind(gifts[0]))
+	if (_player.wallet.has("cigarette") or _player.wallet.has("cigarettes")) and not SharedSmoke.has_one(_person):
+		add.call("Want a cigarette?", _offer_smoke)
 	add.call("How's your day going?", _tell_day)
 	if not knows_name:
 		add.call("Who are you?", _tell_name)
@@ -211,6 +213,8 @@ func _give(gift: String) -> void:
 	if not _player.wallet.take(gift):
 		return
 	var worth: int = Goods.ALL[gift].gift
+	if Goods.ALL[gift].has("dust"):
+		MoonDust.burst(_person.get_parent(), _person.global_position + Vector3.UP * 1.7)
 	mood += worth
 	_player.get_model().hands.reach_once("right_hand", _person.global_position + Vector3.UP * 1.2)
 	Sounds.play("shelf", _person, _person.global_position + Vector3.UP, -8.0, 10.0)
@@ -218,6 +222,34 @@ func _give(gift: String) -> void:
 	var life := _get_life()
 	if life and worth >= 2:
 		life.make_ripple("A gift for a stranger. %s won't forget it." % name)
+
+
+## Nurses, coaches and some others say no, and they always will.
+func wants_smoke() -> bool:
+	return job not in ["medical", "coach"] and absi(hash(name + job)) % 5 != 0
+
+
+## You hold one out to someone you weren't talking to yet.
+func offer_smoke(player: Player, hud: Hud) -> void:
+	_player = player
+	_hud = hud
+	_patience = 2
+	_asked.clear()
+	if was_hurt():
+		_say(SmallTalk.COLD.pick_random(), "annoyed")
+		_leave()
+		return
+	has_met = true
+	_offer_smoke()
+
+
+func _offer_smoke() -> void:
+	_asked["Want a cigarette?"] = true
+	if _player.pockets.smoking.share(_person):
+		Sounds.play("click", _person, _person.global_position + Vector3.UP * 1.5, -8.0, 8.0, 1.6)
+		_answer(SmallTalk.SMOKE_YES.pick_random(), "talk_relaxed")
+	else:
+		_answer(SmallTalk.SMOKE_NO.pick_random(), "talk")
 
 
 func _say_goodbye() -> void:

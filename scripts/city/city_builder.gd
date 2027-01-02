@@ -53,7 +53,7 @@ var courts: Array[Court] = []
 ## How many ordinary buildings get a real shop you can enter, and what they sell.
 const SHOP_COUNT := 64
 const SHOPS_IN_THE_MIDDLE := 20 ## These are close to where the game starts.
-const SHOP_KINDS: Array[String] = ["deli", "coffee", "thrift", "books", "pizza", "clothes", "flowers", "hardware"]
+const SHOP_KINDS: Array[String] = ["deli", "coffee", "smokes", "thrift", "books", "pizza", "clothes", "flowers", "hardware"]
 const SHOP_APART := 34.0
 const SHOP_APART_OUTSIDE := 70.0
 
