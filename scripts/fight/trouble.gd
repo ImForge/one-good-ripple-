@@ -96,6 +96,13 @@ func be_held() -> void:
 	_left = 0.8
 
 
+func be_flung(velocity: Vector3, from: Node3D) -> void:
+	culprit = from
+	_since_hit = 0.0
+	_begin()
+	let_go(velocity)
+
+
 func let_go(velocity: Vector3) -> void:
 	_velocity = velocity
 	_model.rotation.y = 0.0

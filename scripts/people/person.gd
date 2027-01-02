@@ -470,6 +470,11 @@ func hit(damage: float, push: Vector3, culprit: Node3D) -> void:
 	get_trouble().take_hit(damage, push, culprit)
 
 
+## Thrown through the air, by a car for example. They get up again. Everybody does, here.
+func fling(velocity_now: Vector3, culprit: Node3D) -> void:
+	get_trouble().be_flung(velocity_now, culprit)
+
+
 func get_trouble() -> Trouble:
 	if trouble == null:
 		trouble = Trouble.new(self)

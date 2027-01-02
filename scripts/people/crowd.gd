@@ -272,7 +272,7 @@ func _check_bumps() -> void:
 			person.bump(Vector3(player.velocity.x, 0.0, player.velocity.z) * 0.45)
 
 
-## Nobody ever gets hit. Whoever is in the way of a moving vehicle jumps aside.
+## Whoever is in the way of a moving vehicle jumps aside, if it isn't too fast.
 func _clear_the_way(vehicle: Vehicle) -> void:
 	var speed := Vector3(vehicle.linear_velocity.x, 0.0, vehicle.linear_velocity.z)
 	if speed.length() < 0.8:
@@ -287,6 +287,9 @@ func _clear_the_way(vehicle: Vehicle) -> void:
 		var forward := offset.dot(ahead)
 		var side := offset.dot(right)
 		if forward > -2.6 and forward < far and absf(side) < 1.7:
+			# Most people are quick enough. At high speed some just stand there and stare.
+			if speed.length() > 8.0 and (person.get_instance_id() / 64 + Time.get_ticks_msec() / 6000) % 5 < 2:
+				continue
 			var way := right * (1.0 if side >= 0.0 else -1.0)
 			person.jump_aside(way, 1.9 - absf(side))
 

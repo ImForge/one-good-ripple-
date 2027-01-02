@@ -48,8 +48,7 @@ var _move_time := 0.0
 var _move_from: Transform3D
 var _move_side := 1.0
 var _is_settled := false
-var _speed_before := Vector3.ZERO
-var _quiet_for := 1.0
+var _crash := CrashSense.new(self)
 var _loop: AudioStreamPlayer3D
 var _handle: VehicleHandle
 var _look_for_people := 0.0
@@ -60,16 +59,14 @@ func _ready() -> void:
 	collision_layer = CityBuilder.LAYER_WORLD
 	collision_mask = CityBuilder.LAYER_WORLD | CityBuilder.LAYER_MAP_EDGE | CityBuilder.LAYER_LOOSE
 	contact_monitor = true
-	max_contacts_reported = 4
+	max_contacts_reported = 8
 	_handle = VehicleHandle.new()
 	_handle.vehicle = self
 	add_child(_handle)
 
 
 func _physics_process(delta: float) -> void:
-	_quiet_for -= delta
-	_listen_for_hits()
-	_speed_before = linear_velocity
+	_crash.update(delta)
 	if _moving != Moving.NOT:
 		_move_driver(delta)
 	elif driver:
@@ -78,6 +75,10 @@ func _physics_process(delta: float) -> void:
 	if _look_for_people <= 0.0 and (driver or linear_velocity.length() > 3.0):
 		_look_for_people = 0.08
 		_meet_people()
+
+
+func get_crash_sense() -> CrashSense:
+	return _crash
 
 
 func get_handle() -> VehicleHandle:
@@ -217,7 +218,10 @@ func _meet_people() -> void:
 		if absf(spot.x) < 1.15 and absf(spot.z) < 2.75 and absf(spot.y) < 1.2:
 			if speed > 4.0:
 				person.hit(speed * 3.0, way * maxf(speed * 0.5, 5.8), driver if driver else self)
+				if speed > 7.5: # Off their feet, over the hood.
+					person.fling(way * speed * 0.55 + Vector3.UP * minf(speed * 0.28, 4.5), driver if driver else self)
 				Sounds.play("hit_body", self, person.global_position + Vector3.UP, 0.0, 40.0)
+				_crash.hit_person(person, speed)
 				var life := get_tree().get_first_node_in_group("street_life") as StreetLife
 				if driver and life:
 					life.lose_ripple("You hit someone. Slow down out there.")
@@ -281,13 +285,24 @@ func _find_exit() -> Vector3:
 	return Vector3.INF
 
 
-## How much our speed suddenly changed says how hard we hit something.
-func _listen_for_hits() -> void:
-	var force := (_speed_before - linear_velocity).length()
-	if _quiet_for > 0.0 or force < 1.6 or get_contact_count() == 0:
+## crash_sense.gd calls this after every bang. bike.gd throws its rider off here.
+func feel_crash(_force: float, _where: Vector3, _inward: Vector3) -> void:
+	pass
+
+
+## The driver doesn't get out. They fly out.
+func throw_driver(push: Vector3) -> void:
+	if driver == null:
 		return
-	_quiet_for = 0.35
-	Sounds.play("crash", self, global_position, linear_to_db(clampf(force / 9.0, 0.1, 1.0)), 60.0)
+	var player := driver
+	var place := get_seat_place().origin + Vector3.UP * 0.2
+	_moving = Moving.NOT
+	_is_settled = false
+	driver = null
+	can_sleep = true
+	_on_leave()
+	player.step_out(place, atan2(-get_front().x, -get_front().z))
+	player.fighter.fall_off(push)
 
 
 func _add_loop(what: String, reach: float) -> AudioStreamPlayer3D:

@@ -397,6 +397,7 @@ func _build() -> void:
 		for x: float in [0.80, -0.80]:
 			var holder := Node3D.new()
 			holder.position = Vector3(x, _wheel_size, z)
+			holder.set_meta("wheel", true) # damage.gd leaves these round.
 			var spin := Node3D.new()
 			var wheel_key := "wheel %s %s" % [signf(x), _wheel_size]
 			if not _bodies.has(wheel_key):
