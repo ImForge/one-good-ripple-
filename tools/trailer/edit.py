@@ -20,7 +20,8 @@ FONTS = "/usr/share/fonts/opentype/inter/"
 # The shot, the part of it, how long it is seen, how many seconds of it to skip, how loud the game is.
 CUTS = [
     ("arch", "arch", 4, 0, 1.0), ("walk", "walk", 3, 0, 1.0), ("door", "door", 3, 0, 1.0), ("roof", "roof", 2, 0, 1.0),
-    ("avenue", "avenue", 3, 0, 1.0), ("drive", "drive", 3, 0, 1.0), ("front", "front", 2, 0, 1.0), ("cabin", "cabin", 2, 0, 1.0),
+    ("drive", "drive", 3, 0, 1.0), ("front", "front", 2, 0, 1.0), ("cabin", "cabin", 2, 0, 1.0),
+    ("avenue", "avenue", 3, 0, 1.0),
     ("supercar", "supercar", 3, 0, 1.0), ("shop", "shop", 2, 0, 1.0), ("clothes", "clothes", 3, 0, 1.0), ("fight", "fight", 3, 0, 1.0),
     ("smoke", "smoke", 3, 0, 1.0), ("crash", "crash", 3, 0, 1.0), ("wreck", "wreck", 2, 0.4, 1.0),
     ("seasons", "seasons_spring", 1, 0, 1.0), ("seasons", "seasons_summer", 1, 0, 1.0), ("seasons", "seasons_autumn", 1, 0, 1.0),
@@ -29,7 +30,7 @@ CUTS = [
 ]
 # From, until, the words.
 WORDS = [
-    (0.8, 3.7, "A WHOLE NEIGHBORHOOD"), (7.3, 9.8, "YELLOW DOORS OPEN"), (15.2, 17.8, "TAKE ANY CAR"),
+    (0.8, 3.7, "A WHOLE NEIGHBORHOOD"), (7.3, 9.8, "YELLOW DOORS OPEN"), (12.3, 14.8, "TAKE ANY CAR"),
     (27.2, 29.8, "DRESS UP"), (30.2, 32.8, "THROW A PUNCH"), (36.2, 40.8, "EVERY CRASH LEAVES A MARK"),
     (41.0, 42.0, "SPRING"), (42.0, 43.0, "SUMMER"), (43.0, 44.0, "AUTUMN"), (44.0, 45.0, "WINTER"), (45.3, 47.8, "RIPPLE PASS"),
 ]

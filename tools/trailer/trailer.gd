@@ -109,7 +109,7 @@ func _shot_walk() -> void:
 
 ## Low over the traffic of Fifth Avenue.
 func _shot_avenue() -> void:
-	_day.set_hour(17.2)
+	_day.set_hour(17.9)
 	var from := ARCH + AHEAD * 60.0
 	_stand(from, AHEAD)
 	_player.visible = false
@@ -429,6 +429,7 @@ func _shot_pass_train() -> void:
 		side = side if side.z > 0.0 else -side
 	_player.set_physics_process(false)
 	_player.global_position = start + side * 10.0
+	_player.visible = false # Or he would float over the gorge.
 	await _film(3.20, func(t: float) -> void:
 		var engine: Vector3 = train._bodies[0].get_global_transform_interpolated().origin
 		_aim(start + side * lerpf(24.0, 17.0, t) + way * lerpf(4.0, 16.0, t) + Vector3.UP * lerpf(3.0, 6.0, t), engine - way * 6.0 + Vector3.UP * 1.5), 40)
