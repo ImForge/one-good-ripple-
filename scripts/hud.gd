@@ -11,6 +11,7 @@ const HELP := {
 	"walk": """W A S D: walk   Shift: run   Space: jump   C: crouch
 Mouse: look around   V: first-person view
 E: use what the screen says: doors, people, shelves, cars, benches
+Yellow doors open. N: show me the way to a door or a lift
 1 2 3: answer   P: phone   I: pockets
 
 Left click: punch   Hold right click: block   F: kick
@@ -207,6 +208,11 @@ func _show_goals(player: Player) -> void:
 			_guide = {}
 		else:
 			goals.append(_guide)
+	var finder := get_parent().get_node_or_null("WayFinder") as WayFinder
+	if finder and player and _guide.is_empty() and not panel.visible:
+		var way := finder.get_goal()
+		if not way.is_empty():
+			goals.append(way)
 	while _markers.size() < goals.size():
 		var marker := _prompt.duplicate() as Label
 		marker.set_anchors_preset(Control.PRESET_TOP_LEFT)

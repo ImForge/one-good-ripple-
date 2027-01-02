@@ -27,6 +27,7 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Walk, run, jump, crouch | W A S D, hold Shift, Space, C |
 | Use what the screen says: doors, curtains, people, shelves, cars, seats | E |
 | Choose an answer | 1, 2, 3 and so on |
+| Show me the way to a door or a lift | N |
 | Phone, next chat | P, Tab |
 | Your pockets: eat, drink, give, see what you carry | I |
 | Punch, block, kick | Left click, hold right click, F |
@@ -97,13 +98,14 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
 ## What to try
 
 1. You start in the park, facing the Arch. Walk through it and up Fifth Avenue.
-2. Find a door with a **dark green canopy, a house number and two small lamps**.
-   Those are the 130 buildings you can enter. Press **E** to open the door.
+2. Follow the sign on the screen to the closest **yellow door**. Every yellow door opens,
+   in 234 buildings, and the other doors are only painted (you can knock). Press **E** to
+   open it. **N** shows the way to another one: a lift, a tower, a high roof, the gym.
 3. Climb the stairs. Every floor has an apartment with a living room, kitchen,
    bathroom and one or two bedrooms. The fridge opens too.
-4. Or take the **lift**. Press **E** at the call button, step in, and press **E** to turn to
-   the buttons. Aim at a floor and press **E**, or type its number. **R** (or **0**) is the
-   roof. On a phone the buttons are a list you can tap. 15 of the buildings are **towers**
+4. Or take the **lift**, under the lit **LIFT** sign. Press **E** at the call button, step in,
+   press **E** for the list of floors and choose one. Typing a floor's number works too, and
+   **0** is the roof. 26 of the buildings are **towers**
    with a front desk, offices, a canteen and flats.
 5. Press **V** in small rooms. First-person view is easier there.
 6. Wait for your **phone** to buzz and press **P**. If Coach Rick writes, ask him for the
@@ -263,8 +265,9 @@ keyboard alone while they run.
 | `tests/mountain_test.tscn` | Ripple Pass: driving, the breaking bridge, the train, the trip there and back | |
 | `tests/movement_test.tscn` | Speeds, jumping, the camera | About 2 minutes |
 | `tests/city_test.tscn` | Every roof and wall, running across the map, and the landmarks | About 5 minutes |
-| `tests/interior_test.tscn` | Every door, room and staircase in a sample of 30 buildings, up to the roof. Add `-- 0 130` for all of them | About 20 minutes |
+| `tests/interior_test.tscn` | Every door, room and staircase in a sample of 30 buildings, up to the roof. Add `-- 0 234` for all of them | About 20 minutes |
 | `tests/lift_test.tscn` | Every lift: calling it, riding, the buttons, the doors. Takes numbers too | |
+| `tests/door_test.tscn` | The way from the start to a yellow door and up a lift, the N list, knocking, and that nothing blocks a door | Half a minute |
 | `tests/detail_test.tscn` | Nothing small stands in the way, and no tree grows into a house | |
 | `tests/curtain_test.tscn` | Curtains in every window, and opening and closing them | Under a minute |
 | `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |

@@ -1,6 +1,7 @@
 class_name LiftPanel
 extends Interactable
-## The buttons inside a lift. Look at one and press E, or type the floor's number.
+## The buttons inside a lift. Press E for a list of floors, type the floor's number, or
+## look at a button and press E.
 
 const PITCH := 0.078           ## From one button to the next.
 const RADIUS := 0.027
@@ -111,28 +112,22 @@ func get_prompt() -> String:
 	if _typed:
 		return "Floor %s..." % _typed
 	var aimed := find_aimed()
-	if aimed < 0 and DisplayServer.is_touchscreen_available():
-		return "Choose a floor"
 	if aimed < 0:
-		var last := lift.names.size() - 1
-		var has_roof := lift.names[last] == "R"
-		return "Turn to the buttons, or type a floor: %s to %s%s" % [lift.names[0], lift.names[last - 1 if has_roof else last], ", 0 for the roof" if has_roof else ""]
+		return "Choose a floor"
 	if aimed >= lift.names.size():
 		return EXTRA_WORDS[aimed - lift.names.size()]
 	return "Go to the roof" if lift.names[aimed] == "R" else "Go to floor %s" % lift.names[aimed]
 
 
-func use(player: Player) -> void:
+func use(_player: Player) -> void:
 	var aimed := find_aimed()
-	if aimed < 0 and DisplayServer.is_touchscreen_available():
+	if aimed < 0:
 		show_list()
-	elif aimed < 0:
-		_turn_to_me(player)
 	else:
 		press(aimed)
 
 
-## On a phone the real buttons are too small for a finger, so they become a list.
+## Nobody should have to aim at a small button, so the floors are also a list.
 func show_list() -> void:
 	var hud := Hud.find(self)
 	if hud == null:
@@ -182,15 +177,6 @@ func find_aimed() -> int:
 			best_far = far
 			best = i
 	return best
-
-
-func _turn_to_me(player: Player) -> void:
-	var rig := player.get_node("CameraRig") as CameraRig
-	var offset := global_position - rig.global_position
-	var yaw := atan2(-offset.x, -offset.z)
-	var turn := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	turn.tween_property(rig, "yaw", rig.yaw + angle_difference(rig.yaw, yaw), 0.35)
-	turn.tween_property(rig, "pitch", asin(offset.normalized().y), 0.35)
 
 
 func _process(delta: float) -> void:

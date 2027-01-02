@@ -285,14 +285,17 @@ func _build_entrance(trim: Color) -> void:
 		kit.box("car_chrome", Vector3(x, ENTRANCE.y / 2.0 + FLOOR_Y, z - 0.1), Vector3(0.08, ENTRANCE.y, 0.12))
 	kit.box("car_chrome", Vector3(0, FLOOR_Y + ENTRANCE.y - 0.06, z - 0.1), Vector3(ENTRANCE.x, 0.12, 0.12))
 	kit.box("cloth", Vector3(0, CityBuilder.CURB_HEIGHT + 0.01, z + 0.8), Vector3(1.9, 0.014, 1.3), Color(0.16, 0.13, 0.12))
+	for x: float in [-1.16, 1.16]: # A yellow frame around the yellow doors.
+		kit.box("painted_metal", Vector3(x, (ENTRANCE.y + FLOOR_Y) / 2.0 + 0.06, z + 0.02), Vector3(0.18, ENTRANCE.y + FLOOR_Y, 0.10), OPENS)
+	_add_lift_sign(kit, Vector3(2.45, 3.05, z))
 	add_child(kit.make_node("Entrance"))
 	var words := Label3D.new()
-	words.text = "%d   %s" % [house_number, title]
+	words.text = "%d   %s   ▲▼ LIFT" % [house_number, title]
 	words.font_size = 110
 	words.pixel_size = 0.0026
 	words.outline_size = 0
 	words.modulate = Color(1.0, 0.92, 0.74)
-	words.position = Vector3(0, 3.22, z + 1.5)
+	words.position = Vector3(0, 3.24, z + 1.82) # On the front edge, so you can read it from below.
 	words.visibility_range_end = 90.0
 	add_child(words)
 
@@ -300,7 +303,7 @@ func _build_entrance(trim: Color) -> void:
 		var door := Door.new()
 		door.name = "FrontDoor" if side < 0.0 else "FrontDoorRight"
 		# The right half is turned around, so for it inward is the other way.
-		door.setup("front door", Vector3(0.99, 2.38, 0.05), Color(0.12, 0.13, 0.14), side > 0.0, true)
+		door.setup("front door", Vector3(0.99, 2.38, 0.05), OPENS, side > 0.0, true)
 		door.position = Vector3(side, FLOOR_Y, z - 0.14)
 		door.rotation.y = 0.0 if side < 0.0 else PI
 		add_child(door)

@@ -15,6 +15,7 @@ const HELP := {
 	"walk": """Left thumb: walk. Push all the way to run.
 Right thumb: drag to look around.
 Tap the yellow button to use doors, people, shelves and cars.
+Yellow doors open. Menu, Doors: show me the way to one.
 Menu: view, weather, sound, graphics and this help.""",
 	"car": """Left thumb: steer.   Right thumb: gas and brake.
 Drag anywhere else to look around.
@@ -33,6 +34,7 @@ const WORDS := [
 	["Hold Space: watch the day go by", "Hold Skip: watch the day go by"],
 	["Space: faster", "Go: faster"], ["Space: one more", "Go: one more"],
 	["P: take out your phone", "Tap Phone to answer"], ["Tab: next chat", "Next: next chat"], ["P: put it away", "Phone: put it away"],
+	["N shows you the next one.", "Menu, Doors shows you the next one."],
 	["Number: ", "Tap one to "], ["    Tab: more", ""], ["    E: close", ""],
 ]
 
@@ -397,6 +399,8 @@ func _add_top_row() -> void:
 	var entries := [["View", KEY_V], ["Weather", KEY_F6], ["Sound", KEY_M], ["Graphics", KEY_F4], ["Speed", KEY_F3], ["Help", KEY_F1]]
 	if get_parent().has_node("Seasons"):
 		entries.append(["Season", KEY_F7])
+	if get_parent().has_node("WayFinder"):
+		entries.append(["Doors", KEY_N])
 	spot = Vector2(right - 236.0, _inset.position.y + MARGIN + 54.0)
 	for i in entries.size():
 		var place := spot + Vector2((i % 2) * 120.0, (i / 2) * 52.0)
