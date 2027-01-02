@@ -682,6 +682,8 @@ func _build_cars() -> void:
 			groups[key] = []
 		groups[key].append(spot)
 	var meshes := {}
+	# The cars have a lot of detail, so phones draw the simple ones sooner.
+	var close := CLOSE_CARS * (0.55 if Handheld.is_on() else 1.0)
 	for key: Array in groups:
 		var places: Array[Transform3D] = []
 		var colors := PackedColorArray()
@@ -693,8 +695,8 @@ func _build_cars() -> void:
 			if not meshes.has(kind):
 				meshes[kind] = StreetProps.car(key[2], key[3], is_close)
 			var many := _add_many("Cars_%d_%d_%s_%s_%s" % [key[0], key[1], key[2], key[3], is_close], meshes[kind], places, colors)
-			many.visibility_range_begin = 0.0 if is_close else CLOSE_CARS
-			many.visibility_range_end = CLOSE_CARS if is_close else 240.0
+			many.visibility_range_begin = 0.0 if is_close else close
+			many.visibility_range_end = close if is_close else 240.0
 			for i in groups[key].size():
 				groups[key][i].drawn_by.append(many.multimesh)
 				groups[key][i].number = i
