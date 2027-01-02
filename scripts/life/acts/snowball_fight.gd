@@ -96,6 +96,7 @@ func _hit(body: Node3D, ball: Dictionary) -> void:
 	_hits += 1
 	var model: CharacterModel = body.get_model()
 	var from_front := (ball.speed as Vector3).dot(-model.global_basis.z) < 0.0
+	model.garments.add_snow(0.22)
 	model.hands.flinch(0.35 if from_front else -0.35, randf_range(-0.3, 0.3))
 	if body is Person:
 		if body.state == Person.State.STANDING:

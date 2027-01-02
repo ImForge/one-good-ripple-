@@ -133,6 +133,9 @@ func take_hit(damage: float, push: Vector3, _from: Node3D) -> void:
 	_model.hands.flinch(0.15 if blocked else 0.45, randf_range(-0.4, 0.4))
 	_rig.shake(0.03 if blocked else 0.09)
 	Sounds.play("punch", _player, _player.global_position + Vector3.UP * 1.4, -8.0 if blocked else -1.0)
+	if not blocked:
+		_model.garments.take_hit(damage)
+		Blood.spray(_player, push, damage)
 	health_changed.emit(health)
 	if health <= 0.0:
 		knock_down(push)
@@ -153,6 +156,7 @@ func knock_down(push: Vector3) -> void:
 		_model.rotation.y = atan2(push.x, push.z)
 	_model.lean = Vector2.ZERO
 	_model.do("fall_back", 1.15, 0.08)
+	_model.garments.fall_down()
 	Sounds.play("hit_body", _player, _player.global_position, 0.0)
 	# Some of your money rolls away while you lie there.
 	var lost := snappedf(minf(_player.wallet.cash * 0.15, 40.0), 0.25)
@@ -222,6 +226,8 @@ func _land(move: String) -> void:
 		if offset.length() > REACH or offset.normalized().dot(ahead) < 0.45:
 			continue
 		hit_any = true
+		if "kick" not in move:
+			_model.garments.bloody_hands(damage)
 		var before := person.trouble != null and person.trouble.is_knocked_down()
 		person.hit(damage, ahead * shove, _player)
 		_after_hit(person, before)

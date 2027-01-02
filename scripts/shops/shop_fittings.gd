@@ -82,6 +82,9 @@ static func draw_item(kit: MeshKit, item: String, at: Transform3D) -> void:
 			kit.box("cloth", Vector3(0, 0.19, 0), Vector3(0.28, 0.36, 0.13), color)
 			kit.box("cloth", Vector3(0, 0.13, 0.08), Vector3(0.20, 0.18, 0.05), color.darkened(0.2))
 			kit.bar("cloth", Vector3(-0.05, 0.37, -0.03), Vector3(0.05, 0.37, -0.03), 0.012, 0.012, 6, color.darkened(0.4))
+		"suitcase":
+			kit.place = kit.place * Transform3D(Basis(Vector3.UP, PI / 2.0).scaled(Vector3.ONE * 0.62), Vector3(0, 0.30, 0))
+			Suitcase.draw(kit, color)
 		"gas_can":
 			kit.box("plain", Vector3(0, 0.14, 0), Vector3(0.26, 0.28, 0.16), color)
 			kit.bar("plain", Vector3(-0.08, 0.32, 0), Vector3(0.05, 0.32, 0), 0.014, 0.014, 7, color)
@@ -115,7 +118,7 @@ static func make_item(item: String) -> MeshInstance3D:
 ## How wide a product is, so shelves can be filled neatly.
 static func get_width(item: String) -> float:
 	match Goods.ALL[item].look:
-		"flat_box", "record", "bag", "gas_can": return 0.36
+		"flat_box", "record", "bag", "gas_can", "suitcase": return 0.38
 		"cloth": return 0.28
 		"bouquet": return 0.24
 		"cup", "bottle", "can", "fruit", "ring", "muffin", "coin": return 0.105

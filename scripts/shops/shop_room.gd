@@ -440,6 +440,8 @@ func _decorate(kit: MeshKit, wood: Color) -> void:
 	kit.collide = false
 	var sells: Array = info.sells
 	for i in 6:
+		if kind == "clothes" and i not in [0, 3]: # The figures stand there.
+			continue
 		var item: String = sells[i % sells.size()]
 		ShopFittings.draw_item(kit, item, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)), Vector3(half - 1.92 + i * 0.33, FLOOR + 0.50, -0.42 + rng.randf_range(-0.1, 0.1))))
 	kit.collide = true
@@ -458,6 +460,12 @@ func _decorate(kit: MeshKit, wood: Color) -> void:
 				ShopFittings.draw_item(kit, ["rose", "tulips", "bouquet"][(i + k) % 3], Transform3D(Basis.IDENTITY, bucket + Vector3(cos(k * 1.57) * 0.06, 0.14, sin(k * 1.57) * 0.06)))
 			kit.collide = true
 	elif kind == "clothes":
+		for i in 2:
+			var figure := ShopFigure.new()
+			figure.room = self
+			figure.item = sells[(absi(hash(name)) + i * 5) % Outfits.ALL.size()]
+			figure.position = Vector3(half - (1.40 - i * 0.85), FLOOR + 0.50, -0.42)
+			_inside.add_child(figure)
 		var rail := Vector3(0.2, FLOOR, -2.6)
 		for x: float in [-0.6, 0.6]:
 			kit.bar("car_chrome", rail + Vector3(x, 0, 0), rail + Vector3(x, 1.5, 0), 0.015, 0.015, 8)
