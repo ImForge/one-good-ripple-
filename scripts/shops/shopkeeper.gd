@@ -74,7 +74,7 @@ func shout_thief() -> void:
 func get_prompt() -> String:
 	if not room.basket.is_empty():
 		return "Pay   %s" % Goods.write_price(room.get_total())
-	return "Talk to the cashier"
+	return "Buy or sell at %s" % room.get_info().name
 
 
 func can_use(player: Player) -> bool:
@@ -137,7 +137,7 @@ func show_goods(player: Player, hud: Hud) -> void:
 	var lines: Array[Array] = []
 	for item: String in sells:
 		lines.append([item, Goods.ALL[item].name, Goods.write_price(Goods.get_price(item))])
-	hud.panel.open(room.get_info().name, lines, "Number: buy    Tab: more    E: close", self, func(item: String) -> void:
+	hud.panel.open(room.get_info().name, lines, "You have %s    Number: buy    Tab: more    E: close" % Goods.write_price(player.wallet.cash), self, func(item: String) -> void:
 		buy(player, item)
 		show_goods(player, hud))
 

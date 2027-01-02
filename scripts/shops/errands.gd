@@ -3,7 +3,7 @@ class_name Errands
 
 const ORDERS := {
 	"deli": "a bag of groceries", "coffee": "four hot coffees", "pizza": "a hot pizza", "flowers": "a birthday bouquet",
-	"books": "a wrapped novel", "clothes": "a repaired coat", "hardware": "a box of screws", "thrift": "an old lamp", "gas": "a car battery",
+	"books": "a wrapped novel", "clothes": "a repaired coat", "hardware": "a box of screws", "thrift": "an old lamp", "smokes": "a bag of snacks", "gas": "a car battery",
 }
 
 
