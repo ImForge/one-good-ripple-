@@ -97,6 +97,14 @@ func setup(building: Dictionary) -> void:
 	_hide_small_things()
 
 
+## A spot on the street, this many meters in front of the door of a building. Takes the
+## "entrance" from the map, whose x and z are the middle of the building and not the door.
+static func find_front_of_door(entrance: Dictionary, meters: float) -> Vector3:
+	var door: float = 0.0 if entrance.get("kind") == "tower" else 1.5 - entrance.width / 2.0
+	var turned := Basis(Vector3.UP, entrance.angle)
+	return Vector3(entrance.x, 0.0, entrance.z) + turned * Vector3(door, 0.0, entrance.depth / 2.0 + meters)
+
+
 ## Works out where everything goes.
 func _plan() -> void:
 	left = -width / 2.0 + WALL

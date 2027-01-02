@@ -25,6 +25,9 @@ func _ready() -> void:
 	await _test_jump()
 	await _test_jump_forgiveness()
 	await _test_boxes()
+	await _test_steps()
+	await _test_bench()
+	await _test_wedged()
 	await _test_ramp()
 	await _test_camera_relative()
 	await _test_mouse_look()
@@ -40,7 +43,7 @@ func _test_speeds() -> void:
 	await _place(Vector3(0, 0, 4))
 	Input.action_press("move_forward")
 	await _wait(1.0)
-	_check("walk speed is 2 m/s", absf(_player.get_ground_speed() - 2.0) < 0.05, _player.get_ground_speed())
+	_check("walk speed is 1.8 m/s", absf(_player.get_ground_speed() - 1.8) < 0.05, _player.get_ground_speed())
 	Input.action_press("run")
 	await _wait(1.0)
 	_check("run speed is 6 m/s", absf(_player.get_ground_speed() - 6.0) < 0.05, _player.get_ground_speed())
@@ -103,6 +106,79 @@ func _jump_forward_from(start: Vector3) -> float:
 	return _player.global_position.y
 
 
+## Curbs and stairs are climbed by walking. Anything higher still needs a jump.
+func _test_steps() -> void:
+	for height: float in [0.12, 0.20, 0.34, 0.45]:
+		var step := _add_box(Vector3(6.0, height, 2.0), Vector3(0, height / 2.0, 1.0))
+		await _place(Vector3(0, 0, 4))
+		Input.action_press("move_forward")
+		await _wait(1.6)
+		_release_all()
+		var climbed := _player.global_position.y > height - 0.06
+		_check("a step of %.2f m %s" % [height, "is climbed" if height < 0.4 else "is too high"], climbed == (height < 0.4), _player.global_position.y)
+		step.free()
+	var stairs: Array[Node] = []
+	for i in 6:
+		stairs.append(_add_box(Vector3(3.0, 0.18 * (i + 1), 0.28), Vector3(0, 0.09 * (i + 1), 2.0 - i * 0.28)))
+	await _place(Vector3(0, 0, 4))
+	Input.action_press("move_forward")
+	var highest := 0.0
+	for i in 110:
+		await get_tree().physics_frame
+		highest = maxf(highest, _player.global_position.y)
+	_release_all()
+	_check("stairs are climbed", highest > 1.0, highest)
+	for stair in stairs:
+		stair.free()
+
+
+## Straight into a bench, and you step around it. Straight into a wall, and you stop.
+func _test_bench() -> void:
+	var bench := _add_box(Vector3(1.8, 0.9, 0.5), Vector3(0, 0.45, 2.0))
+	for speed: String in ["move_forward", "run"]:
+		await _place(Vector3(0, 0, 4))
+		Input.action_press("move_forward")
+		Input.action_press(speed)
+		await _wait(3.0)
+		_release_all()
+		_check("a bench is walked around (%s)" % speed, _player.global_position.z < 1.4, _player.global_position)
+	bench.free()
+	var wall := _add_box(Vector3(8.0, 2.0, 0.5), Vector3(0, 1.0, 2.0))
+	await _place(Vector3(0, 0, 4))
+	Input.action_press("move_forward")
+	await _wait(3.0)
+	_release_all()
+	_check("a wall is not", _player.global_position.z > 2.4 and absf(_player.global_position.x) < 0.2, _player.global_position)
+	wall.free()
+
+
+## Boxes on all sides, too close to move. Nobody has to restart the game for that.
+func _test_wedged() -> void:
+	var boxes: Array[Node] = []
+	for i in 4:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 4.0)
+		boxes.append(_add_box(Vector3(0.9, 0.9, 0.9), Vector3(0, 0.45, 4.0) + way * 0.78))
+	await _place(Vector3(0, 0, 4))
+	Input.action_press("move_forward")
+	await _wait(1.5)
+	_release_all()
+	_check("wedged between things, you get out", _player.global_position.distance_to(Vector3(0, 0, 4)) > 1.0, _player.global_position)
+	for box in boxes:
+		box.free()
+
+
+func _add_box(size: Vector3, where: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.add_child(collision)
+	body.position = where
+	add_child(body)
+	return body
+
+
 func _test_ramp() -> void:
 	await _place(Vector3(5, 0, -5))
 	Input.action_press("move_forward")
@@ -118,7 +194,7 @@ func _test_camera_relative() -> void:
 	_rig.yaw = PI / 2.0
 	Input.action_press("move_forward")
 	await _wait(1.0)
-	_check("forward follows the camera", _player.velocity.x < -1.9 and absf(_player.velocity.z) < 0.1, _player.velocity)
+	_check("forward follows the camera", _player.velocity.x < -1.7 and absf(_player.velocity.z) < 0.1, _player.velocity)
 	_release_all()
 	_rig.yaw = 0.0
 

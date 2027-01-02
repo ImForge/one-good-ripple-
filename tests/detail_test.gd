@@ -67,6 +67,7 @@ func _test_street(details: StreetDetails) -> void:
 			for place: Vector3 in details.placed.get(thing[0], []):
 				blocked += int(place.distance_to(hydrant) < 1.5)
 	_check("nothing blocks a hydrant", blocked == 0, "%d blocked" % blocked)
+	_test_doors(details)
 	var dry: Array = details.placed.manhole.filter(func(place: Vector3) -> bool: return not road.has(place))
 	_check("every manhole is on the road", dry.is_empty(), "%d are not" % dry.size())
 
@@ -119,6 +120,23 @@ func _test_quality(graphics: Graphics) -> void:
 		seen.append([grass.size(), _count_squares()])
 	graphics.set_level(before)
 	_check("low graphics have no grass and fewer squares", seen[0][0] == 0 and seen[1][0] > 0 and seen[0][1] < seen[1][1] and seen[1][1] < seen[2][1], seen)
+
+
+## You must be able to walk straight out of every door, up to 2.4 meters, without a mailbox
+## or a newsstand in the way.
+func _test_doors(details: StreetDetails) -> void:
+	var blocked: Array[String] = []
+	for home in _builder.enterable:
+		var door := 0.0 if home is TowerBuilding else 1.5 - home.width / 2.0
+		for thing in StreetDetails.CURB_THINGS:
+			if thing[3] == Vector3.ZERO:
+				continue
+			for place: Vector3 in details.placed.get(thing[0], []):
+				var local := home.global_transform.affine_inverse() * place
+				var out := local.z - home.depth / 2.0
+				if absf(local.x - door) < 0.8 and out > -0.5 and out < 2.4:
+					blocked.append("%s at number %d" % [thing[0], home.house_number])
+	_check("nothing stands in front of the %d doors" % _builder.enterable.size(), blocked.is_empty() and _builder.enterable.size() > 100, "%d blocked: %s" % [blocked.size(), blocked])
 
 
 func _check(what: String, passed: bool, measured: Variant) -> void:
