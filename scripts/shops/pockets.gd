@@ -33,6 +33,12 @@ func open() -> void:
 
 func _get_word(item: String) -> String:
 	var goods: Dictionary = Goods.ALL[item]
+	if goods.has("outfit"):
+		return "take off" if _player.wardrobe.wearing == goods.outfit else "change"
+	if item == "suitcase":
+		return "put down"
+	if item == "wet_wipes":
+		return "clean"
 	if goods.has("heal"):
 		return "drink" if goods.look in ["cup", "bottle", "can"] else "use" if item == "first_aid" else "eat"
 	if goods.has("wear"):
@@ -46,6 +52,13 @@ func _get_word(item: String) -> String:
 func use_item(item: String) -> bool:
 	var goods: Dictionary = Goods.ALL[item]
 	var hud := Hud.find(self)
+	if goods.has("outfit"):
+		return _player.wardrobe.use_outfit(item)
+	if item == "suitcase":
+		_player.wardrobe.put_down()
+		return true
+	if item == "wet_wipes":
+		return _player.wardrobe.wipe_clean() and _player.wallet.take(item)
 	if goods.has("wear"):
 		wear(item)
 		return true
@@ -55,6 +68,8 @@ func use_item(item: String) -> bool:
 		var is_drink: bool = goods.look in ["cup", "bottle", "can"]
 		Sounds.play("gulp" if is_drink else "shelf" if item == "first_aid" else "bite", _player, _player.global_position + Vector3.UP * 1.5, -6.0, 10.0)
 		_player.fighter.heal(goods.heal)
+		if item == "first_aid":
+			_player.get_model().garments.patch_up()
 		_player.energy = maxf(_player.energy, goods.get("energy", 0.0))
 		if is_drink and _player.vehicle == null and _player.station == null and _player.is_on_floor():
 			_player.perform("drink", 2.6)
