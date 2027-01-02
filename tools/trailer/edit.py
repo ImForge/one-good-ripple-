@@ -23,9 +23,9 @@ CUTS = [
     ("drive", "drive", 3, 0, 1.0), ("front", "front", 2, 0, 1.0), ("cabin", "cabin", 2, 0, 1.0),
     ("avenue", "avenue", 3, 0, 1.0),
     ("supercar", "supercar", 3, 0, 1.0), ("shop", "shop", 2, 0, 1.0), ("clothes", "clothes", 3, 0, 1.0), ("fight", "fight", 3, 0, 1.0),
-    ("smoke", "smoke", 3, 0, 1.0), ("crash", "crash", 3, 0, 1.0), ("wreck", "wreck", 2, 0.4, 1.0),
+    ("smoke", "smoke", 3, 0, 1.0), ("crash", "crash", 3, 0, 3.0), ("wreck", "wreck", 2, 0.4, 2.0),
     ("seasons", "seasons_spring", 1, 0, 1.0), ("seasons", "seasons_summer", 1, 0, 1.0), ("seasons", "seasons_autumn", 1, 0, 1.0),
-    ("seasons", "seasons_winter", 1, 0, 1.0), ("pass_drive", "pass_drive", 3, 0, 1.0), ("pass_train", "pass_train", 3, 0, 1.0),
+    ("seasons", "seasons_winter", 1, 0, 1.0), ("pass_drive", "pass_drive", 3, 0, 1.0), ("pass_train", "pass_train", 3, 0, 2.5),
     ("pass_bridge", "pass_bridge", 5, 0, 1.0), ("rink", "rink", 3, 0, 1.0), ("night", "night", 7, 0, 1.0),
 ]
 # From, until, the words.
@@ -117,7 +117,7 @@ def main():
     game = np.zeros((length * RATE, 2), np.float32)
     silent = out + ".silent.mp4"
     film = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-",
-                             "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
+                             "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
     number = 0
     for shot, part, seconds, skip, loud in CUTS:
         first, last = find_part(folder, shot, part)
@@ -154,9 +154,15 @@ def main():
     fade = np.minimum(1, np.arange(len(mix))[::-1] / (1.2 * RATE))
     mix = np.tanh(mix * fade[:, None] * 1.05)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", silent, "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-c:v", "copy",
-                    "-af", "loudnorm=I=-14:TP=-1.5:LRA=14", "-ar", str(RATE), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out],
+                    "-af", "loudnorm=I=-14:TP=-2:LRA=14,alimiter=limit=0.75:level=false", "-ar", str(RATE), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out],
                    input=mix.astype(np.float32).tobytes(), check=True)
     subprocess.run(["rm", silent])
+    # A small one of about 15 MB, for messengers that refuse big files.
+    small, log = out.replace(".mp4", "-small.mp4"), out + ".log"
+    for turn in (1, 2):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", out, "-c:v", "libx264", "-preset", "slow", "-b:v", "1650k", "-pass", str(turn), "-passlogfile", log,
+                        "-pix_fmt", "yuv420p"] + (["-an", "-f", "null", "-"] if turn == 1 else ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", small]), check=True)
+    subprocess.run(["rm", "-f", log + "-0.log", log + "-0.log.mbtree"])
 
 
 if __name__ == "__main__":

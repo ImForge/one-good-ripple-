@@ -332,6 +332,8 @@ func _shot_clothes() -> void:
 		wardrobe._change_now(outfit)
 		await _wait(0.3)
 	wardrobe._change_now("")
+	_make_room(spot, null)
+	_make_room(spot - AHEAD * 4.3, null)
 	var now := [0]
 	_camera.fov = 36.0
 	await _film(3.20, func(t: float) -> void:
