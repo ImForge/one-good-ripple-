@@ -42,6 +42,7 @@ Press **F1** at any time: the game shows the keys for what you are doing right n
 | Horn, lights, radio | H, L, R |
 | Turn signals | Z, X |
 | Look from the inside | V |
+| Open the trunk, look what is in it (stand behind the car, or in front of a supercar) | E |
 | Fly the helicopter | W A S D, Space up, Shift down |
 
 **Basketball** (press E at the court to join)
@@ -112,7 +113,8 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
    right, and stand in front of the mirror.
 8. Walk into one of the 64 shops with a real door, take something off a shelf with **E**, and pay
    the cashier. Then find out what happens if you don't.
-9. Borrow a car, press **V**, and drive to a gas station.
+9. Borrow a car, press **V**, and drive to a gas station. The closest parked cars are a
+   supercar, a hypercar, a GT, a muscle car and a pickup.
 10. Stop a car in traffic by standing in front of it, and ask the driver for it.
 11. Two small quests: if someone's pages fly off in the wind, run after them. If Rosa
    whispers about a birthday, help her. They also text you.
@@ -132,6 +134,10 @@ If the phone gets slow, the 3D picture becomes a little less sharp by itself.
 drive into them, punch them or throw something. Lawns have deep snow in winter that keeps your tracks, and
 there is a blizzard. [scripts/craft/README.md](scripts/craft/README.md) explains the eleven
 graphics techniques behind it, with a tour that takes five minutes.
+
+**Crash:** drive into a parked car, a bike or a lamp. Metal bends, paint scratches, windows crack, bikes
+fall over (pick them up with **E**), and the other driver has something to say about it.
+[scripts/crash/README.md](scripts/crash/README.md) explains how.
 
 **Ripple Pass:** use the wooden signpost near the start to visit a snowy mountain road with
 an old bridge and a steam train. [scripts/mountain/README.md](scripts/mountain/README.md)
@@ -186,6 +192,10 @@ city.tscn                  the game
 | `scripts/phone/texts.gd` | Everything people text you. The easiest file to add your own ideas to |
 | `scripts/gym/workout.gd` | Moves a body through each exercise |
 | `scripts/gym/mirror.gd` | The real mirror |
+| `scripts/vehicles/car_shape.gd` | Every type of car in a few lines each, and how it drives. Add your own here |
+| `scripts/vehicles/car_inside.gd`, `car_screen.gd` | Seats, dashboards, and the screens with a working map |
+| `scripts/vehicles/car_trim.gd`, `car_trunk.gd` | Lamps, grilles and wings. What lies in the trunks |
+| `scripts/vehicles/car.gd`, `bike.gd` | How cars and bikes drive |
 | `scripts/vehicles/traffic.gd` | Lanes, crossings and traffic lights |
 | `scripts/city/day_time.gd` | The time of day |
 | `scripts/weather/weather.gd` | Sun, clouds, rain, storms, fog and falling snow |
@@ -268,7 +278,8 @@ keyboard alone while they run.
 | `tests/lift_test.tscn` | Every lift: calling it, riding, the buttons, the doors. Takes numbers too | |
 | `tests/detail_test.tscn` | Nothing small stands in the way, and no tree grows into a house | |
 | `tests/curtain_test.tscn` | Curtains in every window, and opening and closing them | Under a minute |
-| `tests/vehicle_test.tscn` | Driving, riding, flying, getting in and out | |
+| `tests/drive_test.tscn` | Measures every car and bike on an empty field: speed, brakes, corners, slides | A few seconds |
+| `tests/vehicle_test.tscn` | Driving, riding, flying, trunks, getting in and out | |
 | `tests/people_test.tscn` | The crowd, talking, bumping into people | |
 | `tests/life_test.tscn` | Every street scene, from start to end | |
 | `tests/gym_test.tscn` | Every machine in all six gyms | |

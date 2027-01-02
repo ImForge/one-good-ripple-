@@ -179,6 +179,15 @@ func knock_down(push: Vector3) -> void:
 			hud.announce("Ouch. %s fell out of your pocket." % Goods.write_price(lost))
 
 
+## Thrown off a bike. It hurts, but never so much that you lose money over it.
+func fall_off(push: Vector3) -> void:
+	health = maxf(health - push.length() * 2.5, minf(health, 12.0))
+	_since_hurt = 0.0
+	health_changed.emit(health)
+	_rig.shake(0.16)
+	knock_down(push)
+
+
 func heal(amount: float) -> void:
 	health = minf(health + amount, FULL)
 	health_changed.emit(health)

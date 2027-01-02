@@ -88,7 +88,7 @@ func _start(key: Vector2i) -> void:
 
 
 func _finish(key: Vector2i) -> void:
-	WorkerThreadPool.wait_for_task_completion(_jobs[key][0])
+	Workers.wait_for(_jobs[key][0])
 	var node: Node3D = _jobs[key][1][0]
 	for settings: Dictionary in _jobs[key][1][1]:
 		node.add_child(_make_sign(settings))

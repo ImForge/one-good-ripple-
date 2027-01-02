@@ -39,7 +39,20 @@ const CAR_COLORS: Array[Color] = [
 	Color(0.80, 0.80, 0.79), Color(0.08, 0.08, 0.09), Color(0.33, 0.34, 0.36), Color(0.62, 0.63, 0.65),
 	Color(0.12, 0.17, 0.30), Color(0.42, 0.06, 0.06), Color(0.16, 0.22, 0.18), Color(0.55, 0.50, 0.42),
 ]
-const CAR_TYPES: Array[String] = ["sedan", "suv", "hatchback", "sedan", "suv", "van"]
+## Fast cars get louder colors.
+const FAST_COLORS: Array[Color] = [
+	Color(0.93, 0.30, 0.02), Color(0.02, 0.15, 0.62), Color(0.60, 0.015, 0.02), Color(0.95, 0.66, 0.02),
+	Color(0.03, 0.16, 0.10), Color(0.86, 0.87, 0.88), Color(0.025, 0.025, 0.03), Color(0.26, 0.04, 0.42),
+]
+## A kind that is here more often is also more common on the streets.
+const CAR_TYPES: Array[String] = [
+	"sedan", "suv", "hatchback", "sedan", "suv", "van", "pickup", "sedan", "muscle", "hatchback", "suv", "gt",
+	"sedan", "hatchback", "pickup", "suv", "sedan", "supercar", "hatchback", "muscle", "sedan", "van", "suv", "hypercar",
+]
+## Where you start, in scenes/city.tscn.
+const START := Vector3(-3.3, 0.0, -17.2)
+## The parked cars closest to it, so you don't have to search for the good ones.
+const FIRST_CARS: Array[String] = ["supercar", "hypercar", "gt", "muscle", "pickup"]
 const CLOSE_TREES := 100.0
 const CLOSE_CARS := 48.0 ## Farther away than this, parked cars are drawn simpler.
 const TAXI_YELLOW := Color(1.0, 0.80, 0.10)
@@ -649,6 +662,11 @@ func _build_street_things() -> void:
 
 
 ## Every parked car can be borrowed, so ParkedCars remembers which is which.
+## The colors that a kind of car comes in.
+static func get_car_colors(type: String) -> Array[Color]:
+	return FAST_COLORS if CarShape.read_type(type, "paints") == "fast" else CAR_COLORS
+
+
 func _build_cars() -> void:
 	var parked := ParkedCars.new()
 	parked.name = "ParkedCars"
@@ -658,14 +676,18 @@ func _build_cars() -> void:
 		spot.place = Transform3D(Basis(Vector3.UP, city.cars[i + 2]), Vector3(city.cars[i], 0.0, city.cars[i + 1]))
 		var pick := int(city.cars[i + 3])
 		spot.is_taxi = pick % 7 == 0
-		spot.paint = TAXI_YELLOW if spot.is_taxi else CAR_COLORS[pick % CAR_COLORS.size()]
 		spot.type = "sedan" if spot.is_taxi else CAR_TYPES[pick / 8 % CAR_TYPES.size()]
+		spot.paint = TAXI_YELLOW if spot.is_taxi else get_car_colors(spot.type)[pick % CAR_COLORS.size()]
 		parked.spots.append(spot)
+	_park_first_cars(parked.spots)
+	for spot in parked.spots:
 		var key := [floori(spot.place.origin.x / SMALL_CHUNK), floori(spot.place.origin.z / SMALL_CHUNK), spot.type, spot.is_taxi]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(spot)
 	var meshes := {}
+	# The cars have a lot of detail, so phones draw the simple ones sooner.
+	var close := CLOSE_CARS * (0.55 if Handheld.is_on() else 1.0)
 	for key: Array in groups:
 		var places: Array[Transform3D] = []
 		var colors := PackedColorArray()
@@ -677,13 +699,23 @@ func _build_cars() -> void:
 			if not meshes.has(kind):
 				meshes[kind] = StreetProps.car(key[2], key[3], is_close)
 			var many := _add_many("Cars_%d_%d_%s_%s_%s" % [key[0], key[1], key[2], key[3], is_close], meshes[kind], places, colors)
-			many.visibility_range_begin = 0.0 if is_close else CLOSE_CARS
-			many.visibility_range_end = CLOSE_CARS if is_close else 240.0
+			many.visibility_range_begin = 0.0 if is_close else close
+			many.visibility_range_end = close if is_close else 240.0
 			for i in groups[key].size():
 				groups[key][i].drawn_by.append(many.multimesh)
 				groups[key][i].number = i
 	parked.make_solid()
+	parked.add_child(TrunkHandle.new()) # One for all of them.
 	add_child(parked)
+
+
+func _park_first_cars(spots: Array[ParkedCars.Spot]) -> void:
+	var near := spots.filter(func(spot: ParkedCars.Spot) -> bool: return not spot.is_taxi)
+	near.sort_custom(func(a: ParkedCars.Spot, b: ParkedCars.Spot) -> bool:
+		return a.place.origin.distance_squared_to(START) < b.place.origin.distance_squared_to(START))
+	for i in mini(FIRST_CARS.size(), near.size()):
+		near[i].type = FIRST_CARS[i]
+		near[i].paint = CarShape.TYPES[FIRST_CARS[i]].get("show_paint", CAR_COLORS[5])
 
 
 ## Places one mesh at every [x, z, direction] in a list, with a solid box around it.

@@ -257,7 +257,8 @@ func _physics_process(delta: float) -> void:
 			# They stumble a little in the direction they were pushed.
 			position += velocity * delta
 			velocity = velocity.move_toward(Vector3.ZERO, 4.0 * delta)
-			position = _on_walkway(position)
+			# Whoever stands on the road runs to the sidewalk. The car can still catch them.
+			position = position.move_toward(_on_walkway(position), 3.0 * delta)
 			if _time_left <= 0.0:
 				if _was_standing:
 					state = State.STANDING
@@ -468,6 +469,11 @@ func bump(push: Vector3) -> void:
 ## Someone hits them. "push" is which way and how hard it shoves them.
 func hit(damage: float, push: Vector3, culprit: Node3D) -> void:
 	get_trouble().take_hit(damage, push, culprit)
+
+
+## Thrown through the air, by a car for example. They get up again. Everybody does, here.
+func fling(velocity_now: Vector3, culprit: Node3D) -> void:
+	get_trouble().be_flung(velocity_now, culprit)
 
 
 func get_trouble() -> Trouble:

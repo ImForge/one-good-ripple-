@@ -21,7 +21,7 @@ func _ready() -> void:
 	MountainLook.prepare()
 	super()
 	mass = 1750.0
-	power = 9800.0
+	power = 14000.0 # The pass is steep.
 	top_speed = 22.0
 	endurance = 900.0
 	camera_distance = 6.8
@@ -38,6 +38,11 @@ func _make_body() -> Node3D:
 	var body := RuggedParts.make_body(paint)
 	bolt_count = body.get_meta("bolts")
 	return body
+
+
+## Its back is full of luggage and jerry cans.
+func _make_lid() -> Node3D:
+	return null
 
 
 func _make_door(side: float) -> Node3D:
@@ -67,7 +72,7 @@ func _get_wheel_size() -> float:
 ## Winter tires. Fresh snow still makes it slide a little.
 func _feel_road() -> void:
 	if Engine.get_physics_frames() % 30 == 0:
-		_grip = 1.05 - 0.22 * Weather.get_wet(self)
+		_road_grip = 1.05 - 0.22 * Weather.get_wet(self)
 
 
 func _physics_process(delta: float) -> void:
