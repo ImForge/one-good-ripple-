@@ -1,36 +1,34 @@
-"""Gives the player sharper pictures, a new outfit, and cloth and skin that shine right.
+"""Gives the player sharper pictures, an outfit, and cloth and skin that shine right.
 
     pip install numpy pillow
     python3 tools/people/dress_player.py
 
-Run it after "npm run build", which makes assets/people/player.glb with small, plain
-pictures. This downloads the big originals again and puts these into that file:
+Run it after sculpt_player.py, and again whenever you change a color below. It downloads
+the big original pictures, changes them and puts them into assets/people/player.glb:
 
-  color   2048 dots wide, in new colors, with a little more shadow in every fold
+  color   2048 dots wide, in new colors, with shadow in every fold and under the hood
   normal  the folds, plus a fine weave, so cloth looks like cloth up close
   rough   made from the original shine: dull cloth, smoother skin, shiny zipper
-
-A .glb file is a list of facts (JSON) and one long block of bytes. Every picture is a
-piece of that block, so new pictures mean writing the block again.
 """
 import io
-import json
 import pathlib
-import struct
 import urllib.request
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from glb import Glb
 
 SOURCE = ("https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/"
           "0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_17/Textures/m022_%s.tga")
 GLB = pathlib.Path(__file__).parents[2] / "assets/people/player.glb"
 CACHE = pathlib.Path(".textures")
 
-MAIN = (33, 36, 44)        # Sleeves, shoulders and hood: nearly black, a little blue.
-PANEL = (92, 96, 104)      # Chest and back: gray.
-STRIPE = (142, 36, 18)     # The stripe across: burnt orange.
-JEANS = (0.60, 0.62, 0.74) # How much of each color the jeans keep.
+MAIN = (43, 44, 47)        # Sleeves, shoulders and hood: charcoal.
+PANEL = (74, 75, 79)       # Chest and back: the same, but lighter.
+LOGO = (226, 220, 206)     # The ripple on the back and on the heart: bone white.
+JEANS = (0.92, 1.00, 1.22) # How much of each color the jeans keep.
+HAIR = (17, 12, 10)        # The skin under the hair, so nothing shines through.
 
 
 def load(name):
@@ -65,6 +63,32 @@ def recolor(color, mask, target, contrast=1.0):
     return color * (1 - mask[..., None]) + new * mask[..., None]
 
 
+def get_sky(name, size, strength):
+    """How much sky every spot sees, from sculpt_player.py. 1 is all of it."""
+    image = Image.open(CACHE / f"{name}_sky.png").convert("L").resize((size, size), Image.BICUBIC)
+    sky = np.asarray(image).astype(np.float32) / 255.0
+    return 1 - strength * (1 - np.clip(sky * 1.25, 0, 1))
+
+
+def draw_logo(size, middle, width, with_words, upside_down=False):
+    """Rings in the water, seen from the side, and the name of the game."""
+    big = Image.new("L", (1200, 1200), 0)
+    pen = ImageDraw.Draw(big)
+    for radius, line in ((70, 30), (190, 20), (330, 15), (490, 10)):
+        pen.ellipse((600 - radius, 480 - radius * 0.34, 600 + radius, 480 + radius * 0.34), outline=255, width=line)
+    if with_words:
+        font = ImageFont.load_default(132)
+        pen.text((600, 790), "ONE GOOD RIPPLE", 255, font, "mm", stroke_width=5)
+    if upside_down:
+        big = big.rotate(180)
+    dots = int(width * size)
+    small = np.asarray(big.resize((dots, dots), Image.LANCZOS)).astype(np.float32) / 255.0
+    whole = np.zeros((size, size), np.float32)
+    top, left = int(middle[1] * size - dots / 2), int(middle[0] * size - dots / 2)
+    whole[top:top + dots, left:left + dots] = small
+    return whole
+
+
 def dress_body():
     color, normal, shine = load("body_color"), load("body_normal"), load("body_specular").max(axis=2)
     size = color.shape[0]
@@ -73,19 +97,32 @@ def dress_body():
     vivid = (high - low) / np.maximum(high, 0.01)
     # The jacket lies in the middle of the picture, the sleeves left and right of it.
     jacket = (u > 0.32) & (u < 0.68) & (v < 0.80)
-    zipper = (np.abs(u - 0.497) < 0.008) & (v > 0.41) & (v < 0.80)
-    is_blue = (color[..., 2] > color[..., 0] * 1.9) & (vivid > 0.45) & ((v > 0.43) | jacket)
+    zipper = (np.abs(u - 0.4965) < 0.0045) & (v > 0.41) & (v < 0.80)
+    is_blue = (color[..., 2] > color[..., 0] * 1.9) & (vivid > 0.35) & ((v > 0.43) | jacket)
     is_gray = jacket & (vivid < 0.25) & (high > 0.36) & ~zipper
     is_stripe = jacket & (high < 0.24) & (((v > 0.20) & (v < 0.33)) | ((v > 0.47) & (v < 0.61)))
-    is_jeans = (v < 0.455) & ((u < 0.315) | (u > 0.685))
-    for mask, target, contrast in ((is_blue, MAIN, 0.8), (is_gray, PANEL, 1.15), (is_stripe, STRIPE, 0.5)):
+    is_jeans = (v < 0.432) & ((u < 0.315) | (u > 0.685))
+    # Old logos, and whatever stays blue at the edges, become plain first.
+    is_top = ~is_jeans & (v < 0.84) & ~((v > 0.70) & (((u > 0.20) & (u < 0.33)) | ((u > 0.67) & (u < 0.79)))) & ~zipper
+    is_logo = (u > 0.51) & (u < 0.585) & (v > 0.48) & (v < 0.525)
+    plain = np.median(high[is_stripe]) * 0.9 + high * 0.1
+    color = np.where(is_logo[..., None], plain[..., None], color)
+    is_stripe |= is_logo
+    gray = color.mean(axis=2, keepdims=True) * np.array((0.86, 0.95, 1.13), np.float32)
+    plain_top = np.where(is_top[..., None], gray, color)
+    for mask, target, contrast in ((is_blue, MAIN, 0.8), (is_gray, PANEL, 1.15), (is_stripe, MAIN, 0.3)):
         color = recolor(color, blur(mask.astype(np.float32), 1.0), target, contrast)
+    soft = blur((is_blue | is_gray | is_stripe | ~is_top).astype(np.float32), 1.0)[..., None]
+    color = color * soft + plain_top * 0.8 * (1 - soft)
+    logo = np.maximum(draw_logo(size, (0.5, 0.225), 0.165, True, True), draw_logo(size, (0.562, 0.500), 0.060, False))
     color = np.where(is_jeans[..., None], color * np.array(JEANS, np.float32), color)
 
     is_skin = (v > 0.835) & ((u < 0.24) | (u > 0.76))
     is_shoe = (v > 0.70) & (((u > 0.20) & (u < 0.38)) | ((u > 0.62) & (u < 0.79))) & ~is_blue
     is_cloth = ~is_skin & ~is_shoe & ~zipper
+    color = color * (1 - logo[..., None] * 0.94) + np.array(LOGO, np.float32) / 255.0 * logo[..., None] * 0.94
     color *= (1 + find_folds(normal) * 0.55)[..., None]
+    color *= get_sky("body", size, 0.75)[..., None]
 
     # A weave: threads over and under each other. Denim runs diagonally.
     threads = np.sin(u * size * 1.05) * np.sin(v * size * 1.05)
@@ -97,7 +134,7 @@ def dress_body():
     color *= (1 + weave * 0.05)[..., None]
 
     rough = np.where(is_jeans, 0.82, 0.90) - shine * 0.9
-    rough = np.where(is_stripe, 0.62, rough)
+    rough = np.where(logo > 0.5, 0.60, rough)
     rough = np.where(is_skin, 0.62 - shine * 0.7, rough)
     rough = np.where(is_shoe, 0.55 - shine * 0.5, rough)
     rough = np.where(zipper, 0.32, rough)
@@ -109,15 +146,23 @@ def dress_head():
     size = color.shape[0]
     v, u = np.mgrid[0:size, 0:size] / size
     is_eye = np.hypot(u - 0.19, (v - 0.715)) < 0.075
-    is_cap = (v < 0.28) & ((u < 0.31) | (u > 0.67)) | (v > 0.68) & (u > 0.2) & ~is_eye
+    is_scalp = (v > 0.68) & (u > 0.2) & ~is_eye
     color *= (1 + find_folds(normal) * 0.30)[..., None]
     # The white of an eye is never really white.
     color = np.where((is_eye & (color.min(axis=2) > 0.35))[..., None], color * np.array((0.80, 0.77, 0.75), np.float32), color)
-    weave = np.sin(u * size * 1.05) * np.sin(v * size * 1.05) * is_cap
-    normal = normal.copy()
-    normal[..., 0] += weave * 0.03
+    color = np.where(is_scalp[..., None], np.array(HAIR, np.float32) / 255.0, color)
+    # Short hairs, denser the farther you get from the hairline.
+    line = Image.open(CACHE / "hairline.png").resize((size, size), Image.BICUBIC)
+    inside = (np.asarray(line).astype(np.float32) / 255.0 - 0.5) * 0.04
+    hairs = blur(np.random.default_rng(3).random((size, size)).astype(np.float32), 1.2)
+    hairs = (hairs - hairs.mean()) / hairs.std()
+    is_face = (v < 0.60) & ~((np.abs(np.abs(u - 0.5) - 0.255) < 0.045) & (np.abs(v - 0.36) < 0.065))
+    cover = np.clip((inside + 0.008 + hairs * 0.0030) / 0.009, 0, 1) * is_face * 0.95
+    color = color * (1 - cover[..., None]) + np.array(HAIR, np.float32) / 255.0 * cover[..., None]
+    color *= np.where(is_eye, 1, get_sky("head", size, 0.60))[..., None]
+    normal = np.where(is_scalp[..., None], np.array((0.5, 0.5, 1.0), np.float32), normal)
     rough = np.clip(0.66 - shine * 0.75, 0.34, 0.8)
-    rough = np.where(is_cap, 0.88, rough)
+    rough = np.where(is_scalp, 0.88, rough)
     rough = np.where(is_eye, 0.12, rough)
     return color, normal, rough, np.zeros_like(rough)
 
@@ -130,46 +175,15 @@ def to_jpeg(values, size, quality):
 
 
 def main():
-    data = GLB.read_bytes()
-    length = struct.unpack("<I", data[12:16])[0]
-    facts = json.loads(data[20:20 + length])
-    block = data[28 + length:]
-    pieces = []
-    for view in facts["bufferViews"]:
-        start = view.get("byteOffset", 0)
-        pieces.append(block[start:start + view["byteLength"]])
-    numbers = {image["name"]: i for i, image in enumerate(facts["images"])}
-
-    def put(name, picture):
-        if name not in numbers:
-            numbers[name] = len(facts["images"])
-            facts["images"].append({"name": name, "mimeType": "image/jpeg", "bufferView": len(pieces)})
-            facts["bufferViews"].append({"buffer": 0})
-            pieces.append(b"")
-            facts["textures"].append({"source": numbers[name]})
-        pieces[facts["images"][numbers[name]]["bufferView"]] = picture
-        return next(i for i, texture in enumerate(facts["textures"]) if texture["source"] == numbers[name])
-
+    glb = Glb(GLB.read_bytes())
     for part, (color, normal, rough, metal) in (("body", dress_body()), ("head", dress_head())):
-        put(part + "_color", to_jpeg(color, 2048, 90))
-        put(part + "_normal", to_jpeg(normal, 2048 if part == "body" else 1024, 92))
+        glb.put_picture(part + "_color", to_jpeg(color, 2048, 90))
+        glb.put_picture(part + "_normal", to_jpeg(normal, 2048 if part == "body" else 1024, 92))
         # glTF keeps roughness in green and metal in blue.
-        surface = put(part + "_rough", to_jpeg(np.dstack([np.ones_like(rough), rough, metal]), 1024, 90))
-        material = next(m for m in facts["materials"] if m["name"] == part)
+        surface = glb.put_picture(part + "_rough", to_jpeg(np.dstack([np.ones_like(rough), rough, metal]), 1024, 90))
+        material = next(m for m in glb.facts["materials"] if m["name"] == part)
         material["pbrMetallicRoughness"].update(metallicFactor=1, roughnessFactor=1, metallicRoughnessTexture={"index": surface})
-
-    block = b""
-    for view, piece in zip(facts["bufferViews"], pieces):
-        block += b"\0" * (-len(block) % 4)
-        view["byteOffset"], view["byteLength"] = len(block), len(piece)
-        block += piece
-    block += b"\0" * (-len(block) % 4)
-    facts["buffers"][0]["byteLength"] = len(block)
-    text = json.dumps(facts, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    GLB.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(block))
-                    + struct.pack("<I4s", len(text), b"JSON") + text
-                    + struct.pack("<I4s", len(block), b"BIN\0") + block)
+    GLB.write_bytes(glb.pack())
     print(GLB, round(GLB.stat().st_size / 1e6, 1), "MB")
 
 

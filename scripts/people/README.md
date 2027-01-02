@@ -44,7 +44,25 @@ All in `player.gd`:
 | `_find_detour` | Push against a bench or a tree for 0.2 s and you walk around it. A wall still stops you |
 | `_get_unstuck` | Every direction blocked at once? You are put on the nearest free spot |
 
-## The outfit
+## The player's body, hair and outfit
 
-`tools/people/dress_player.py` paints it. Change `MAIN`, `PANEL`, `STRIPE` or `JEANS` at the
-top, run it, and open Godot again.
+The player starts as one of the Rocketbox people. That model is made of 7,000 flat triangles,
+which shows at the shoulders. Two scripts make him better, in this order:
+
+1. `tools/people/sculpt_player.py` changes the **shape**, with Blender as a Python library:
+   - The cap comes off. There was no head under it, so a skull closes the hole.
+   - Jeans, sleeves and waist get narrower. Every point knows which bone it follows, so we
+     measure how far it is from that bone and make that distance smaller.
+   - Every triangle is divided in four and rounded. Now there are 30,000 of them.
+   - 1,500 small cards are planted on the head. Each one is a strip with painted hair on it,
+     see-through between the hairs. Many cards together look like real hair.
+   - It measures how much sky every spot can see. A spot in a fold sees little.
+2. `tools/people/dress_player.py` paints the **pictures**: colors, the logo, the weave of the
+   cloth, and darker folds where little sky is seen. Change `MAIN`, `PANEL`, `LOGO`, `JEANS`
+   or `HAIR` at the top, run it, and open Godot again.
+
+Farther away, Godot shows him with fewer triangles by itself, so the extra detail costs
+something only up close.
+
+To start all over: in `tools/people`, run `npm run build -- player`, then the two scripts.
+To look at the result: `godot res://tools/people/portrait.tscn -- OUT.png player`.

@@ -172,7 +172,7 @@ city.tscn                  the game
 | `scripts/player.gd` | Turns key presses into movement |
 | `scripts/camera_rig.gd` | Follows the player and avoids walls |
 | `scripts/character_model.gd` | Plays the walking, running and jumping animations |
-| `scripts/people/README.md` | Explains walking, fighting, the outfit, and how you never get stuck |
+| `scripts/people/README.md` | Explains walking, fighting, the player's body, hair and outfit, and how you never get stuck |
 | `scripts/graphics.gd` | The three graphics levels |
 | `scripts/mobile/handheld.gd` | Knows whether this is a phone |
 | `scripts/mobile/touch_controls.gd` | Turns fingers into the same keys a keyboard has |

@@ -1,5 +1,5 @@
 extends Node3D
-## Draws people up close, from behind, from the front and their face, in daylight.
+## Draws people up close, from behind, from the front and their face and hair, in daylight.
 ##
 ##   godot res://tools/people/portrait.tscn -- OUT.png player male_adult_06 ...
 
@@ -15,9 +15,9 @@ func _ready() -> void:
 		else:
 			looks.append(word)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	get_window().size = Vector2i(1800, 600 * looks.size())
+	get_window().size = Vector2i(2400, 600 * looks.size())
 	for row in looks.size():
-		for k in 3:
+		for k in 4:
 			var box := SubViewportContainer.new()
 			box.position = Vector2(k * 600, row * 600)
 			add_child(box)
@@ -52,11 +52,11 @@ func _fill(view: SubViewport, look: String, k: int) -> void:
 	person.person = load("res://assets/people/%s.glb" % look)
 	person.is_woman = "female" in look
 	view.add_child(person)
-	person.rotation.y = [0.35, PI - 0.5, PI - 0.45][k]
+	person.rotation.y = [0.35, PI - 0.5, PI - 0.45, 0.5][k]
 	var camera := Camera3D.new()
-	camera.fov = [45.0, 45.0, 24.0][k]
+	camera.fov = [45.0, 45.0, 24.0, 30.0][k]
 	view.add_child(camera)
-	camera.look_at_from_position([Vector3(0, 1.5, 2.5), Vector3(0, 1.3, 2.5), Vector3(0, 1.66, 1.25)][k], [Vector3(0, 0.95, 0), Vector3(0, 0.95, 0), Vector3(0, 1.63, 0)][k])
+	camera.look_at_from_position([Vector3(0, 1.5, 2.5), Vector3(0, 1.3, 2.5), Vector3(0, 1.66, 1.25), Vector3(0, 1.85, 1.35)][k], [Vector3(0, 0.95, 0), Vector3(0, 0.95, 0), Vector3(0, 1.63, 0), Vector3(0, 1.56, 0)][k])
 
 
 func _process(_delta: float) -> void:

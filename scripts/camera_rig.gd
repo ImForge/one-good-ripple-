@@ -6,7 +6,7 @@ extends Node3D
 ## backwards from the head. Where the ball hits something, the camera stops.
 
 @export var target: CharacterBody3D
-@export var distance := 4.0            ## Meters behind the player, when there is room.
+@export var distance := 3.1            ## Meters behind the player, when there is room.
 @export var head_height := 1.55        ## Meters above the player's feet.
 @export var mouse_sensitivity := 0.0025 ## Radians turned per pixel of mouse movement.
 @export var return_speed := 6.0        ## How quickly it moves back out after a wall.
