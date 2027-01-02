@@ -44,7 +44,7 @@ static func get_space(shape: CarShape) -> Dictionary:
 			var deep := -1.42 if type.back_seats else -0.78
 			return {from = shape.back + 0.10, to = deep, half = 0.62 if type.back_seats else 0.72, floor = 0.62 if type.seat_lift > 0.1 else 0.56, rim = shape.get_height(shape.back + 0.3) - 0.10}
 		"frunk":
-			return {from = shape._get_lid_end() + 0.03, to = shape.front - 0.36, half = 0.40, floor = 0.34, rim = shape.get_top(1.5, 0.0).y - 0.03}
+			return {from = shape._get_lid_end() + 0.03, to = shape.front - 0.36, half = 0.40, floor = 0.34, rim = shape.get_top(shape.front - 0.36, 0.0).y - 0.015}
 		"gate":
 			return {from = shape.back + 0.12, to = type.roof[0][0] - 0.10, half = 0.50, floor = 0.755, rim = 1.10}
 	return {from = shape.back + 0.13, to = -1.42, half = 0.50, floor = 0.42 if type.low == 0.0 else 0.46, rim = shape.get_height(shape.back + 0.2) - 0.03}

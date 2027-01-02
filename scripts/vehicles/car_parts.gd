@@ -4,6 +4,7 @@ class_name CarParts
 
 
 static var _insides := {}
+static var _outsides := {}     ## MeshKits that are ready for another color.
 ## knocked_car.gd draws cars on another processor core. Only one core at a time may use the list.
 static var _lock := Mutex.new()
 
@@ -11,12 +12,18 @@ static var _lock := Mutex.new()
 ## "is_live" is for the car you drive: its doors, its trunk lid and its screens are
 ## separate, moving parts. The inside is a mesh of its own, shared by every car of a type.
 static func make_body(type: String, paint: Color, is_taxi: bool, is_live := false) -> Node3D:
-	var kit := MeshKit.new()
-	var shape := CarShape.new(kit, type, paint)
-	shape.doors = CarShape.Draw.REST if is_live else CarShape.Draw.ALL
-	shape.draw_body(true)
-	if is_taxi:
-		StreetProps.add_taxi_sign(kit, shape)
+	var key := "%s %s %s" % [type, is_taxi, is_live]
+	var kit: MeshKit = null if is_live else _outsides.get(key) # Live ones may be drawn on another core.
+	if kit == null:
+		kit = MeshKit.new()
+		var shape := CarShape.new(kit, type, paint)
+		shape.doors = CarShape.Draw.REST if is_live else CarShape.Draw.ALL
+		shape.draw_body(true)
+		if is_taxi:
+			StreetProps.add_taxi_sign(kit, shape)
+		if not is_live:
+			_outsides[key] = kit
+	kit.repaint("car_paint", paint) # Drawing the same car in another color is this easy.
 	var body := kit.make_node("Body")
 	body.layers = 1 | EnterableBuilding.INDOOR_LAYER
 	var inside := MeshInstance3D.new()
@@ -27,6 +34,11 @@ static func make_body(type: String, paint: Color, is_taxi: bool, is_live := fals
 	inside.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not is_live else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	body.add_child(inside)
 	return body
+
+
+## Those drawings are only needed while the game loads.
+static func forget_outsides() -> void:
+	_outsides.clear()
 
 
 static func get_inside(type: String, is_live: bool) -> ArrayMesh:
