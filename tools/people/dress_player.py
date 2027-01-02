@@ -20,23 +20,28 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from glb import Glb
 
 SOURCE = ("https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/"
-          "0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_17/Textures/m022_%s.tga")
+          "0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/%s_%s.tga")
+BODY, FACE = "Male_Adult_17/Textures/m022", "Male_Adult_08/Textures/m014"
 GLB = pathlib.Path(__file__).parents[2] / "assets/people/player.glb"
 CACHE = pathlib.Path(".textures")
 
-MAIN = (43, 44, 47)        # Sleeves, shoulders and hood: charcoal.
-PANEL = (74, 75, 79)       # Chest and back: the same, but lighter.
-LOGO = (226, 220, 206)     # The ripple on the back and on the heart: bone white.
-JEANS = (0.92, 1.00, 1.22) # How much of each color the jeans keep.
-HAIR = (17, 12, 10)        # The skin under the hair, so nothing shines through.
+HOODIE = (232, 211, 174)    # Cream.
+LOGO = (112, 84, 62)        # The ripple on the back and on the heart: warm brown.
+PANTS = (50, 50, 54)        # Washed black.
+LEATHER = (240, 238, 232)   # The sneakers: white, with red and black pieces.
+RED = (158, 26, 30)
+BLACK = (24, 24, 27)
+FACE_TINT = (1.03, 1.06, 1.08)
+SKIN = np.array((0.80, 0.60, 0.50), np.float32)   # His cheek, to give his hands the same color.
+BODY_PART = 0.80            # As in sculpt_player.py: the shoes are painted below this line.
 
 
-def load(name):
-    file = CACHE / f"{name}.tga"
+def load(name, who=BODY):
+    file = CACHE / f"{who[-4:]}_{name}.tga"
     if not file.exists():
         CACHE.mkdir(exist_ok=True)
         (CACHE / ".gdignore").touch()
-        urllib.request.urlretrieve(SOURCE % name, file)
+        urllib.request.urlretrieve(SOURCE % (who, name), file)
     return np.asarray(Image.open(file).convert("RGB")).astype(np.float32) / 255.0
 
 
@@ -52,15 +57,6 @@ def find_folds(normal):
     for step, weight in ((2, 0.5), (6, 0.3), (14, 0.2)):
         bend += weight * ((np.roll(x, -step, 1) - np.roll(x, step, 1)) - (np.roll(y, -step, 0) - np.roll(y, step, 0)))
     return np.clip(bend * 1.1, -1, 1)
-
-
-def recolor(color, mask, target, contrast=1.0):
-    """Keeps light and shadow, and changes only the color."""
-    light = color.max(axis=2)
-    usual = np.median(light[mask > 0.5])
-    shade = np.clip(light / usual, 0.25, 1.9) ** contrast
-    new = shade[..., None] * np.array(target, np.float32) / 255.0
-    return color * (1 - mask[..., None]) + new * mask[..., None]
 
 
 def get_sky(name, size, strength):
@@ -89,86 +85,146 @@ def draw_logo(size, middle, width, with_words, upside_down=False):
     return whole
 
 
+def draw_pocket(size):
+    """One big pocket over the belly: two lines of stitches, with a shadow along the openings."""
+    image = Image.new("L", (size, size), 0)
+    pen = ImageDraw.Draw(image)
+    spots = [(0.452, 0.655), (0.541, 0.655), (0.590, 0.715), (0.590, 0.758), (0.403, 0.758), (0.403, 0.715)]
+    spots = [(x * size, y * size) for x, y in spots]
+    for a, b in ((1, 2), (5, 0)):
+        pen.line([spots[a], spots[b]], fill=230, width=9)
+    soft = np.asarray(image.filter(ImageFilter.GaussianBlur(5))).astype(np.float32)
+    pen.line(spots + spots[:1], fill=150, width=3)
+    middle = np.mean(spots, axis=0)
+    inner = [tuple(middle + (np.array(p) - middle) * 0.95) for p in spots]
+    pen.line(inner + inner[:1], fill=90, width=2)
+    return np.maximum(np.asarray(image).astype(np.float32), soft) / 255.0
+
+
 def dress_body():
     color, normal, shine = load("body_color"), load("body_normal"), load("body_specular").max(axis=2)
     size = color.shape[0]
     v, u = np.mgrid[0:size, 0:size] / size
-    high, low = color.max(axis=2), color.min(axis=2)
-    vivid = (high - low) / np.maximum(high, 0.01)
-    # The jacket lies in the middle of the picture, the sleeves left and right of it.
-    jacket = (u > 0.32) & (u < 0.68) & (v < 0.80)
-    zipper = (np.abs(u - 0.4965) < 0.0045) & (v > 0.41) & (v < 0.80)
-    is_blue = (color[..., 2] > color[..., 0] * 1.9) & (vivid > 0.35) & ((v > 0.43) | jacket)
-    is_gray = jacket & (vivid < 0.25) & (high > 0.36) & ~zipper
-    is_stripe = jacket & (high < 0.24) & (((v > 0.20) & (v < 0.33)) | ((v > 0.47) & (v < 0.61)))
-    is_jeans = (v < 0.432) & ((u < 0.315) | (u > 0.685))
-    # Old logos, and whatever stays blue at the edges, become plain first.
-    is_top = ~is_jeans & (v < 0.84) & ~((v > 0.70) & (((u > 0.20) & (u < 0.33)) | ((u > 0.67) & (u < 0.79)))) & ~zipper
-    is_logo = (u > 0.51) & (u < 0.585) & (v > 0.48) & (v < 0.525)
-    plain = np.median(high[is_stripe]) * 0.9 + high * 0.1
-    color = np.where(is_logo[..., None], plain[..., None], color)
-    is_stripe |= is_logo
-    gray = color.mean(axis=2, keepdims=True) * np.array((0.86, 0.95, 1.13), np.float32)
-    plain_top = np.where(is_top[..., None], gray, color)
-    for mask, target, contrast in ((is_blue, MAIN, 0.8), (is_gray, PANEL, 1.15), (is_stripe, MAIN, 0.3)):
-        color = recolor(color, blur(mask.astype(np.float32), 1.0), target, contrast)
-    soft = blur((is_blue | is_gray | is_stripe | ~is_top).astype(np.float32), 1.0)[..., None]
-    color = color * soft + plain_top * 0.8 * (1 - soft)
-    logo = np.maximum(draw_logo(size, (0.5, 0.225), 0.165, True, True), draw_logo(size, (0.562, 0.500), 0.060, False))
-    color = np.where(is_jeans[..., None], color * np.array(JEANS, np.float32), color)
-
+    is_pants = (v < 0.432) & ((u < 0.315) | (u > 0.685))
     is_skin = (v > 0.835) & ((u < 0.24) | (u > 0.76))
-    is_shoe = (v > 0.70) & (((u > 0.20) & (u < 0.38)) | ((u > 0.62) & (u < 0.79))) & ~is_blue
-    is_cloth = ~is_skin & ~is_shoe & ~zipper
+    is_top = ~is_pants & ~is_skin
+    # The zipper goes, so this is a hoodie you pull over your head. A pocket comes instead.
+    zipper = blur(((np.abs(u - 0.4965) < 0.011) & (v > 0.41) & (v < 0.80)).astype(np.float32), 4)[..., None]
+    normal = normal * (1 - zipper) + np.array((0.5, 0.5, 1.0), np.float32) * zipper
+    pocket = draw_pocket(size)
+    # One clean color everywhere. Of the old cloth, only the soft light and shadow stays.
+    # Each old color was differently bright, so compare every dot with the dots around it.
+    light = color.max(axis=2)
+    near = blur(light, 14)
+    shade = np.clip((light + 0.04) / (near + 0.04), 0.80, 1.15)
+    shade = blur(shade / 1.2, 1.5) * 1.2
+    shade = np.where(zipper[..., 0] > 0.05, 1.0, shade)
+    shade = np.where(np.abs(blur(light, 3) - near) > 0.02, 1.0, 1 + (shade - 1) * 0.6)
+    plain = lambda target: shade[..., None] * np.array(target, np.float32) / 255.0
+    color = np.where(is_top[..., None], plain(HOODIE), color)
+    color = np.where(is_pants[..., None], plain(PANTS), color)
+    # His hands get the skin of his face.
+    hand = np.median(color[is_skin & (light > 0.35)], axis=0)
+    color = np.where(is_skin[..., None], np.clip(color * (SKIN / hand), 0, 1), color)
+    logo = np.maximum(draw_logo(size, (0.5, 0.225), 0.165, True, True), draw_logo(size, (0.566, 0.500), 0.075, False))
     color = color * (1 - logo[..., None] * 0.94) + np.array(LOGO, np.float32) / 255.0 * logo[..., None] * 0.94
-    color *= (1 + find_folds(normal) * 0.55)[..., None]
-    color *= get_sky("body", size, 0.75)[..., None]
+    color *= (1 - pocket * 0.45)[..., None]
+    color *= (1 + find_folds(normal) * np.where(is_pants, 0.40, 0.45))[..., None]
+    sky = get_sky("body", size, 0.75)
+    sky = np.where(is_top, np.maximum(sky, 0.55), sky)     # Cream never gets as dark as the pants.
+    # Light bounces around inside folds of bright cloth, so shadows on cream are warm.
+    color *= np.where(is_top[..., None], sky[..., None] ** np.array((0.70, 0.80, 0.92), np.float32), sky[..., None])
 
-    # A weave: threads over and under each other. Denim runs diagonally.
-    threads = np.sin(u * size * 1.05) * np.sin(v * size * 1.05)
-    denim = np.sin((u + v) * size * 0.9)
-    weave = np.where(is_jeans, denim, threads) * is_cloth
+    # A weave: threads over and under each other.
+    weave = np.sin(u * size * 1.05) * np.sin(v * size * 1.05) * ~is_skin
     normal = normal.copy()
     normal[..., 0] += weave * 0.030
     normal[..., 1] += np.roll(weave, 2, 0) * 0.030
-    color *= (1 + weave * 0.05)[..., None]
+    color *= (1 + weave * 0.035)[..., None]
+    rough = np.where(is_skin, 0.62 - shine * 0.6, np.where(is_pants, 0.84, 0.92))
 
-    rough = np.where(is_jeans, 0.82, 0.90) - shine * 0.9
-    rough = np.where(logo > 0.5, 0.60, rough)
-    rough = np.where(is_skin, 0.62 - shine * 0.7, rough)
-    rough = np.where(is_shoe, 0.55 - shine * 0.5, rough)
-    rough = np.where(zipper, 0.32, rough)
-    return color, normal, rough, zipper * 0.9
+    # The shoes come below the body.
+    below = round(size / BODY_PART) - size
+    shoe = draw_shoe(size, below)
+    flat = np.broadcast_to(np.array((0.5, 0.5, 1.0), np.float32), shoe.shape)
+    join = lambda image, more: np.concatenate([image, more], axis=0)
+    return (join(color, shoe), join(normal, flat), join(rough, np.full(shoe.shape[:2], 0.42, np.float32)),
+            np.zeros((size + below, size), np.float32))
+
+
+def draw_shoe(wide, tall):
+    """The sneaker, unrolled: the heel is left and the toes are right. The bottom of the sole is
+    at both edges, and the laces are in the middle. We draw one half and mirror it."""
+    half = tall // 2 * 2                                 # Twice as tall, so lines stay smooth.
+    image = Image.new("RGB", (wide, half), LEATHER)
+    pen = ImageDraw.Draw(image)
+    x = lambda s: (0.02 + 0.96 * s) * wide
+    edge = 3 / 16                                    # Here the sole ends and the leather starts.
+    y = lambda up: (edge + (1 - edge) * up) * half       # 0 is at the sole, and 1 at the laces.
+    seam = tuple(int(c * 0.55) for c in LEATHER)
+
+    def piece(corners, color, line=(70, 12, 14)):
+        spots = [(x(s), y(up)) for s, up in corners]
+        pen.polygon(spots, fill=color)
+        pen.line(spots + spots[:1], fill=line, width=5)
+        middle = np.mean(spots, axis=0)
+        inner = [tuple(middle + (np.array(p) - middle) * 0.94) for p in spots]
+        for a, b in zip(inner, inner[1:] + inner[:1]):   # Stitches.
+            steps = int(np.hypot(b[0] - a[0], b[1] - a[1]) / 9)
+            for i in range(0, steps, 2):
+                p = [(a[0] + (b[0] - a[0]) * (i + k) / steps, a[1] + (b[1] - a[1]) * (i + k) / steps) for k in (0, 1)]
+                pen.line(p, fill=tuple(min(255, c + 60) for c in color), width=2)
+
+    piece([(0.0, 0.62), (0.40, 0.62), (0.44, 0.96), (0.40, 1.1), (0.0, 1.1)], RED)                     # Around the ankle.
+    piece([(0.0, 0.0), (0.24, 0.0), (0.20, 0.28), (0.13, 0.52), (0.0, 0.60)], RED)                     # Heel.
+    piece([(0.40, 0.70), (0.72, 0.66), (0.72, 0.84), (0.44, 0.88)], RED)                                # Where the laces go through.
+    piece([(0.56, 0.0), (1.01, 0.0), (1.01, 0.42), (0.90, 0.26), (0.78, 0.30), (0.70, 0.52), (0.62, 0.40)], RED)   # Around the toes.
+    piece([(0.13, 0.40), (0.20, 0.24), (0.29, 0.17), (0.40, 0.22), (0.52, 0.40), (0.62, 0.64), (0.54, 0.62), (0.45, 0.44), (0.36, 0.34), (0.26, 0.33)], BLACK, BLACK) # A wave on the side.
+    pen.polygon([(x(0.40), y(0.90)), (x(0.72), y(0.86)), (x(0.72), half), (x(0.40), half)], fill=BLACK)  # Tongue.
+    for i in range(7):                                   # Laces.
+        s = 0.43 + i * 0.043
+        pen.line([(x(s), y(0.77)), (x(s + 0.014), half)], fill=LEATHER, width=17)
+        pen.ellipse((x(s) - 9, y(0.77) - 9, x(s) + 9, y(0.77) + 9), fill=BLACK)
+    for i in range(6):                                   # Small holes on top of the toes.
+        for k in range(3):
+            pen.ellipse((x(0.79 + i * 0.022) - 4, y(0.70 + k * 0.11) - 4, x(0.79 + i * 0.022) + 4, y(0.70 + k * 0.11) + 4), fill=(60, 58, 56))
+    pen.rectangle((0, 0, wide, edge * half * 0.34), fill=RED)                                           # Under the sole.
+    pen.rectangle((0, edge * half * 0.34, wide, edge * half), fill=LEATHER)
+    pen.line([(0, edge * half), (wide, edge * half)], fill=seam, width=5)
+    pen.line([(0, edge * half * 0.86), (wide, edge * half * 0.86)], fill=seam, width=2)
+    one = np.asarray(image.resize((wide, tall // 2), Image.LANCZOS)).astype(np.float32) / 255.0
+    shoe = np.concatenate([one, one[::-1]], axis=0)
+    return np.concatenate([shoe, np.repeat(shoe[-1:], tall - len(shoe), axis=0)], axis=0)
 
 
 def dress_head():
-    color, normal, shine = load("head_color"), load("head_normal"), load("head_specular").max(axis=2)
+    color, normal, shine = load("head_color", FACE), load("head_normal", FACE), load("head_specular", FACE).max(axis=2)
     size = color.shape[0]
     v, u = np.mgrid[0:size, 0:size] / size
-    is_eye = np.hypot(u - 0.19, (v - 0.715)) < 0.075
-    is_scalp = (v > 0.68) & (u > 0.2) & ~is_eye
-    color *= (1 + find_folds(normal) * 0.30)[..., None]
+    is_eye = np.hypot(u - 0.263, v - 0.932) < 0.085
+    is_face = (v < 0.75) & ~((u < 0.2) & (v > 0.58))
+    # Healthy skin: a little less red, and even.
+    even = blur(color, 10) * 0.35 + color * 0.65
+    smooth_skin = is_face & (np.abs(color - blur(color, 6)).max(axis=2) < 0.05)
+    color = np.where(blur(smooth_skin.astype(np.float32), 2)[..., None] > 0.5, even, color)
+    color = np.where(is_face[..., None], color * np.array(FACE_TINT, np.float32), color)
+    color *= (1 + find_folds(normal) * 0.25)[..., None]
     # The white of an eye is never really white.
-    color = np.where((is_eye & (color.min(axis=2) > 0.35))[..., None], color * np.array((0.80, 0.77, 0.75), np.float32), color)
-    color = np.where(is_scalp[..., None], np.array(HAIR, np.float32) / 255.0, color)
-    # Short hairs, denser the farther you get from the hairline.
+    color = np.where((is_eye & (color.min(axis=2) > 0.35))[..., None], color * np.array((0.84, 0.82, 0.80), np.float32), color)
+    # The skin under his hair is dark, and gets lighter toward the hairline.
     line = Image.open(CACHE / "hairline.png").resize((size, size), Image.BICUBIC)
     inside = (np.asarray(line).astype(np.float32) / 255.0 - 0.5) * 0.04
-    hairs = blur(np.random.default_rng(3).random((size, size)).astype(np.float32), 1.2)
-    hairs = (hairs - hairs.mean()) / hairs.std()
-    is_face = (v < 0.60) & ~((np.abs(np.abs(u - 0.5) - 0.255) < 0.045) & (np.abs(v - 0.36) < 0.065))
-    cover = np.clip((inside + 0.008 + hairs * 0.0030) / 0.009, 0, 1) * is_face * 0.95
-    color = color * (1 - cover[..., None]) + np.array(HAIR, np.float32) / 255.0 * cover[..., None]
-    color *= np.where(is_eye, 1, get_sky("head", size, 0.60))[..., None]
-    normal = np.where(is_scalp[..., None], np.array((0.5, 0.5, 1.0), np.float32), normal)
-    rough = np.clip(0.66 - shine * 0.75, 0.34, 0.8)
-    rough = np.where(is_scalp, 0.88, rough)
+    cover = np.clip((inside - 0.005) / 0.014, 0, 1) * is_face * 0.9
+    color = color * (1 - cover[..., None]) + np.array((0.085, 0.052, 0.034), np.float32) * cover[..., None]
+    color *= np.where(is_eye, 1, get_sky("head", size, 0.40))[..., None]
+    rough = np.clip(0.66 - shine * 0.5, 0.48, 0.8)
+    rough = np.where(cover > 0.3, 1.0, rough)
     rough = np.where(is_eye, 0.12, rough)
-    return color, normal, rough, np.zeros_like(rough)
+    return np.clip(color, 0, 1), normal, rough, np.zeros_like(rough)
 
 
-def to_jpeg(values, size, quality):
-    image = Image.fromarray((np.clip(values, 0, 1) * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS)
+def to_jpeg(values, wide, quality):
+    image = Image.fromarray((np.clip(values, 0, 1) * 255).astype(np.uint8)).resize((wide, wide * values.shape[0] // values.shape[1]), Image.LANCZOS)
     out = io.BytesIO()
     image.save(out, "JPEG", quality=quality, subsampling=0)
     return out.getvalue()

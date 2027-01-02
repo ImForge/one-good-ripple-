@@ -119,6 +119,7 @@ func _catch_the_light(mesh: MeshInstance3D) -> void:
 		material.rim_tint = 0.6
 		if material.resource_name == "opacity": # Soft edges for the hair.
 			material.rim = 0.1
+			material.metallic_specular = 0.25
 			material.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 			material.alpha_antialiasing_edge = 0.3
 		mesh.set_surface_override_material(i, material)

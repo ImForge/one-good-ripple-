@@ -47,19 +47,31 @@ All in `player.gd`:
 ## The player's body, hair and outfit
 
 The player starts as one of the Rocketbox people. That model is made of 7,000 flat triangles,
-which shows at the shoulders. Two scripts make him better, in this order:
+which shows at the shoulders. Two scripts turn him into the one you see, in this order:
 
 1. `tools/people/sculpt_player.py` changes the **shape**, with Blender as a Python library:
-   - The cap comes off. There was no head under it, so a skull closes the hole.
-   - Jeans, sleeves and waist get narrower. Every point knows which bone it follows, so we
-     measure how far it is from that bone and make that distance smaller.
-   - Every triangle is divided in four and rounded. Now there are 30,000 of them.
-   - 1,500 small cards are planted on the head. Each one is a strip with painted hair on it,
-     see-through between the hairs. Many cards together look like real hair.
+   - He gets the head of another man (`HEAD_FROM`). That works because all the men share one
+     skeleton: the new head follows the same bones, so he can still turn it and blink.
+   - The pants and sleeves get wider (`WIDTH`). Every point knows which bone it follows, so we
+     measure how far it is from that bone and make that distance bigger.
+   - Every triangle is divided in four and rounded.
+   - His shoes come off. New high-tops are built from 31 hoops between the heel and the toes,
+     with triangles between each hoop and the next one.
+   - 1,300 small cards are planted on the head. Each one is a strip with painted hair on it,
+     see-through between the hairs. A card grows out of the skin and then falls, step by step.
+     `length` in `plant_hair` makes the haircut: short at the sides, long in the neck, and
+     bangs that part in the middle. That is a wolf cut. Hair that would hang in his eyes is
+     cut shorter.
    - It measures how much sky every spot can see. A spot in a fold sees little.
-2. `tools/people/dress_player.py` paints the **pictures**: colors, the logo, the weave of the
-   cloth, and darker folds where little sky is seen. Change `MAIN`, `PANEL`, `LOGO`, `JEANS`
-   or `HAIR` at the top, run it, and open Godot again.
+2. `tools/people/dress_player.py` paints the **pictures**: colors, the logo, the pocket, the
+   sneakers, the weave of the cloth, and darker folds where little sky is seen. Change
+   `HOODIE`, `LOGO`, `PANTS`, `LEATHER` or `RED` at the top, run it, and open Godot again.
+   The hair color is in `paint_hair` in the first script.
+
+All together he has about 47,000 triangles.
+
+The shoes are one piece with the clothes. So they go away when he puts on another outfit.
+The sneakers are our own design, without the logo of a real brand.
 
 Farther away, Godot shows him with fewer triangles by itself, so the extra detail costs
 something only up close.
