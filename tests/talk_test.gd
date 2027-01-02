@@ -81,7 +81,7 @@ func _test_every_answer() -> void:
 			act.must_stay = false
 			_life.finish(act)
 		await _wait(4.0)
-		if person.state == Person.State.TALKING:
+		if is_instance_valid(person) and person.state == Person.State.TALKING: # They may have walked off for good.
 			await _wait(4.0)
 		if is_instance_valid(person) and person.state == Person.State.TALKING:
 			stuck += 1

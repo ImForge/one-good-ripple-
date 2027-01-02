@@ -397,11 +397,15 @@ func _furnish() -> void:
 func _stock_shelves(places: Array[Array], sells: Array) -> void:
 	var cold := ["water", "soda", "juice", "energy_drink"]
 	var slots: Array[Array] = []
-	for level: int in [1, 0, 2]: # Of every three levels, the middle one first.
-		for i in range(level, places.size(), 3):
-			var parts := 2 if places[i][1] > 1.1 else 1
-			for part in parts:
-				slots.append([places[i], part, parts])
+	for most: int in [2, 3, 4]: # A small shop with a long list puts more things on each shelf.
+		slots.clear()
+		for level: int in [1, 0, 2]: # Of every three levels, the middle one first.
+			for i in range(level, places.size(), 3):
+				var parts: int = most if places[i][1] > 1.1 else most - 1
+				for part in parts:
+					slots.append([places[i], part, parts])
+		if slots.size() >= sells.size():
+			break
 	var waiting := sells.duplicate()
 	for want_cold: bool in [true, false]:
 		for slot in slots.duplicate():

@@ -15,6 +15,7 @@ var is_on_ice := false
 
 var _ways: Array[Dictionary] = []  ## For every skater: {angle, speed, lane, sway}.
 var _grip := 0.0                   ## What your shoes could do before the ice.
+var _brakes := 0.0
 var _turned := 0.0
 var _last_angle := 0.0
 
@@ -73,7 +74,7 @@ func _skate(person: Person, way: Dictionary, delta: float) -> void:
 	var model := person.get_model()
 	model.rotation.y = atan2(-direction.x, -direction.z) - person.rotation.y
 	# Long, slow strides, bent forward and into the turn.
-	model.show_move("pace_run", 0.30)
+	model.show_move("run", 0.30)
 	model.lean = Vector2(0.10, clampf(pace * pace / around.length() * 0.06, 0.0, 0.16))
 
 
@@ -85,7 +86,9 @@ func _mind_the_player() -> void:
 	if is_here and not is_on_ice:
 		is_on_ice = true
 		_grip = player.ground_acceleration
+		_brakes = player.braking
 		player.ground_acceleration = 3.2
+		player.braking = 3.2
 		_last_angle = atan2(spot.z, spot.x)
 		_turned = 0.0
 	elif is_on_ice and not is_here and (player.is_on_floor() or player.vehicle):
@@ -107,6 +110,7 @@ func _mind_the_player() -> void:
 func _let_go() -> void:
 	is_on_ice = false
 	player.ground_acceleration = _grip
+	player.braking = _brakes
 
 
 func _exit_tree() -> void:
